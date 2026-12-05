@@ -1,6 +1,6 @@
 ## 1.38.61 - simplified customer OpenVPN downloads
 
-Removed the standalone TCP and UDP buttons from the shared customer download row. Smart, Direct and named relay downloads continue to use their configured protocols. Publication and live verification are pending.
+Removed the standalone TCP and UDP buttons from the shared customer download row. Smart, Direct and named relay downloads continue to use their configured protocols. Published 55d232b270710b25236637e8a0b3d3c2480b5370 to origin/main. The authenticated updater installed version 1.38.61 with backup `storage/patch/backup-20261206-013250`. Installed and latest versions agree. All 228 release and deployed checksums, rendered customer buttons, downloads and panel health passed.
 
 ## 1.38.60 - OpenVPN route multipliers and visible route downloads
 
