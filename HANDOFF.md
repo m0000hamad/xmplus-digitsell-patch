@@ -2,7 +2,7 @@
 
 Application cards fit their complete names before sharing a row, and stack as space narrows. Typography follows the actual dashboard card width. Nearby titles, instructions, and download actions wrap within the card. The checked application has a green surface, border and radio indicator in both themes.
 
-Smarty passed in Persian, English, and Chinese. Chromium at default zoom kept the fixture app names on one line across mobile viewports from 320 to 430 px and desktop card widths from 300 to 620 px. A larger text-size fixture and keyboard selection passed. Publication and live verification are pending.
+Smarty passed in Persian, English, and Chinese. Chromium at default zoom kept the fixture app names on one line across mobile viewports from 320 to 430 px and desktop card widths from 300 to 620 px. Green selection in both themes, larger text, and keyboard navigation passed. Published source commit `6764572cf14d64f89438bc5df3bafca6b9c5be7d` to `origin/main` and verified its immutable manifest. The native updater installed version 1.38.65 with backup `storage/patch/backup-20261206-035950`. Authenticated installed and latest versions matched. All 228 release and deployed checksums, signed-in dashboard output, and panel and login health passed.
 
 ## 1.38.64 - visible dashboard application choices
 
