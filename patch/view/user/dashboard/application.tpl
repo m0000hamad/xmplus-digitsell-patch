@@ -1,7 +1,8 @@
 {literal}
 <style>
-.app-card { border: 0; border-radius: 18px; overflow: visible; }
-.app-card .card-header { background: transparent; }
+.app-card { border: 0; border-radius: 18px; overflow: visible; container-type: inline-size; }
+.app-card .card-header { flex-wrap: wrap; gap: 8px; background: transparent; }
+.app-card .card-header-title { text-wrap: balance; }
 
 /* ---- step scaffolding ---- */
 .app-step { margin-bottom: 20px; }
@@ -27,21 +28,25 @@
 	box-shadow: 0 3px 10px rgba(99, 102, 241, .35);
 }
 .app-step-title {
-	font-size: 14px;
+	font-size: .875rem;
+	font-size: clamp(.875rem, .8rem + .35cqi, 1rem);
 	font-weight: 700;
 	color: #16203d;
 	margin: 0;
+	text-wrap: balance;
 }
 .app-step-sub {
-	font-size: 11.5px;
+	display: block;
+	font-size: .8125rem;
 	color: #8c98ab;
 	font-weight: 500;
+	text-wrap: pretty;
 }
 
 /* ---- choice grids ---- */
 .app-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
 	gap: 10px;
 	list-style: none;
 	padding: 0;
@@ -94,7 +99,7 @@
 }
 .app-pick-emoji { font-size: 26px; line-height: 1; }
 .app-pick-icon { font-size: 24px; color: var(--pick, #6366f1); line-height: 1; }
-.app-pick-name { display: block; }
+.app-pick-name { display: block; text-wrap: balance; overflow-wrap: break-word; }
 .app-here {
 	position: absolute;
 	top: -9px;
@@ -114,7 +119,8 @@
 .app-choices {
 	--choice-panel: #f0edff;
 	--choice-card: #fff;
-	--choice-selected: #e4dcff;
+	--choice-selected: #e1f6e8;
+	--choice-confirm: #176b3f;
 	--choice-border: #b6a4ef;
 	--choice-accent: #5734b5;
 	--choice-text: #211849;
@@ -133,8 +139,10 @@
 	padding-inline: 5px;
 	margin: 0;
 	color: inherit;
-	font-size: 17px;
+	font-size: 1.0625rem;
+	font-size: clamp(1.0625rem, .95rem + .5cqi, 1.25rem);
 	font-weight: 700;
+	text-wrap: balance;
 }
 .app-choices > legend .app-step-num {
 	display: inline-flex;
@@ -144,28 +152,33 @@
 .app-choices-hint {
 	margin: 0 0 10px;
 	color: var(--choice-hint);
-	font-size: 13px;
+	font-size: .875rem;
 	line-height: 1.6;
+	text-wrap: pretty;
 }
 .app-choice-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr));
+	display: flex;
+	flex-wrap: wrap;
 	gap: 8px;
 }
 .app-choice {
 	display: flex;
 	align-items: center;
+	flex: 1 1 max-content;
 	gap: 8px;
 	min-height: 50px;
-	min-width: 0;
+	min-inline-size: min(100%, 9.5rem);
+	max-inline-size: 100%;
 	margin: 0;
 	padding: 8px 10px;
 	border: 1px solid var(--choice-border);
 	border-radius: 10px;
 	background: var(--choice-card);
 	color: inherit;
-	font-size: 14px;
+	font-size: .875rem;
+	font-size: clamp(.875rem, .8rem + .4cqi, 1rem);
 	font-weight: 700;
+	line-height: 1.4;
 	cursor: pointer;
 }
 .app-choice input {
@@ -177,12 +190,19 @@
 	accent-color: var(--choice-accent);
 	cursor: inherit;
 }
-.app-choice bdi { min-width: 0; overflow-wrap: anywhere; }
+.app-choice bdi {
+	min-inline-size: 0;
+	word-break: normal;
+	overflow-wrap: break-word;
+	text-wrap: balance;
+}
 .app-choice:hover { border-color: var(--choice-accent); }
 .app-choice:has(input:checked) {
-	border-color: var(--choice-accent);
+	border-color: var(--choice-confirm);
 	background: var(--choice-selected);
+	box-shadow: inset 0 0 0 1px var(--choice-confirm);
 }
+.app-choice input:checked { accent-color: var(--choice-confirm); }
 .app-choice:focus-within {
 	outline: 2px solid var(--choice-accent);
 	outline-offset: 2px;
@@ -222,7 +242,10 @@
 	line-height: 1.2;
 	cursor: pointer;
 	text-decoration: none !important;
-	white-space: nowrap;
+	max-inline-size: 100%;
+	text-align: center;
+	text-wrap: balance;
+	overflow-wrap: break-word;
 	transition: transform .14s ease, box-shadow .14s ease, background .14s ease;
 }
 .app-btn:hover { transform: translateY(-1px); }
@@ -233,7 +256,7 @@
 .app-btn-help { background: rgba(23, 32, 61, .07); color: #16203d !important; }
 .app-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
 
-.app-profile-list { display: grid; gap: 12px; }
+.app-profile-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .app-profile-title { margin: 0 0 5px; font-size: 15px; font-weight: 800; line-height: 1.8; color: #16203d; }
 .app-profile-description { margin: 0 0 13px; font-size: 13px; line-height: 1.9; white-space: pre-line; color: #52627e; }
 .app-download { margin-top: 15px; }
@@ -243,7 +266,7 @@ html[data-hs-theme="dark"] .app-profile-description { color: #c5cee0; }
 /* ---- the 3 line how-to ---- */
 .app-howto {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.625rem), 1fr));
 	gap: 8px;
 	margin-top: 13px;
 }
@@ -261,6 +284,7 @@ html[data-hs-theme="dark"] .app-profile-description { color: #c5cee0; }
 	line-height: 1.6;
 }
 .app-howto-emoji { font-size: 17px; flex: 0 0 auto; }
+.app-howto-item > :last-child { min-inline-size: 0; overflow-wrap: break-word; text-wrap: pretty; }
 
 /* resetting the subscription link used to be a bare icon nobody noticed */
 .app-reset {
@@ -305,7 +329,8 @@ html[data-hs-theme="dark"] .app-pick.active { color: #fff !important; }
 html[data-hs-theme="dark"] .app-choices {
 	--choice-panel: #251b42;
 	--choice-card: #302453;
-	--choice-selected: #473470;
+	--choice-selected: #153c2b;
+	--choice-confirm: #80e6a8;
 	--choice-border: #806bb9;
 	--choice-accent: #d3baff;
 	--choice-text: #f7f2ff;
@@ -329,7 +354,7 @@ html[data-hs-theme="dark"] .app-howto-item {
 }
 
 @media (max-width: 575.98px) {
-	.app-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+	.app-grid { gap: 8px; }
 	.app-pick { min-height: 76px; font-size: 12px; }
 	.app-pick-emoji { font-size: 22px; }
 	.app-btn { width: 100%; }

@@ -1,3 +1,9 @@
+## 1.38.65 - responsive app names and green selection
+
+Application cards fit their complete names before sharing a row, and stack as space narrows. Typography follows the actual dashboard card width. Nearby titles, instructions, and download actions wrap within the card. The checked application has a green surface, border and radio indicator in both themes.
+
+Smarty passed in Persian, English, and Chinese. Chromium at default zoom kept the fixture app names on one line across mobile viewports from 320 to 430 px and desktop card widths from 300 to 620 px. A larger text-size fixture and keyboard selection passed. Publication and live verification are pending.
+
 ## 1.38.64 - visible dashboard application choices
 
 Step 2 displays the selected platform's app names as large, directly selectable cards. The first choice remains explicit. The selected card opens the existing subscription link, OpenVPN profile, or WireGuard configuration panel. Native radio groups support keyboard selection and keep each platform's choice independent. The picker follows the portal's light and dark themes and has short instructions in Persian, English, and Chinese.
