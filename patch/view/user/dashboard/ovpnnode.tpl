@@ -23,5 +23,8 @@
 				</a>
 			{/foreach}
 		</div>
+		{if $node.relays}
+			<p class="vpn-smart-note">{$translate->get('VpnSmartNodeHint')} {$translate->get('VpnSmartUsageHint')}</p>
+		{/if}
 	</div>
 </li>

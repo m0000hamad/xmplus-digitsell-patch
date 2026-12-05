@@ -64,6 +64,7 @@
 .vpn-profile-downloads { flex: 1 0 100%; min-width: 0; }
 .vpn-profile-download-title { margin-block: 0 7px; color: #475569; font-size: .79rem; font-weight: 650; }
 .vpn-profile-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .45rem; }
+.vpn-smart-note { margin: .5rem 0 0; color: #475569; font-size: .79rem; line-height: 1.65; }
 a.vpn-profile-button {
 	--vpn-button-glow: transparent;
 	display: inline-flex; align-items: center; justify-content: center; gap: .42rem;
@@ -89,7 +90,8 @@ a.vpn-profile-button--premium { --vpn-button-glow: rgba(225, 29, 72, .36); backg
 	min-width: 16px; height: 16px; border-radius: 50%; background: #d1fae5; color: #065f46;
 	font-size: .68rem;
 }
-html[data-hs-theme="dark"] .vpn-profile-download-title { color: #dbe5f4; }
+html[data-hs-theme="dark"] .vpn-profile-download-title,
+html[data-hs-theme="dark"] .vpn-smart-note { color: #dbe5f4; }
 html[data-hs-theme="dark"] a.vpn-profile-button:focus-visible { outline-color: #c4b5fd; }
 @media (prefers-reduced-motion: reduce) {
 	a.vpn-profile-button { transition: none; }
