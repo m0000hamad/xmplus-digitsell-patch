@@ -181,6 +181,8 @@
 	window.usageI18n.year       = "{$translate->get('RangeYear')|escape:'javascript'}";
 	window.usageI18n.remaining  = "{$translate->get('unUsedData')|escape:'javascript'}";
 	window.usageI18n.live       = "{$translate->get('ConnectedNow')|escape:'javascript'}";
+	window.usageI18n.primary    = "{$translate->get('VpnProfilePrimary')|escape:'javascript'}";
+	window.usageI18n.rate       = "{$translate->get('VpnCurrentRate')|escape:'javascript'}";
 	window.usageQuota = new Object();
 	window.usageQuota.remaining = parseFloat("{$user->unusedTrafficPercent()}") || 0;
 	window.usageQuota.used      = parseFloat("{$user->usedTrafficPercent()}") || 0;
@@ -374,7 +376,17 @@ var renderUsageCharts = (function () {
 
 		if (badge) { badge.textContent = txt(range); }
 
-		var servers = stats().servers[range] || [];
+		var servers = (stats().servers[range] || []).slice();
+		var vpnUsage = stats().vpn_usage || {};
+		var vpnNodes = stats().vpn_observed_nodes || {};
+		var represented = Object.create(null);
+		servers.forEach(function (server) { represented[server.id + ':' + server.name] = true; });
+		Object.keys(vpnUsage).forEach(function (key) {
+			var route = vpnUsage[key];
+			if (route.online > 0 && !represented[key]) {
+				servers.push({ id: route.id, name: route.log_name, up: 0, down: 0, total: 0 });
+			}
+		});
 		var dark = isDark();
 
 		if (donutChart) { donutChart.destroy(); donutChart = null; }
@@ -390,12 +402,13 @@ var renderUsageCharts = (function () {
 		var values = [];
 		var grand = 0;
 		for (var i = 0; i < servers.length; i++) {
-			names.push(servers[i].name);
+			var entry = vpnUsage[servers[i].id + ':' + servers[i].name];
+			names.push(entry ? (entry.primary ? entry.name + ' · ' + txt('primary') : entry.name) : servers[i].name);
 			values.push(servers[i].total);
 			grand += servers[i].total;
 		}
 
-		if (host) { donutChart = new ApexCharts(host, {
+		if (host && grand > 0) { donutChart = new ApexCharts(host, {
 			chart: { type: 'donut', height: 270, fontFamily: 'inherit', foreColor: axisColor() },
 			series: values,
 			labels: names,
@@ -433,6 +446,7 @@ var renderUsageCharts = (function () {
 			responsive: [{ breakpoint: 576, options: { chart: { height: 230 } } }]
 		});
 		donutChart.render(); }
+		else if (host) { host.innerHTML = '<div class="usage-empty"><i class="bi-hdd-network"></i><span>' + txt('empty') + '</span></div>'; }
 
 		var live = stats().live || {};
 		var liveProfiles = stats().live_profiles || {};
@@ -440,19 +454,27 @@ var renderUsageCharts = (function () {
 		var html = '';
 		for (var j = 0; j < servers.length; j++) {
 			var server = servers[j];
+			var vpn = vpnUsage[server.id + ':' + server.name];
 			var color = colors[j % colors.length];
-			var width = grand > 0 ? Math.max((server.total / grand) * 100, 1.5) : 0;
-			var activeCount = server.profile
+			var width = grand > 0 && server.total > 0 ? Math.max((server.total / grand) * 100, 1.5) : 0;
+			var activeCount = vpn ? Number(vpn.online || 0) : (server.profile
 				? Number(liveProfiles[server.id + ':' + server.profile] || 0)
-				: Number(live[server.id] || 0);
+				: (vpnNodes[server.id] ? 0 : Number(live[server.id] || 0)));
 			var isLive = activeCount > 0;
 			var liveLabel = activeCount > 1 ? activeCount + ' ' + txt('live') : txt('live');
+			var routeBadges = '';
+			if (vpn && vpn.primary) {
+				routeBadges += ' <span class="usage-vpn-primary">' + escapeHtml(txt('primary')) + '</span>';
+			}
+			if (vpn && vpn.rate !== null) {
+				routeBadges += ' <span class="usage-vpn-rate" dir="ltr" title="' + escapeHtml(txt('rate')) + '">×' + Number(vpn.rate) + '</span>';
+			}
 
 			html += '<div class="usage-server' + (isLive ? ' is-live' : '') + '" style="--srv:' + color + '">'
 				+ '<span class="usage-server-rank" style="background:' + color + '">' + (j + 1) + '</span>'
 				+ '<div class="usage-server-body">'
 				+ '<div class="usage-server-head">'
-				+ '<span class="usage-server-name">' + escapeHtml(server.name)
+				+ '<span class="usage-server-name">' + escapeHtml(vpn ? vpn.name : server.name) + routeBadges
 				+ (isLive ? ' <span class="usage-live"><i></i>' + liveLabel + '</span>' : '') + '</span>'
 				+ '<span class="usage-server-total">' + format(server.total) + '</span>'
 				+ '</div>'

@@ -194,6 +194,13 @@ check(ovpnNodePorts($pricedNode, 'tcp'), [443], 'automatic primary excludes a pr
 check(ovpnProfileRemotes($pricedNode, ['udp', 'tcp'], 1), [
     ['priced.example.com', 900, 'udp'], ['priced.example.com', 8443, 'tcp'],
 ], 'the priced relay keeps its own ports');
+$observation = ovpnObservedRoutes(array_replace($pricedNode, ['rate' => 1.0]));
+check($observation['tcp'][8443], ['name' => 'Tunnel two', 'rate' => 2.5, 'id' => 1], 'priced route identifies its download and multiplier');
+check($observation['tcp'][443], ['name' => '', 'rate' => 1.0, 'id' => 0], 'primary route shows its own ingress');
+$routesWithSharedPorts = ovpnObservedRoutes(array_replace($relayed, ['rate' => 1.0]));
+check($routesWithSharedPorts['tcp'][443], null, 'two downloads sharing an ingress cannot both be marked connected');
+check($routesWithSharedPorts['tcp'][9443]['name'], 'relay-two.example.com', 'a uniquely selected unpriced route still gets a usage label');
+check(ovpnUsageName('Backend', 'Tunnel two'), 'OpenVPN · Backend · Tunnel two', 'usage writer and dashboard use the same name');
 rejects(static function () use ($pricedNode, $pricedRoutes): void {
     ovpnValidateRouteRates($pricedNode, $pricedRoutes, ['udp' => [], 'tcp' => [8443]]);
 }, 'manual main ports cannot overlap a priced relay');

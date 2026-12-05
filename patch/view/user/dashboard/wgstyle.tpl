@@ -124,10 +124,6 @@
 	box-shadow: 0 4px 10px rgba(13, 148, 136, .38);
 	color: #fff !important;
 }
-.wg-route-options { flex: 1 0 100%; min-width: 0; font-size: 12.5px; }
-.wg-route-downloads { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.wg-route-get { padding: 5px 9px; max-width: 100%; box-shadow: none; overflow-wrap: anywhere; }
-.wg-route-get bdi { min-width: 0; }
 .wg-proto {
 	flex: 0 0 auto;
 	padding: 5px 9px;

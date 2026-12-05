@@ -59,6 +59,45 @@
 			content: ""
 		}
 	}
+{literal}
+/* Shared download controls for both VPN cards. */
+.vpn-profile-downloads { flex: 1 0 100%; min-width: 0; }
+.vpn-profile-download-title { margin-block: 0 7px; color: #475569; font-size: .79rem; font-weight: 650; }
+.vpn-profile-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .45rem; }
+a.vpn-profile-button {
+	--vpn-button-glow: transparent;
+	display: inline-flex; align-items: center; justify-content: center; gap: .42rem;
+	min-height: 44px; max-width: 100%; padding: .48rem .86rem; border: 1px solid transparent;
+	border-radius: 10px; font-size: .81rem; font-weight: 700; line-height: 1.35;
+	color: #fff !important; text-decoration: none; overflow-wrap: anywhere;
+	box-shadow: 0 3px 12px var(--vpn-button-glow), inset 0 1px rgba(255,255,255,.16);
+	transition: filter .16s ease, transform .16s ease;
+}
+a.vpn-profile-button:hover { filter: brightness(1.09); transform: translateY(-1px); }
+a.vpn-profile-button:focus-visible { outline: 2px solid #6d28d9; outline-offset: 3px; }
+a.vpn-profile-button--smart {
+	--vpn-button-glow: rgba(139, 92, 246, .62);
+	background: linear-gradient(168deg, #8235e2 0%, #6829c8 44%, #4916a6 56%, #5822be 100%);
+	border-color: #b692ff;
+}
+.vpn-profile-star { color: #faf2ff; font-size: 1rem; text-shadow: 0 0 9px #f0abfc; }
+a.vpn-profile-button--primary { --vpn-button-glow: rgba(4, 120, 87, .28); background: linear-gradient(160deg, #067251, #065f46); }
+a.vpn-profile-button--relay { --vpn-button-glow: rgba(153, 27, 27, .16); background: linear-gradient(160deg, #9f3438, #872e37); }
+a.vpn-profile-button--premium { --vpn-button-glow: rgba(225, 29, 72, .36); background: linear-gradient(160deg, #c41d48, #8b1033); }
+a.vpn-profile-button--protocol { background: #e7edf5; border-color: #c9d4e4; color: #334155 !important; }
+.vpn-profile-connected {
+	display: inline-flex; align-items: center; justify-content: center;
+	min-width: 16px; height: 16px; border-radius: 50%; background: #d1fae5; color: #065f46;
+	font-size: .68rem;
+}
+html[data-hs-theme="dark"] .vpn-profile-download-title { color: #dbe5f4; }
+html[data-hs-theme="dark"] a.vpn-profile-button--protocol { color: #e2e8f0 !important; background: #263248; border-color: #455979; }
+html[data-hs-theme="dark"] a.vpn-profile-button:focus-visible { outline-color: #c4b5fd; }
+@media (prefers-reduced-motion: reduce) {
+	a.vpn-profile-button { transition: none; }
+	a.vpn-profile-button:hover { transform: none; }
+}
+{/literal}
 </style>
 
 {literal}

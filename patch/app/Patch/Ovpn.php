@@ -301,6 +301,34 @@ function ovpnProfileRemotes(array $node, array $protocols, ?int $routeId = null)
         : array_slice(array_values($preferred + $remotes), 0, OVPN_MAX_REMOTES);
 }
 
+/** A port shared by multiple downloads cannot identify a named route. */
+function ovpnObservedRoutes(array $node): array
+{
+    $protocols = ovpnOffered($node);
+    $claims = ['udp' => [], 'tcp' => []];
+    $routes = [0 => ['name' => '', 'rate' => (float) $node['rate']]];
+    foreach (vpnNodeRelayRoutes($node, $protocols) as $index => $route) {
+        $routes[$index + 1] = [
+            'name' => $route['name'] ?? $route['host'],
+            'rate' => (float) ($route['rate'] ?? $node['rate']),
+        ];
+    }
+
+    foreach ($routes as $id => $route) {
+        foreach (ovpnProfileRemotes($node, $protocols, $id) as [, $port, $proto]) {
+            $claims[$proto][$port] = array_key_exists($port, $claims[$proto])
+                ? null : $route + ['id' => $id];
+        }
+    }
+    return $claims;
+}
+
+function ovpnUsageName(string $node, string $route = ''): string
+{
+    $name = 'OpenVPN · ' . $node . ($route === '' ? '' : ' · ' . $route);
+    return preg_match('~^.{0,191}~us', $name, $match) === 1 ? $match[0] : $name;
+}
+
 /**
  * Which OpenVPN instances the agent could reach at its last report:
  * ['udp' => true, 'tcp' => false]. Null for agents older than 1.3.0, which
@@ -559,8 +587,7 @@ function ovpnPush(): void
     $nodeId = (int) $node['id'];
     $rate = max(0.0, (float) $node['rate']);
     $serverId = ovpnServerId($nodeId);
-    $serverName = 'OpenVPN · ' . (string) $node['name'];
-    $priced = vpnRelayIngressRoutes(vpnNodeRelayRoutes($node));
+    $observedRoutes = ovpnObservedRoutes($node);
 
     $reports = [];
     foreach (['sessions' => false, 'closed' => true] as $key => $closed) {
@@ -632,8 +659,8 @@ function ovpnPush(): void
             }
 
             if ($up + $down > 0) {
-                $route = $priced[$ingressProto][$ingressPort] ?? null;
-                $key = $owner . ':' . ($route['index'] ?? 'primary');
+                $route = $observedRoutes[$ingressProto][$ingressPort] ?? null;
+                $key = $owner . ':' . ($route['id'] ?? 0);
                 if (!isset($usage[$key])) {
                     $usage[$key] = [$owner, $route, 0, 0];
                 }
@@ -673,7 +700,7 @@ function ovpnPush(): void
             vpnInsert('trafficlog', [
                 'userid'     => $userId,
                 'serverid'   => $serverId,
-                'servername' => $serverName . ($route === null ? '' : ' · ' . $route['name']),
+                'servername' => ovpnUsageName((string) $node['name'], $route['name'] ?? ''),
                 'u'          => $up,
                 'd'          => $down,
                 'total'      => $up + $down,
@@ -1321,6 +1348,9 @@ function ovpnAdminSessions(): void
 // ---------------------------------------------------------------- dispatch
 
 $ovpnAction = (string) ($_GET['do'] ?? '');
+if (strpos($ovpnAction, 'ovpn.') !== 0) {
+    return;
+}
 
 $ovpnNeedsPost = ['ovpn.hello', 'ovpn.auth', 'ovpn.push', 'ovpn.save', 'ovpn.nodesave', 'ovpn.nodekey',
     'ovpn.nodedel', 'ovpn.notifytest', 'ovpn.bypasssave', 'ovpn.iranrefresh'];

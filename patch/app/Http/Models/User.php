@@ -507,6 +507,25 @@ final class User extends Model
 		$onlineSince = time() - 120;
 		$stats['live'] = [];
 		$stats['live_profiles'] = [];
+		$stats['vpn_usage'] = [];
+		$stats['vpn_observed_nodes'] = [];
+		foreach ($this->ovpnNodes() as $node) {
+			$serverId = \ovpnServerId($node['id']);
+			$stats['vpn_observed_nodes'][$serverId] = (bool) $node['relays'];
+			foreach ($node['usage'] as $entry) {
+				$key = $serverId . ':' . $entry['log_name'];
+				if (isset($stats['vpn_usage'][$key])) {
+					$existing = &$stats['vpn_usage'][$key];
+					$existing['online'] += $entry['online'];
+					if ($existing['rate'] !== $entry['rate']) {
+						$existing['rate'] = null;
+					}
+					unset($existing);
+				} else {
+					$stats['vpn_usage'][$key] = $entry + ['id' => $serverId];
+				}
+			}
+		}
 		try {
 			$stats['live'] = DB::table('online_ip')
 				->where('userid', $this->id)
@@ -880,7 +899,7 @@ final class User extends Model
 	/* the OpenVPN servers this account can download a profile for */
 	public function ovpnNodes()
 	{
-		require_once dirname(__DIR__, 2) . '/Patch/Vpn.php';
+		require_once dirname(__DIR__, 2) . '/Patch/Ovpn.php';
 
 		if (self::$ovpnRows === null) {
 			self::$ovpnRows = [];
@@ -931,15 +950,23 @@ final class User extends Model
 				continue; // offers a protocol the server does not run
 			}
 
-			$priced = \vpnRelayIngressRoutes($relays);
-			if ($priced['udp'] !== [] || $priced['tcp'] !== []) {
+			$usage = [];
+			if ($relays !== []) {
+				$routes = \ovpnObservedRoutes((array) $node);
+				$usage[0] = ['name' => (string) $node->name, 'primary' => true, 'rate' => (float) $node->rate];
+				foreach ($relays as $index => $route) {
+					$usage[$index + 1] = [
+						'name' => $route['name'] ?? $route['host'], 'primary' => false,
+						'rate' => (float) ($route['rate'] ?? $node->rate),
+					];
+				}
 				if ($observedIngress === null) {
 					$observedIngress = [];
 					try {
 						$active = DB::connection('default')->table('ovpn_session')
 							->where('userid', (int) $this->id)->where('closed', 0)
 							->where('seen', '>', time() - 180)->where('ingress_port', '>', 0)
-							->get(['nodeid', 'ingress_proto', 'ingress_port']);
+							->get(['nodeid', 'ingress_proto', 'ingress_port', 'ip']);
 						foreach ($active as $session) {
 							$observedIngress[(int) $session->nodeid][] = $session;
 						}
@@ -947,12 +974,22 @@ final class User extends Model
 						// Nodes and profiles still render during a schema upgrade.
 					}
 				}
+				$addresses = [];
 				foreach ($observedIngress[(int) $node->id] ?? [] as $session) {
-					$entry = $priced[$session->ingress_proto][(int) $session->ingress_port] ?? null;
+					$entry = $routes[$session->ingress_proto][(int) $session->ingress_port] ?? null;
 					if ($entry !== null) {
-						$relays[$entry['index']]['connected'] = true;
+						$routeId = $entry['id'];
+						$addresses[$routeId][(string) $session->ip] = true;
+						if ($routeId > 0) {
+							$relays[$routeId - 1]['connected'] = true;
+						}
 					}
 				}
+				foreach ($usage as $routeId => &$entry) {
+					$entry['log_name'] = \ovpnUsageName((string) $node->name, $routeId === 0 ? '' : $entry['name']);
+					$entry['online'] = count($addresses[$routeId] ?? []);
+				}
+				unset($entry);
 			}
 
 			$list[] = [
@@ -963,6 +1000,8 @@ final class User extends Model
 				'protos' => $protos,
 				'relays' => $relays,
 				'primary' => $primary,
+				'rate'   => (float) $node->rate,
+				'usage'  => $usage,
 			];
 		}
 

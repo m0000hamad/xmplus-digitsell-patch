@@ -283,6 +283,17 @@ html[data-hs-theme="dark"] .usage-live { color: #151a2b; }
 	background: #fff;
 	animation: usageLivePulse 1.6s ease-in-out infinite;
 }
+.usage-vpn-primary, .usage-vpn-rate {
+	display: inline-block;
+	padding: .1rem .35rem;
+	border-radius: 6px;
+	font-size: .68rem;
+	font-weight: 650;
+	line-height: 1.3;
+	vertical-align: middle;
+}
+.usage-vpn-primary { background: #d1fae5; color: #065f46; }
+.usage-vpn-rate { background: #ffe4e6; color: #9f1239; font-variant-numeric: tabular-nums; }
 @keyframes usageLivePulse {
 	0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(255, 255, 255, .7); }
 	50%      { opacity: .6; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0); }
