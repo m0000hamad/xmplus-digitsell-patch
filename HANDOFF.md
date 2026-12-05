@@ -1,3 +1,7 @@
+## 1.38.63 - faster OpenVPN Smart fallback
+
+The live Smart profile listed 11 direct endpoints before its first tunnel endpoint. Smart profiles now try the first UDP and TCP port of each route before extra ports and wait five seconds for each unresponsive endpoint. Combined profiles use the same timeout and retain each backend's TLS key. Individual Direct and named tunnel downloads retain their order and timeout. Publication and live verification are pending.
+
 ## 1.38.62 - smart download usage explanation
 
 The customer OpenVPN cards explain the reach of smart profiles and that usage follows the connected route's multiplier. The all-server profile describes its wider scope. The quota example shows how a 2× tunnel counts 1 GB as 2 GB. Published be0213e0bea8def0debd9af1b2819971e8b3cabc to origin/main. The authenticated updater installed version 1.38.62 with backup `storage/patch/backup-20261206-013809`. Installed and latest versions agree. All 228 release and deployed checksums, the rendered Persian dashboard note, downloads and panel health passed. The all-server note also passed the local multi-server render check.

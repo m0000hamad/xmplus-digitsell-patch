@@ -279,7 +279,7 @@ function ovpnProfileRemotes(array $node, array $protocols, ?int $routeId = null)
     }
 
     $remotes = [];
-    $preferred = [];
+    $byPortIndex = [];
     foreach ($routes as $route) {
         foreach ($protocols as $proto) {
             $selection = vpnRelayPortSelection($route, $proto);
@@ -288,17 +288,17 @@ function ovpnProfileRemotes(array $node, array $protocols, ?int $routeId = null)
                 $host = $route['host'];
                 $key = $proto . ' ' . $host . ' ' . $port;
                 $remotes[$key] = [$host, $port, $proto];
-                if ($index === 0) {
-                    $preferred[$key] = $remotes[$key];
-                }
+                $byPortIndex[$index][$key] = $remotes[$key];
             }
         }
     }
 
-    // Keep at least the first port of each route and protocol in oversized profiles.
-    return count($remotes) <= OVPN_MAX_REMOTES
-        ? array_values($remotes)
-        : array_slice(array_values($preferred + $remotes), 0, OVPN_MAX_REMOTES);
+    // Let each route try its first port for each protocol before trying backup ports.
+    if (($routeId === null && count($routes) > 1) || count($remotes) > OVPN_MAX_REMOTES) {
+        ksort($byPortIndex);
+        $remotes = array_merge(...array_values($byPortIndex));
+    }
+    return array_slice(array_values($remotes), 0, OVPN_MAX_REMOTES);
 }
 
 /** A port shared by multiple downloads cannot identify a named route. */
@@ -784,9 +784,9 @@ function ovpnRequireUser(): array
     return vpnRequireUser();
 }
 
-function ovpnClientOptions(int $remoteCount, bool $retryDns, string $certName = ''): array
+function ovpnClientOptions(int $remoteCount, bool $retryDns, string $certName = '', int $pollTimeout = 10): array
 {
-    $lines = $remoteCount > 1 ? ['server-poll-timeout 10'] : [];
+    $lines = $remoteCount > 1 ? ['server-poll-timeout ' . $pollTimeout] : [];
     $lines = array_merge($lines, [
         'resolv-retry ' . ($retryDns ? '5' : 'infinite'),
         'nobind',
@@ -809,7 +809,8 @@ function ovpnClientOptions(int $remoteCount, bool $retryDns, string $certName = 
 
 function ovpnProfileText(array $node, string $login, string $password, string $mode, ?int $routeId = null): string
 {
-    $remotes = ovpnProfileRemotes($node, $mode === 'both' ? ovpnOffered($node) : [$mode], $routeId);
+    $protocols = $mode === 'both' ? ovpnOffered($node) : [$mode];
+    $remotes = ovpnProfileRemotes($node, $protocols, $routeId);
     $protos = array_values(array_unique(array_column($remotes, 2)));
     if ($protos === []) {
         fail('there are no available ports for this route');
@@ -837,8 +838,9 @@ function ovpnProfileText(array $node, string $login, string $password, string $m
         $lines = array_merge($lines, $bypass);
     }
 
+    $smart = $routeId === null && vpnNodeRelayRoutes($node, $protocols) !== [];
     $lines = array_merge($lines, ovpnClientOptions(
-        count($remotes), count(array_unique(array_column($remotes, 0))) > 1, ovpnCertReady($node)));
+        count($remotes), count(array_unique(array_column($remotes, 0))) > 1, ovpnCertReady($node), $smart ? 5 : 10));
 
     // only for a file that is UDP alone; some clients refuse it next to TCP
     if ($protos === ['udp']) {
@@ -886,7 +888,7 @@ function ovpnAllProfileText(array $nodes, string $login, string $password): stri
         'client',
         'dev tun',
     ];
-    $lines = array_merge($lines, ovpnClientOptions(count($connections), true), ovpnBypassLines(), $connections);
+    $lines = array_merge($lines, ovpnClientOptions(count($connections), true, '', 5), ovpnBypassLines(), $connections);
     $lines[] = "<ca>\n" . implode("\n", array_keys($certificates)) . "\n</ca>";
     $lines[] = "<auth-user-pass>\n$login\n$password\n</auth-user-pass>";
 

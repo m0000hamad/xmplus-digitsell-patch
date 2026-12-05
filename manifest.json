@@ -1,7 +1,7 @@
 {
-    "version": "1.38.62",
+    "version": "1.38.63",
     "released": "2026-12-05",
-    "notes": "Explain Smart VPN routing and tunnel usage multipliers below the download buttons.",
+    "notes": "Try tunnel endpoints earlier in Smart OpenVPN profiles and advance sooner when an endpoint does not respond.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -89,7 +89,7 @@
         "app/Patch/NodeApi.php": "febcbddd93d71750afa21bec4ed857349db977f94b4e83ddcfc9ff985362454b",
         "app/Patch/NodeKey.php": "ab67bacaa6f708d2d29ffef76f1c1c06b5fbd02668a36cf422ce95f983bf281f",
         "app/Patch/NodeOnline.php": "49d15738075e650e6db099bb3ca6a2a4191420b7b08703116b6fe9b85a805875",
-        "app/Patch/Ovpn.php": "dda3568969db05a5dc3c75791fa52be19b48ea5b73bbe767d50bed05e0596510",
+        "app/Patch/Ovpn.php": "f05bd5c494f6f0ccb931b94908769558bd83f56b13d7a0ee75360253d5e27f04",
         "app/Patch/Payg.php": "ff81072f4a0729770f5ad34e4918a8c50164cca7bcc72b19a41daf5c5d3e4246",
         "app/Patch/ProfileBilling.php": "a80d4883e21cbecbd0bfffa62c9fc3daa109ae72afc74aad0d6aa6786296e02a",
         "app/Patch/Promo.php": "4cd67ef444734f2b9a5cfafd91b98ab18b984fe38671fd8182ed811ab35288ba",

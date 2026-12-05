@@ -219,14 +219,23 @@ $automaticProfile = ovpnProfileText($relayed, 'u42', 'fixture-password', 'both')
 preg_match_all('/^remote (.+)$/m', $automaticProfile, $remotes);
 check($remotes[1], [
     'vpn.example.com 1194 udp', 'vpn.example.com 443 tcp-client',
-    'relay-one.example.com 2083 udp', 'relay-one.example.com 1195 udp', 'relay-one.example.com 8443 tcp-client',
+    'relay-one.example.com 2083 udp', 'relay-one.example.com 8443 tcp-client',
     'relay-two.example.com 9443 tcp-client', 'relay-auto.example.com 1194 udp', 'relay-auto.example.com 443 tcp-client',
+    'relay-one.example.com 1195 udp',
 ], 'automatic OpenVPN fallback uses the main address and all compatible relays in order');
 check(str_contains($automaticProfile, "\nresolv-retry 5\n"), true, 'DNS failure can advance to another host');
-check(str_contains($automaticProfile, "\nserver-poll-timeout 10\n"), true, 'unreachable OpenVPN remote times out');
+check(str_contains($automaticProfile, "\nserver-poll-timeout 5\n"), true, 'smart profiles advance before the client overall timeout');
+$extraPorts = array_replace($pricedNode, ['public_ports' => '1194,2053,2083', 'public_ports_tcp' => '443,2053,2087']);
+check(ovpnProfileRemotes($extraPorts, ['udp', 'tcp']), [
+    ['vpn.example.com', 1194, 'udp'], ['vpn.example.com', 443, 'tcp'],
+    ['priced.example.com', 900, 'udp'], ['priced.example.com', 8443, 'tcp'],
+    ['vpn.example.com', 2053, 'udp'], ['vpn.example.com', 2053, 'tcp'],
+    ['vpn.example.com', 2083, 'udp'], ['vpn.example.com', 2087, 'tcp'],
+], 'both preferred relay transports precede backup direct ports');
 $primaryOnly = ovpnProfileText($relayed, 'u42', 'fixture-password', 'both', 0);
 preg_match_all('/^remote (.+)$/m', $primaryOnly, $remotes);
 check($remotes[1], ['vpn.example.com 1194 udp', 'vpn.example.com 443 tcp-client'], 'explicit main profile excludes the relay routes');
+check(str_contains($primaryOnly, "\nserver-poll-timeout 10\n"), true, 'direct download keeps its previous per-port timeout');
 $routeProfile = ovpnProfileText($relayed, 'u42', 'fixture-password', 'both', 2);
 preg_match_all('/^remote (.+)$/m', $routeProfile, $remotes);
 check($remotes[1], ['relay-two.example.com 9443'], 'explicit OpenVPN download stays on the selected relay');
@@ -244,6 +253,7 @@ check(count($manyRemotes), OVPN_MAX_REMOTES, 'automatic profile honors the older
 check(in_array(['relay-8.example.com', 9, 'tcp'], $manyRemotes, true), true, 'the last relay keeps a preferred port');
 $secondBackend = array_replace($node, ['host' => '203.0.113.254', 'ca' => 'second-ca', 'tls_crypt' => 'second-key']);
 $allProfile = ovpnAllProfileText([$relayed, $secondBackend], 'u42', 'fixture-password');
+check(str_contains($allProfile, "\nserver-poll-timeout 5\n"), true, 'all-server profile also uses quick fallback');
 check(str_contains($allProfile, "<ca>\nfixture-ca\nsecond-ca\n</ca>"), true, 'all backend CAs are kept');
 check(str_contains($allProfile, "remote 203.0.113.254 1194 udp\n<tls-crypt>\nsecond-key"), true,
     'the second server uses its own TLS control-channel key');
