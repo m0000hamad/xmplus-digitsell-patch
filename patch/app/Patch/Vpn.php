@@ -214,14 +214,20 @@ function vpnRelayPortSelection(array $route, string $proto): string
     return ($route['udp'] ?? '') === '' && ($route['tcp'] ?? '') === '' ? 'auto' : 'off';
 }
 
+function vpnAsciiDigits(string $text): string
+{
+    return strtr($text, [
+        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+        '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+        '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+    ]);
+}
+
 /** Parse ordered ports/ranges and bound expansion before looping. */
 function vpnSelectedPorts(string $text): array
 {
-    $text = strtr(trim($text), [
-        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
-        '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
-        '–' => '-',
-    ]);
+    $text = str_replace('–', '-', vpnAsciiDigits(trim($text)));
     $text = preg_replace('~\s*-\s*~u', '-', $text);
     $ports = [];
     foreach (preg_split('~[\s,،]+~u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
@@ -271,8 +277,12 @@ function vpnNodeRelayRoutesInput(array $input, array $node = [], bool $udpOnly =
         $host = trim((string) ($row['host'] ?? ''));
         $udp = trim((string) ($row['udp'] ?? ''));
         $tcp = trim((string) ($row['tcp'] ?? ''));
+        if (isset($row['rate']) && !is_scalar($row['rate'])) {
+            fail('invalid relay multiplier');
+        }
+        $rate = trim(str_replace(['،', ',', '٫'], '.', vpnAsciiDigits((string) ($row['rate'] ?? ''))));
         $name = trim(preg_replace('~[\x00-\x1F\x7F]+~u', ' ', (string) ($row['name'] ?? '')) ?? '');
-        if ($host === '' && $udp === '' && $tcp === '' && $name === '') {
+        if ($host === '' && $udp === '' && $tcp === '' && $name === '' && $rate === '') {
             continue;
         }
         if (strlen($name) > 400 || preg_match('~^.{0,100}$~uD', $name) !== 1) {
@@ -293,10 +303,48 @@ function vpnNodeRelayRoutesInput(array $input, array $node = [], bool $udpOnly =
         if (vpnRelayPortSelection($route, 'udp') === 'off' && vpnRelayPortSelection($route, 'tcp') === 'off') {
             fail('enable UDP or TCP for each relay');
         }
-        $clean[implode('|', $route)] = $name === '' ? $route : $route + ['name' => $name];
+        $identity = implode('|', $route);
+        if ($name !== '') {
+            $route['name'] = $name;
+        }
+        if ($rate !== '') {
+            if ($udpOnly || !preg_match('~^[0-9]+(?:\.[0-9]{1,2})?$~D', $rate) || (float) $rate > 100) {
+                fail('the relay multiplier must be between 0 and 100 with up to two decimals');
+            }
+            $route['rate'] = (float) $rate;
+        }
+        if (isset($clean[$identity]) && (isset($route['rate']) || isset($clean[$identity]['rate']))) {
+            fail('a priced relay requires its own ports');
+        }
+        $clean[$identity] = $route;
     }
 
     return json_encode(array_values($clean), JSON_THROW_ON_ERROR);
+}
+
+/** An authenticated backend ingress may belong to one priced route. */
+function vpnRelayIngressRoutes(array $routes): array
+{
+    $ingress = ['udp' => [], 'tcp' => []];
+    foreach ($routes as $index => $route) {
+        if (!isset($route['rate'])) {
+            continue;
+        }
+        foreach (array_keys($ingress) as $proto) {
+            $selection = vpnRelayPortSelection($route, $proto);
+            if ($selection === 'auto' || $selection === 'off') {
+                continue;
+            }
+            foreach (vpnSelectedPorts($selection) as $port) {
+                $ingress[$proto][$port] = [
+                    'index' => $index,
+                    'rate' => (float) $route['rate'],
+                    'name' => $route['name'] ?? $route['host'],
+                ];
+            }
+        }
+    }
+    return $ingress;
 }
 
 function vpnWireGuardListenPort(array $node): int

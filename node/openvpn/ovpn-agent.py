@@ -29,10 +29,12 @@ install.sh (default /etc/digitsell-ovpn/agent.json).
 
 import concurrent.futures
 import hashlib
+import ipaddress
 import json
 import os
 import queue
 import re
+import shutil
 import socket
 import ssl
 import subprocess
@@ -42,7 +44,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "1.4.3"
+VERSION = "1.4.4"
 
 DEFAULT_CONFIG = "/etc/digitsell-ovpn/agent.json"
 AUTH_CACHE_SECONDS = 6 * 3600
@@ -250,6 +252,31 @@ def client_ip(address):
     return address
 
 
+def original_ingress(conntrack, proto, listener, ip, peer_port):
+    """Read the kernel's destination port before the backend's redirect."""
+    if not conntrack:
+        return 0
+    try:
+        address = ipaddress.ip_address(ip)
+        peer_port = int(peer_port)
+        if not 1 <= peer_port <= 65535:
+            return 0
+        reply = subprocess.run(
+            [conntrack, "-L", "-f", "ipv%d" % address.version, "-p", proto,
+             "--reply-dst", str(address), "--reply-port-src", str(listener),
+             "--reply-port-dst", str(peer_port)],
+            text=True, capture_output=True, timeout=1, check=True,
+        )
+    except (ValueError, TypeError, OSError, subprocess.SubprocessError):
+        return 0
+    ports = set()
+    for line in reply.stdout.splitlines():
+        match = re.search(r"\bdport=(\d+)\b", line)
+        if match and 1 <= int(match[1]) <= 65535:
+            ports.add(int(match[1]))
+    return ports.pop() if len(ports) == 1 else 0
+
+
 class Instance:
     """One OpenVPN process - one protocol - and the management connection to it.
 
@@ -269,6 +296,7 @@ class Instance:
         self.tag = "" if self.proto == "udp" else "t"
         self.mgmt = None
         self.known = {}  # client id -> session id, from the last status
+        self.ingress = {}  # client id -> backend destination port at authentication
 
     def connected(self):
         return self.mgmt is not None and self.mgmt.alive
@@ -355,6 +383,8 @@ class Instance:
                     "vip": row.get("Virtual Address", ""),
                     "rx": int(row.get("Bytes Received", "0") or 0),
                     "tx": int(row.get("Bytes Sent", "0") or 0),
+                    "ingress_proto": self.proto,
+                    "ingress_port": self.ingress.get(cid, 0),
                 })
         self.known = {row["cid"]: row["sid"] for row in rows}
         return rows
@@ -372,6 +402,7 @@ class Agent:
         self.last_hello = 0
         self.cert_busy = threading.Lock()
         self.cert_failed = {}       # domain -> time of the last failed attempt
+        self.conntrack = shutil.which("conntrack")
 
         # configs written before 1.2.0 describe a single instance at the top level
         specs = config.get("instances") or [{
@@ -412,6 +443,13 @@ class Agent:
             "all_ports": bool(self.config.get("all_ports")),
             "excluded": first.excluded_ports(),
         }
+        try:
+            payload["route_tracking"] = bool(self.conntrack) and subprocess.run(
+                [self.conntrack, "-S"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=2, check=False,
+            ).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            payload["route_tracking"] = False
         answer = self.panel.call("ovpn.hello", payload)
         self.interval = int(answer.get("interval", self.interval)) or 60
         self.last_hello = time.time()
@@ -434,8 +472,12 @@ class Agent:
         env = notice["env"]
         user = env.get("username", "") or env.get("common_name", "")
         password = env.get("password", "")
-        ip = env.get("untrusted_ip", "") or env.get("trusted_ip", "")
+        ip = env.get("untrusted_ip") or env.get("untrusted_ip6") or env.get("trusted_ip") or env.get("trusted_ip6", "")
         reauth = notice["type"] == "REAUTH"
+        ingress_port = instance.ingress.get(cid, 0) if reauth else original_ingress(
+            self.conntrack, instance.proto, instance.port, ip,
+            env.get("untrusted_port") or env.get("trusted_port"),
+        )
 
         allow, reason = False, "denied"
 
@@ -446,7 +488,10 @@ class Agent:
         else:
             key = (user, hashlib.sha256(password.encode("utf-8")).hexdigest())
             try:
-                answer = self.panel.call("ovpn.auth", {"user": user, "pass": password, "ip": ip})
+                answer = self.panel.call("ovpn.auth", {
+                    "user": user, "pass": password, "ip": ip,
+                    "ingress_proto": instance.proto, "ingress_port": ingress_port,
+                })
                 allow, reason = bool(answer.get("allow")), answer.get("reason") or "denied"
                 if allow:
                     self.auth_cache[key] = time.time()
@@ -461,6 +506,7 @@ class Agent:
 
         try:
             if allow:
+                instance.ingress[cid] = ingress_port
                 instance.mgmt.command("client-auth-nt %s %s" % (cid, kid))
             else:
                 message = {
@@ -472,6 +518,7 @@ class Agent:
                     "iplimit": "device limit reached",
                     "off": "OpenVPN is switched off",
                     "node": "this server is switched off",
+                    "ingress": "the server could not identify the incoming port",
                 }.get(reason, "not allowed")
                 instance.mgmt.command('client-deny %s %s "%s" "%s"' % (cid, kid, reason, message))
             if not allow or not reauth:
@@ -486,6 +533,7 @@ class Agent:
         env = notice["env"]
         cid = notice["args"][0] if notice["args"] else ""
         sid = instance.known.pop(cid, None)
+        ingress_port = instance.ingress.pop(cid, 0)
         rx = int(env.get("bytes_received", "0") or 0)
         tx = int(env.get("bytes_sent", "0") or 0)
         if sid is None:
@@ -499,6 +547,8 @@ class Agent:
             "vip": env.get("ifconfig_pool_remote_ip", ""),
             "rx": rx,
             "tx": tx,
+            "ingress_proto": instance.proto,
+            "ingress_port": ingress_port,
         }
         with self.closed_lock:
             self.closed.append(record)
@@ -523,7 +573,7 @@ class Agent:
             # which OpenVPN instances are running right now: the panel tells
             # "the agent is alive but OpenVPN is down" from "the agent is gone"
             "instances": {instance.proto: instance.connected() for instance in self.instances},
-            "sessions": [{k: row[k] for k in ("sid", "user", "ip", "vip", "rx", "tx")} for row in live],
+            "sessions": [{k: row[k] for k in ("sid", "user", "ip", "vip", "rx", "tx", "ingress_proto", "ingress_port")} for row in live],
             "closed": closed,
             "cert_name": self.cert_name(),
         }, timeout=30)

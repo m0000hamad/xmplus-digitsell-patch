@@ -17,20 +17,21 @@
 		<a class="ovpn-get" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}" download>⬇️ {if $node.relays}{$translate->get('VpnRelayAutoDownload')}{else}{$translate->get('OvpnDownload')}{/if}</a>
 	{/if}
 	{if $node.relays}
-		<details class="ovpn-relay-options">
-			<summary>{$translate->get('VpnRelayRoutes')}</summary>
+		<div class="ovpn-relay-options">
 			<div class="ovpn-relay-downloads">
 				{if $node.primary}
-					<a class="ovpn-proto" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;route=0" download>
+					<a class="ovpn-get ovpn-proto" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;route=0" data-route-name="{$translate->get('VpnPrimaryDownload')|escape:'html'}" download>
 						{$translate->get('VpnPrimaryDownload')} <bdi>{$node.primary|escape:'html'}</bdi>
 					</a>
 				{/if}
 				{foreach $node.relays as $index => $route}
-					<a class="ovpn-proto" dir="ltr" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;route={$index + 1}" download>
+					<a class="ovpn-get ovpn-proto" dir="ltr" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;route={$index + 1}" data-route-name="{if !empty($route.name)}{$route.name|escape:'html'}{else}{$route.host|escape:'html'}{/if}" download>
 						<bdi>{if !empty($route.name)}{$route.name|escape:'html'}{else}{$route.host|escape:'html'}{/if}</bdi>{if $route.udp && !in_array($route.udp, ['auto', 'off']) && in_array('udp', $node.protos)} · UDP {$route.udp|escape:'html'}{/if}{if $route.tcp && !in_array($route.tcp, ['auto', 'off']) && in_array('tcp', $node.protos)} · TCP {$route.tcp|escape:'html'}{/if}
+						{if isset($route.rate)}<span dir="ltr">×{$route.rate}</span>{/if}
+						{if !empty($route.connected)}<span class="badge bg-success" title="{$translate->get('VpnRelayConnected')|escape:'html'}">✓</span>{/if}
 					</a>
 				{/foreach}
 			</div>
-		</details>
+		</div>
 	{/if}
 </li>

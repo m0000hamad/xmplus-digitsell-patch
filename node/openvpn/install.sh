@@ -101,7 +101,7 @@ done
 echo "==> installing packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq openvpn easy-rsa python3 curl iptables iproute2 ca-certificates openssl >/dev/null
+apt-get install -y -qq openvpn easy-rsa python3 curl iptables iproute2 conntrack ca-certificates openssl >/dev/null
 
 netmask() { python3 -c "import ipaddress,sys; print(ipaddress.ip_network(sys.argv[1], strict=False).netmask)" "$1"; }
 

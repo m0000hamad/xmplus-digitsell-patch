@@ -1,6 +1,7 @@
 <fieldset id="{$vpnRelayId|escape:'html'}" class="col-12">
 	<legend class="form-label fs-6 mb-1">{$translate->get('VpnRelayRoutes')}</legend>
 	<p class="small text-muted mb-2">{if $vpnRelayUdpOnly}{$translate->get('VpnRelayWireGuardHint')}{else}{$translate->get('VpnRelayOpenVpnHint')}{/if}</p>
+	{if !$vpnRelayUdpOnly}<p class="small text-muted mb-2">{$translate->get('VpnRelayRateHint')}</p>{/if}
 	<div data-vpn-relay-rows></div>
 	<button type="button" class="btn btn-outline-secondary btn-sm" data-vpn-relay-add>＋ {$translate->get('VpnRelayAdd')}</button>
 	<template>
@@ -23,6 +24,11 @@
 			<div class="col-12 col-md">
 				<label class="form-label small mb-1">{$translate->get('VpnRelayTcpPorts')}</label>
 				{include file='admin/settings/vpnport.tpl' vpnPortId='' vpnPortRelay='tcp' vpnPortLabel=$translate->get('VpnRelayTcpPorts') vpnPortExample='443, 8443' vpnPortOff=true}
+			</div>
+			<div class="col-6 col-md-2">
+				<label class="form-label small mb-1">{$translate->get('VpnRelayRate')}</label>
+				<input type="text" inputmode="decimal" class="form-control form-control-sm" data-vpn-relay="rate" dir="ltr"
+					aria-label="{$translate->get('VpnRelayRate')|escape:'html'}" placeholder="1">
 			</div>
 			{/if}
 			<div class="col-auto">
@@ -60,6 +66,8 @@
 		var row = template.content.firstElementChild.cloneNode(true);
 		row.querySelector('[data-vpn-relay="host"]').value = route.host || '';
 		row.querySelector('[data-vpn-relay="name"]').value = route.name || '';
+		var rate = row.querySelector('[data-vpn-relay="rate"]');
+		if (rate) { rate.value = route.rate == null ? '' : String(route.rate); }
 		row.querySelectorAll('[data-vpn-relay-port]').forEach(function (control) {
 			var value = route[control.dataset.vpnRelayPort] || '';
 			setPort(control, value || (route.udp || route.tcp ? 'off' : 'auto'));
@@ -83,10 +91,12 @@
 				var host = row.querySelector('[data-vpn-relay="host"]').value.trim();
 				var name = row.querySelector('[data-vpn-relay="name"]').value.trim();
 				var route = { host: host, name: name, udp: '', tcp: '' };
+				var rate = row.querySelector('[data-vpn-relay="rate"]');
+				if (rate && rate.value.trim() !== '') { route.rate = rate.value.trim(); }
 				row.querySelectorAll('[data-vpn-relay-port]').forEach(function (control) {
 					route[control.dataset.vpnRelayPort] = readPort(control, 'auto');
 				});
-				if (!host && !name && route.udp === 'auto' && (route.tcp === '' || route.tcp === 'auto')) {
+				if (!host && !name && route.rate == null && route.udp === 'auto' && (route.tcp === '' || route.tcp === 'auto')) {
 					return { host: '', udp: '', tcp: '' };
 				}
 				return route;

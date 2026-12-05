@@ -900,6 +900,7 @@ final class User extends Model
 
 		$group = (int) $this->server_group;
 		$list = [];
+		$observedIngress = null;
 
 		foreach (self::$ovpnRows as $node) {
 			if (trim((string) $node->ca) === '' || trim((string) $node->tls_crypt) === '') {
@@ -928,6 +929,30 @@ final class User extends Model
 
 			if ($protos === [] || ($primary === '' && $relays === [])) {
 				continue; // offers a protocol the server does not run
+			}
+
+			$priced = \vpnRelayIngressRoutes($relays);
+			if ($priced['udp'] !== [] || $priced['tcp'] !== []) {
+				if ($observedIngress === null) {
+					$observedIngress = [];
+					try {
+						$active = DB::connection('default')->table('ovpn_session')
+							->where('userid', (int) $this->id)->where('closed', 0)
+							->where('seen', '>', time() - 180)->where('ingress_port', '>', 0)
+							->get(['nodeid', 'ingress_proto', 'ingress_port']);
+						foreach ($active as $session) {
+							$observedIngress[(int) $session->nodeid][] = $session;
+						}
+					} catch (\Throwable $e) {
+						// Nodes and profiles still render during a schema upgrade.
+					}
+				}
+				foreach ($observedIngress[(int) $node->id] ?? [] as $session) {
+					$entry = $priced[$session->ingress_proto][(int) $session->ingress_port] ?? null;
+					if ($entry !== null) {
+						$relays[$entry['index']]['connected'] = true;
+					}
+				}
 			}
 
 			$list[] = [

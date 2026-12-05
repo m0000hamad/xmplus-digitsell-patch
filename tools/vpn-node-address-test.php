@@ -179,6 +179,34 @@ check(ovpnProfileRemotes($namedRelay, ['udp', 'tcp'], 1), [
 ], 'auto UDP and custom TCP may coexist independently');
 check(str_starts_with(ovpnProfileText($namedRelay, 'u42', 'fixture-password', 'both', 1), '# Address fixture · مسیر اول'),
     true, 'OpenVPN downloads show the route name');
+$pricedJson = vpnNodeRelayRoutesInput(['relay_routes' => json_encode([
+    ['host' => 'priced.example.com', 'name' => 'Tunnel two', 'udp' => '900', 'tcp' => '8443', 'rate' => '۲٫۵'],
+])]);
+$pricedNode = array_replace($relayed, [
+    'relay_routes' => $pricedJson, 'route_tracking' => 1,
+    'listen_json' => '{"udp":{"port":1194,"all_ports":true,"auto":[900,1194]},"tcp":{"port":443,"all_ports":true,"auto":[8443,443]}}',
+]);
+$pricedRoutes = vpnNodeRelayRoutes($pricedNode);
+ovpnValidateRouteRates($pricedNode, $pricedRoutes, ['udp' => [], 'tcp' => []]);
+check(vpnRelayIngressRoutes($pricedRoutes)['tcp'][8443], ['index' => 0, 'rate' => 2.5, 'name' => 'Tunnel two'],
+    'rate selection is based on the observed backend protocol and port');
+check(ovpnNodePorts($pricedNode, 'tcp'), [443], 'automatic primary excludes a priced port');
+check(ovpnProfileRemotes($pricedNode, ['udp', 'tcp'], 1), [
+    ['priced.example.com', 900, 'udp'], ['priced.example.com', 8443, 'tcp'],
+], 'the priced relay keeps its own ports');
+rejects(static function () use ($pricedNode, $pricedRoutes): void {
+    ovpnValidateRouteRates($pricedNode, $pricedRoutes, ['udp' => [], 'tcp' => [8443]]);
+}, 'manual main ports cannot overlap a priced relay');
+rejects(static function () use ($pricedNode, $pricedRoutes): void {
+    ovpnValidateRouteRates(array_replace($pricedNode, ['route_tracking' => 0]), $pricedRoutes, ['udp' => [], 'tcp' => []]);
+}, 'the agent must support observed ingress before pricing');
+rejects(static function () use ($pricedNode, $pricedRoutes): void {
+    $duplicate = array_replace($pricedRoutes[0], ['host' => 'another.example.com', 'rate' => 3]);
+    ovpnValidateRouteRates($pricedNode, [$pricedRoutes[0], $duplicate], ['udp' => [], 'tcp' => []]);
+}, 'two priced relays cannot share the same ingress');
+rejects(static function (): void {
+    vpnNodeRelayRoutesInput(['relay_routes' => '[{"host":"wg.example.com","udp":"900","rate":"2"}]'], [], true);
+}, 'WireGuard rate is not enabled without ingress-separated peer counters');
 
 $automaticProfile = ovpnProfileText($relayed, 'u42', 'fixture-password', 'both');
 preg_match_all('/^remote (.+)$/m', $automaticProfile, $remotes);

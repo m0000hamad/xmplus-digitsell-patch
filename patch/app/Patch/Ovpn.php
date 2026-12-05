@@ -213,18 +213,53 @@ function ovpnNodePorts(array $node, string $proto = 'udp'): array
 {
     $ports = ovpnPortList($proto === 'tcp' ? ($node['public_ports_tcp'] ?? '') : ($node['public_ports'] ?? ''));
 
-    if ($ports !== []) {
-        return $ports;
-    }
-
-    // nothing chosen: the best free ports the node found, else OpenVPN's own
     $listen = ovpnListen($node);
+    $listenPort = (int) ($listen[$proto]['port'] ?? $node['port']);
+    $priced = vpnRelayIngressRoutes(vpnNodeRelayRoutes($node));
+    $ports = $ports ?: (($listen[$proto]['auto'] ?? []) ?: [$listenPort]);
+    $ports = array_values(array_diff($ports, array_keys($priced[$proto])));
 
-    if (!empty($listen[$proto]['auto'])) {
-        return $listen[$proto]['auto'];
+    return $ports ?: (isset($priced[$proto][$listenPort]) ? [] : [$listenPort]);
+}
+
+function ovpnValidateRouteRates(array $node, array $routes, array $primaryPorts): void
+{
+    $priced = vpnRelayIngressRoutes($routes);
+    if ($priced['udp'] === [] && $priced['tcp'] === []) {
+        foreach ($routes as $route) {
+            if (isset($route['rate'])) {
+                fail('choose custom ports for a priced route');
+            }
+        }
+        return;
     }
-
-    return [(int) ($listen[$proto]['port'] ?? $node['port'])];
+    if (empty($node['route_tracking']) || !ovpnNodeLive($node)) {
+        fail('the OpenVPN agent must report ingress tracking before saving a route multiplier');
+    }
+    $listen = ovpnListen($node);
+    $offered = ovpnOffered($node);
+    foreach ($routes as $index => $route) {
+        foreach (['udp', 'tcp'] as $proto) {
+            $selection = vpnRelayPortSelection($route, $proto);
+            if ($selection === 'auto' && isset($route['rate'])) {
+                fail('choose custom ports or disable the protocol for a priced route');
+            }
+            if ($selection === 'auto' || $selection === 'off') {
+                continue;
+            }
+            foreach (vpnSelectedPorts($selection) as $port) {
+                $owner = $priced[$proto][$port]['index'] ?? null;
+                if ($owner !== null && ($owner !== $index || in_array($port, $primaryPorts[$proto], true))) {
+                    fail(strtoupper($proto) . ' port ' . $port . ' must belong to only one priced route');
+                }
+                if (isset($route['rate']) && (!in_array($proto, $offered, true)
+                    || (!$listen[$proto]['all_ports'] && $port !== $listen[$proto]['port'])
+                    || in_array($port, $listen[$proto]['excluded'], true))) {
+                    fail(strtoupper($proto) . ' port ' . $port . ' is not available on the OpenVPN backend');
+                }
+            }
+        }
+    }
 }
 
 /** Ordered public endpoints. A selected relay excludes the main address and other relays. */
@@ -466,11 +501,11 @@ function ovpnHello(): void
     }
 
     db()->prepare('UPDATE ovpn_node SET host = ?, port = ?, proto = ?, ca = ?, tls_crypt = ?, agent_version = ?,
-                          all_ports = ?, excluded_ports = ?, listen_json = ?, cert_name = ?,
+                          all_ports = ?, excluded_ports = ?, listen_json = ?, cert_name = ?, route_tracking = ?,
                           heartbeat = IF(heartbeat = 0, ?, heartbeat), updated = ? WHERE id = ?')
         ->execute([$host, $port, $proto, $ca, $tlsCrypt, $version, $allPorts, implode(',', $excluded),
             $listen === [] ? null : json_encode($listen), vpnDomainName((string) ($body['cert_name'] ?? '')),
-            time(), time(), (int) $node['id']]);
+            ($body['route_tracking'] ?? false) === true ? 1 : 0, time(), time(), (int) $node['id']]);
 
     $node['host'] = $host;
     done(['node' => (int) $node['id'], 'name' => (string) $node['name'], 'interval' => OVPN_PUSH_INTERVAL,
@@ -495,12 +530,23 @@ function ovpnAuth(): void
     }
 
     $reason = ovpnRefusal($user, $node);
+    $priced = vpnRelayIngressRoutes(vpnNodeRelayRoutes($node));
+    if ($reason === '' && ($priced['udp'] !== [] || $priced['tcp'] !== [])
+        && (!in_array($body['ingress_proto'] ?? '', ['udp', 'tcp'], true) || ovpnIngressPort($body) === 0)) {
+        $reason = 'ingress';
+    }
 
     if ($reason === '' && ovpnOverIpLimit($user, $ip)) {
         $reason = 'iplimit';
     }
 
     done(['allow' => $reason === '', 'reason' => $reason, 'user' => vpnLogin((int) $user['id'])]);
+}
+
+function ovpnIngressPort(array $report): int
+{
+    $port = $report['ingress_port'] ?? 0;
+    return is_int($port) && $port >= 1 && $port <= 65535 ? $port : 0;
 }
 
 function ovpnPush(): void
@@ -514,6 +560,7 @@ function ovpnPush(): void
     $rate = max(0.0, (float) $node['rate']);
     $serverId = ovpnServerId($nodeId);
     $serverName = 'OpenVPN · ' . (string) $node['name'];
+    $priced = vpnRelayIngressRoutes(vpnNodeRelayRoutes($node));
 
     $reports = [];
     foreach (['sessions' => false, 'closed' => true] as $key => $closed) {
@@ -533,20 +580,22 @@ function ovpnPush(): void
                 'rx'     => max(0, (int) ($item['rx'] ?? 0)),
                 'tx'     => max(0, (int) ($item['tx'] ?? 0)),
                 'closed' => $closed,
+                'ingress_proto' => in_array($item['ingress_proto'] ?? '', ['udp', 'tcp'], true) ? $item['ingress_proto'] : '',
+                'ingress_port' => ovpnIngressPort($item),
             ];
         }
     }
 
-    $usage = [];   // user id => [upload, download] in raw bytes
+    $usage = [];   // account and ingress route => raw counters and rate
     $live = [];    // sid => user id, sessions still connected
 
     $pdo->beginTransaction();
 
     try {
-        $find = $pdo->prepare('SELECT id, userid, rx, tx, closed FROM ovpn_session WHERE nodeid = ? AND sid = ? FOR UPDATE');
-        $create = $pdo->prepare('INSERT INTO ovpn_session (nodeid, sid, userid, ip, vip, rx, tx, started, seen, closed)
-                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        $update = $pdo->prepare('UPDATE ovpn_session SET rx = ?, tx = ?, ip = ?, vip = ?, seen = ?, closed = ? WHERE id = ?');
+        $find = $pdo->prepare('SELECT id, userid, rx, tx, closed, ingress_proto, ingress_port FROM ovpn_session WHERE nodeid = ? AND sid = ? FOR UPDATE');
+        $create = $pdo->prepare('INSERT INTO ovpn_session (nodeid, sid, userid, ip, vip, rx, tx, started, seen, closed, ingress_proto, ingress_port)
+                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $update = $pdo->prepare('UPDATE ovpn_session SET rx = ?, tx = ?, ip = ?, vip = ?, seen = ?, closed = ?, ingress_proto = ?, ingress_port = ? WHERE id = ?');
 
         foreach ($reports as $report) {
             if ($report['userid'] <= 0) {
@@ -558,13 +607,20 @@ function ovpnPush(): void
             $closedAt = $report['closed'] ? $now : 0;
             // a session belongs to the account it connected as
             $owner = $row === false ? $report['userid'] : (int) $row['userid'];
+            // Pin a connection to its first observed ingress, including on retransmitted reports.
+            $ingressPort = (int) ($row['ingress_port'] ?? 0);
+            $ingressProto = (string) ($row['ingress_proto'] ?? '');
+            if ($ingressPort === 0 && $report['ingress_proto'] !== '') {
+                $ingressPort = $report['ingress_port'];
+                $ingressProto = $report['ingress_proto'];
+            }
 
             if ($row === false) {
                 // counters start at zero when a session connects
                 $up = $report['rx'];
                 $down = $report['tx'];
                 $create->execute([$nodeId, $report['sid'], $report['userid'], $report['ip'], $report['vip'],
-                    $report['rx'], $report['tx'], $now, $now, $closedAt]);
+                    $report['rx'], $report['tx'], $now, $now, $closedAt, $ingressProto, $ingressPort]);
             } else {
                 // running totals: only the growth counts, so a resent push - or a
                 // repeated "closed" report - adds nothing; a session marked
@@ -572,12 +628,17 @@ function ovpnPush(): void
                 $up = max(0, $report['rx'] - (int) $row['rx']);
                 $down = max(0, $report['tx'] - (int) $row['tx']);
                 $update->execute([max($report['rx'], (int) $row['rx']), max($report['tx'], (int) $row['tx']),
-                    $report['ip'], $report['vip'], $now, $closedAt, (int) $row['id']]);
+                    $report['ip'], $report['vip'], $now, $closedAt, $ingressProto, $ingressPort, (int) $row['id']]);
             }
 
             if ($up + $down > 0) {
-                $usage[$owner][0] = ($usage[$owner][0] ?? 0) + $up;
-                $usage[$owner][1] = ($usage[$owner][1] ?? 0) + $down;
+                $route = $priced[$ingressProto][$ingressPort] ?? null;
+                $key = $owner . ':' . ($route['index'] ?? 'primary');
+                if (!isset($usage[$key])) {
+                    $usage[$key] = [$owner, $route, 0, 0];
+                }
+                $usage[$key][2] += $up;
+                $usage[$key][3] += $down;
             }
 
             if (!$report['closed']) {
@@ -593,9 +654,10 @@ function ovpnPush(): void
             . ' WHERE id = ?';
         $charge = $pdo->prepare($sql);
 
-        foreach ($usage as $userId => [$up, $down]) {
-            $upCharged = (int) round($up * $rate);
-            $downCharged = (int) round($down * $rate);
+        foreach ($usage as [$userId, $route, $up, $down]) {
+            $routeRate = $route['rate'] ?? $rate;
+            $upCharged = (int) round($up * $routeRate);
+            $downCharged = (int) round($down * $routeRate);
 
             $params = [$upCharged, $downCharged];
             if ($total) {
@@ -611,11 +673,11 @@ function ovpnPush(): void
             vpnInsert('trafficlog', [
                 'userid'     => $userId,
                 'serverid'   => $serverId,
-                'servername' => $serverName,
+                'servername' => $serverName . ($route === null ? '' : ' · ' . $route['name']),
                 'u'          => $up,
                 'd'          => $down,
                 'total'      => $up + $down,
-                'rate'       => $rate,
+                'rate'       => $routeRate,
                 'traffic'    => vpnBytesText((float) ($up + $down)),
                 'datetime'   => $now,
             ]);
@@ -1101,6 +1163,7 @@ function ovpnAdminNodeSave(): void
     if (!in_array($offer, ['', 'udp', 'tcp', 'both'], true)) {
         fail('unknown protocol choice');
     }
+    ovpnValidateRouteRates(array_replace($current, ['offer' => $offer]), json_decode($relayRoutes, true) ?: [], $ports);
 
     $groups = implode(',', vpnGroups($_POST['groups'] ?? []));
     $enabled = !empty($_POST['enabled']) && $_POST['enabled'] !== '0' ? 1 : 0;
