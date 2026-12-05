@@ -1,3 +1,9 @@
+## 1.38.64 - visible dashboard application choices
+
+Step 2 displays the selected platform's app names as large, directly selectable cards. The first choice remains explicit. The selected card opens the existing subscription link, OpenVPN profile, or WireGuard configuration panel. Native radio groups support keyboard selection and keep each platform's choice independent. The picker follows the portal's light and dark themes and has short instructions in Persian, English, and Chinese.
+
+Smarty rendered the picker in all three locales. Chromium fixtures passed at 320, 390, and 1000 px across the light and dark themes, including keyboard navigation, configuration panels, and independent platform selections. All 228 release checksums passed. Publication and live verification are pending.
+
 ## 1.38.63 - faster OpenVPN Smart fallback
 
 The live Smart profile listed 11 direct endpoints before its first tunnel endpoint. Smart profiles now try the first UDP and TCP port of each route before extra ports and wait five seconds for each unresponsive endpoint. Combined profiles use the same timeout and retain each backend's TLS key. Individual Direct and named tunnel downloads retain their order and timeout. A loopback OpenVPN 2.6.19 client attempted both tunnel protocols within 22 seconds with two unresponsive direct endpoints.

@@ -109,47 +109,83 @@
 	box-shadow: 0 3px 8px rgba(16, 185, 129, .4);
 }
 
-/* ---- compact app selector ---- */
-.app-select-wrap {
-	position: relative;
-	width: max-content;
-	max-width: 100%;
-	margin-left: auto;
-	margin-right: 0;
-}
+/* ---- visible app choices ---- */
 .app-app-content[hidden] { display: none !important; }
-.app-select-prompt {
-	display: block;
-	margin-top: 10px;
-	padding: 10px 12px;
-	border-inline-start: 3px solid #6366f1;
-	border-radius: 8px;
-	background: rgba(99, 102, 241, .08);
-	color: #4f46e5;
-	font-size: 13px;
-	font-weight: 600;
-	line-height: 1.9;
+.app-choices {
+	--choice-panel: #f0edff;
+	--choice-card: #fff;
+	--choice-selected: #e4dcff;
+	--choice-border: #b6a4ef;
+	--choice-accent: #5734b5;
+	--choice-text: #211849;
+	--choice-hint: #514475;
+	min-inline-size: 0;
+	padding: 8px 14px 14px;
+	border: 2px solid var(--choice-border);
+	border-radius: 16px;
+	background: var(--choice-panel);
+	color: var(--choice-text);
 }
-html[data-hs-theme="dark"] .app-select-prompt { color: #c7d2fe; }
-.app-select {
+.app-choices > legend {
+	float: none;
 	width: auto;
 	max-width: 100%;
-	min-height: 42px;
-	padding: 9px 9px;
-	border: 1.5px solid #6366f1;
-	border-radius: 12px;
-	background: rgba(99, 102, 241, .06);
-	color: #16203d;
-	font-size: 13px;
+	padding-inline: 5px;
+	margin: 0;
+	color: inherit;
+	font-size: 17px;
 	font-weight: 700;
-	direction: ltr;
-	cursor: pointer;
-	box-shadow: 0 5px 14px rgba(99, 102, 241, .12);
 }
-.app-select:focus {
-	outline: 0;
-	border-color: #4f46e5;
-	box-shadow: 0 0 0 3px rgba(99, 102, 241, .16);
+.app-choices > legend .app-step-num {
+	display: inline-flex;
+	margin-inline-end: 4px;
+	vertical-align: middle;
+}
+.app-choices-hint {
+	margin: 0 0 10px;
+	color: var(--choice-hint);
+	font-size: 13px;
+	line-height: 1.6;
+}
+.app-choice-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr));
+	gap: 8px;
+}
+.app-choice {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 50px;
+	min-width: 0;
+	margin: 0;
+	padding: 8px 10px;
+	border: 1px solid var(--choice-border);
+	border-radius: 10px;
+	background: var(--choice-card);
+	color: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+.app-choice input {
+	appearance: auto;
+	flex: 0 0 auto;
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	accent-color: var(--choice-accent);
+	cursor: inherit;
+}
+.app-choice bdi { min-width: 0; overflow-wrap: anywhere; }
+.app-choice:hover { border-color: var(--choice-accent); }
+.app-choice:has(input:checked) {
+	border-color: var(--choice-accent);
+	background: var(--choice-selected);
+}
+.app-choice:focus-within {
+	outline: 2px solid var(--choice-accent);
+	outline-offset: 2px;
 }
 
 /* ---- the connect box ---- */
@@ -266,10 +302,14 @@ html[data-hs-theme="dark"] .app-pick {
 	color: #e7eaf3 !important;
 }
 html[data-hs-theme="dark"] .app-pick.active { color: #fff !important; }
-html[data-hs-theme="dark"] .app-select {
-	background: var(--night-surface);
-	border-color: #818cf8;
-	color: var(--night-text);
+html[data-hs-theme="dark"] .app-choices {
+	--choice-panel: #251b42;
+	--choice-card: #302453;
+	--choice-selected: #473470;
+	--choice-border: #806bb9;
+	--choice-accent: #d3baff;
+	--choice-text: #f7f2ff;
+	--choice-hint: #d9cbed;
 }
 html[data-hs-theme="dark"] .app-connect {
 	background: linear-gradient(135deg, rgba(99, 102, 241, .16), rgba(139, 92, 246, .16));
@@ -363,27 +403,21 @@ html[data-hs-theme="dark"] .app-howto-item {
 				{$type = $client->type}
 				<div class="tab-pane fade {if $c == 1}show active{/if}" id="os-{$client->type}" role="tabpanel">
 
-					<div class="app-step">
-						<div class="app-step-head">
-							<span class="app-step-num">2</span>
-							<div>
-								<h5 class="app-step-title">{$translate->get('PickApp')}</h5>
-								<span class="app-select-prompt" id="app-hint-{$client->type}">👇 {$translate->get('PickAppHint')}</span>
-							</div>
-						</div>
-
-						<div class="app-select-wrap">
-							<select class="app-select" aria-label="{$translate->get('PickApp')}" aria-describedby="app-hint-{$client->type}" aria-controls="app-content-{$client->type}" onchange="appSelect(this)">
-							<option value="" selected disabled>{$translate->get('PickApp')}</option>
+					<fieldset class="app-step app-choices" aria-describedby="app-hint-{$client->type}">
+						<legend><span class="app-step-num">2</span> {$translate->get('PickApp')}</legend>
+						<p class="app-choices-hint" id="app-hint-{$client->type}">{$translate->get('PickAppHint')}</p>
+						<div class="app-choice-grid">
 							{foreach $clients as $app}
 								{if $app->type == $client->type}
-								{$appid = $app->type|cat:"-"|cat:$app->client|replace:" ":"-"|replace:".":"-"}
-									<option value="app-{$appid}">{$app->client}</option>
+									{$appid = $app->type|cat:"-"|cat:$app->client|replace:" ":"-"|replace:".":"-"}
+									<label class="app-choice">
+										<input type="radio" name="app-choice-{$client->type}" value="app-{$appid|escape}" aria-controls="app-{$appid|escape}" onchange="appSelect(this)">
+										<bdi>{$app->client|escape}</bdi>
+									</label>
 								{/if}
 							{/foreach}
-							</select>
 						</div>
-					</div>
+					</fieldset>
 
 					<div class="tab-content app-app-content" id="app-content-{$client->type}" hidden>
 						{$t = 0}
@@ -393,7 +427,7 @@ html[data-hs-theme="dark"] .app-howto-item {
 						{$t = $t + 1}
 						{$content = $contentTab->client}
 						{$tabid = $contentTab->type|cat:"-"|cat:$contentTab->client|replace:" ":"-"|replace:".":"-"}
-							<div class="tab-pane fade" id="app-{$tabid}" role="tabpanel">
+							<div class="tab-pane fade" id="app-{$tabid|escape}" role="tabpanel">
 								{* the link with the plan / wallet status on top (app/Patch/SubInfo.php), once switched on *}
 								{$subLink = $SubUrl|cat:$contentTab->link}
 								{if isset($Config['sub_info_enabled']) && $Config['sub_info_enabled'] == 1 && preg_match('~/link/[A-Za-z0-9_-]+/?$~', $SubUrl)}
@@ -494,10 +528,10 @@ html[data-hs-theme="dark"] .app-howto-item {
 {literal}
 <script>
 (function () {
-	window.appSelect = function (select) {
-		var platformPane = select.closest ? select.closest('.tab-pane') : null;
+	window.appSelect = function (choice) {
+		var platformPane = choice.closest('.tab-pane');
 		var content = platformPane ? platformPane.querySelector('.app-app-content') : null;
-		var target = document.getElementById(select.value);
+		var target = document.getElementById(choice.value);
 		if (!content) { return; }
 
 		for (var i = 0; i < content.children.length; i++) {
