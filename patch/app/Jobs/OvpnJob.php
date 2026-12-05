@@ -188,7 +188,8 @@ class OvpnJob
 
 	private function head($node)
 	{
-		$host = trim((string) $node->host_override) !== '' ? $node->host_override : $node->host;
+		require_once dirname(__DIR__) . '/Patch/Vpn.php';
+		$host = \vpnNodeBackendHost((array) $node);
 
 		// left-to-right mark: an address inside Persian text reads backwards otherwise
 		return "🖥 {$node->name}" . (trim((string) $host) !== '' ? " · \u{200E}{$host}\u{200E}" : '');

@@ -503,20 +503,22 @@ function wgRequireNode(): array
     return $node;
 }
 
-/** The address customers connect to, unless the admin named another one. */
-function wgNodeHost(array $node): string
-{
-    $override = trim((string) ($node['host_override'] ?? ''));
-
-    return $override !== '' ? $override : trim((string) $node['host']);
-}
-
 /** The port customers connect to. One port: WireGuard has a single socket. */
 function wgNodePort(array $node): int
 {
     $port = (int) $node['listen_port'];
 
     return $port >= 1 && $port <= 65535 ? $port : 51820;
+}
+
+function wgNodeEndpoint(array $node): string
+{
+    $host = vpnNodeHost($node);
+    if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+        $host = '[' . $host . ']';
+    }
+
+    return $host . ':' . wgNodePort($node);
 }
 
 /** A node silent for WG_STALE has gone down, agent or not. */
@@ -528,7 +530,7 @@ function wgNodeLive(array $node): bool
 /** A node a customer can be given a file for. */
 function wgNodeUsable(array $node): bool
 {
-    return (int) $node['enabled'] === 1 && wgNodeHost($node) !== ''
+    return (int) $node['enabled'] === 1 && vpnNodeHost($node) !== ''
         && wgKeyOk((string) $node['pubkey']) && wgNodeLive($node);
 }
 
@@ -876,7 +878,7 @@ function wgProfileText(array $node, array $user, int $deviceId = 1): string
         // a second layer of the handshake, so a reader of the server's config
         // cannot tell which customer a packet belongs to
         'PresharedKey = ' . wgPresharedKey((int) $user['id'], (string) ($user['uuid'] ?? '')),
-        'Endpoint = ' . wgNodeHost($node) . ':' . wgNodePort($node),
+        'Endpoint = ' . wgNodeEndpoint($node),
         'AllowedIPs = 0.0.0.0/0, ::/0',
         'PersistentKeepalive = 25',
     ])) . "\n";
@@ -948,24 +950,10 @@ function wgAdminToken(): string
     return (string) $_SESSION['patch_csrf'];
 }
 
-/** The domain status for the admin: wanted domain, where it points, and whether that is the server. */
 function wgDomainView(array $node): ?array
 {
     $domain = vpnDomainName((string) ($node['host_override'] ?? ''));
-    if ($domain === '') {
-        return null;
-    }
-
-    $serverIp = trim((string) $node['host']);
-    $points = @gethostbynamel($domain) ?: [];
-    sort($points);
-
-    return [
-        'name'      => $domain,
-        'points'    => $points,
-        'points_ok' => filter_var($serverIp, FILTER_VALIDATE_IP) ? in_array($serverIp, $points, true) : null,
-        'server_ip' => filter_var($serverIp, FILTER_VALIDATE_IP) ? $serverIp : '',
-    ];
+    return $domain === '' ? null : ['name' => $domain] + vpnNodeDnsView($node, $domain);
 }
 
 function wgNodeView(array $node): array
@@ -978,7 +966,10 @@ function wgNodeView(array $node): array
         'enabled'       => (int) $node['enabled'] === 1,
         'sort'          => (int) $node['sort'],
         'host'          => (string) $node['host'],
+        'backend_ip'    => (string) ($node['backend_ip'] ?? ''),
+        'backend_host'  => vpnNodeBackendHost($node),
         'host_override' => (string) $node['host_override'],
+        'client_host'   => vpnNodeHost($node),
         'domain'        => wgDomainView($node),
         'port'          => wgNodePort($node),
         'listen_port'   => (int) $node['listen_port'],
@@ -1084,6 +1075,10 @@ function wgAdminNodeSave(): void
     requireToken();
 
     $id = (int) ($_POST['id'] ?? 0);
+    $node = $id > 0 ? wgNode($id) : [];
+    if ($node === null) {
+        fail('no such server');
+    }
     $name = trim(preg_replace('~[\x00-\x1F\x7F]+~u', ' ', (string) ($_POST['name'] ?? '')));
     $name = function_exists('mb_substr') ? mb_substr($name, 0, 100) : substr($name, 0, 100);
 
@@ -1096,10 +1091,8 @@ function wgAdminNodeSave(): void
         fail('the multiplier must be between 0 and 100');
     }
 
-    $host = trim((string) ($_POST['host_override'] ?? ''));
-    if ($host !== '' && !preg_match('~^[A-Za-z0-9.:-]{1,253}$~', $host)) {
-        fail('the address may only hold a host name or an IP');
-    }
+    $backendIp = vpnNodeBackendIpInput($_POST, $node);
+    $clientHost = vpnNodeClientHostInput($_POST, $node);
 
     // WireGuard has one socket, so the port the customers use is the port the
     // server listens on. A server cannot answer on a second one.
@@ -1120,10 +1113,6 @@ function wgAdminNodeSave(): void
     $now = time();
 
     if ($id > 0) {
-        if (wgNode($id) === null) {
-            fail('no such server');
-        }
-
         if ($port > 0) {
             // what the server said about itself decides which port can work
             $live = (int) db()->query('SELECT listen_port FROM wg_node WHERE id = ' . $id)->fetch()['listen_port'];
@@ -1134,17 +1123,17 @@ function wgAdminNodeSave(): void
         }
 
         db()->prepare('UPDATE wg_node SET name = ?, allowed_groups = ?, rate = ?, enabled = ?, sort = ?,
-                              host_override = ?, mtu = ?, updated = ? WHERE id = ?')
-            ->execute([$name, $groups, $rate, $enabled, $sort, $host, $mtu, $now, $id]);
+                              backend_ip = ?, host_override = ?, mtu = ?, updated = ? WHERE id = ?')
+            ->execute([$name, $groups, $rate, $enabled, $sort, $backendIp, $clientHost, $mtu, $now, $id]);
 
         done(['node' => wgNodeView(wgNode($id))]);
     }
 
     $key = vpnNewKey();
-    db()->prepare('INSERT INTO wg_node (name, keyhash, allowed_groups, rate, enabled, sort, host_override, mtu,
+    db()->prepare('INSERT INTO wg_node (name, keyhash, allowed_groups, rate, enabled, sort, backend_ip, host_override, mtu,
                                           created, updated)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$name, hash('sha256', $key), $groups, $rate, $enabled, $sort, $host, $mtu, $now, $now]);
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$name, hash('sha256', $key), $groups, $rate, $enabled, $sort, $backendIp, $clientHost, $mtu, $now, $now]);
     $id = (int) db()->lastInsertId();
 
     // the key is shown this once; only its hash is kept

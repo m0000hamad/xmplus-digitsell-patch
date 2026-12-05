@@ -880,6 +880,8 @@ final class User extends Model
 	/* the OpenVPN servers this account can download a profile for */
 	public function ovpnNodes()
 	{
+		require_once dirname(__DIR__, 2) . '/Patch/Vpn.php';
+
 		if (self::$ovpnRows === null) {
 			self::$ovpnRows = [];
 
@@ -900,9 +902,7 @@ final class User extends Model
 		$list = [];
 
 		foreach (self::$ovpnRows as $node) {
-			$host = trim((string) $node->host_override) !== '' ? $node->host_override : $node->host;
-
-			if (trim((string) $host) === '' || trim((string) $node->ca) === '' || trim((string) $node->tls_crypt) === '') {
+			if (\vpnNodeHost((array) $node) === '' || trim((string) $node->ca) === '' || trim((string) $node->tls_crypt) === '') {
 				continue; // its agent has not reported in yet
 			}
 
@@ -1035,6 +1035,8 @@ final class User extends Model
 	/* the WireGuard servers this account can download a file for */
 	public function wgNodes()
 	{
+		require_once dirname(__DIR__, 2) . '/Patch/Vpn.php';
+
 		if (self::$wgRows === null) {
 			self::$wgRows = [];
 
@@ -1055,10 +1057,8 @@ final class User extends Model
 		$list = [];
 
 		foreach (self::$wgRows as $node) {
-			$host = trim((string) $node->host_override) !== '' ? $node->host_override : $node->host;
-
 			// its agent has not reported in yet, or the panel cannot derive a key
-			if (trim((string) $host) === '' || trim((string) $node->pubkey) === '') {
+			if (\vpnNodeHost((array) $node) === '' || trim((string) $node->pubkey) === '') {
 				continue;
 			}
 

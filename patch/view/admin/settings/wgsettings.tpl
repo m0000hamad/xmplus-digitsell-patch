@@ -65,8 +65,13 @@
 				<input type="text" class="form-control" id="wvSort" dir="ltr" value="0">
 			</div>
 			<div class="col-md-6">
+				<label class="form-label" for="wvBackendIp">{$translate->get('WgAdmBackendIp')}</label>
+				<input type="text" class="form-control" id="wvBackendIp" dir="ltr" maxlength="45" placeholder="203.0.113.10">
+				<small class="text-muted">{$translate->get('WgAdmBackendIpHint')}</small>
+			</div>
+			<div class="col-md-6">
 				<label class="form-label" for="wvHost">{$translate->get('WgAdmHost')}</label>
-				<input type="text" class="form-control" id="wvHost" dir="ltr" placeholder="vpn.example.com">
+				<input type="text" class="form-control" id="wvHost" dir="ltr" maxlength="253" placeholder="vpn.example.com">
 				<small class="text-muted">{$translate->get('WgAdmHostHint')}</small>
 			</div>
 			<div class="col-md-3">
@@ -187,8 +192,10 @@
 	window.WgWords.download  = "{$translate->get('WgAdmDownload')|escape:'javascript'}";
 	window.WgWords.portInfo  = "{$translate->get('WgAdmPortInfo')|escape:'javascript'}";
 	window.WgWords.noPort    = "{$translate->get('WgAdmNoPort')|escape:'javascript'}";
+	window.WgWords.backend   = "{$translate->get('WgAdmBackendAddress')|escape:'javascript'}";
 	window.WgWords.dnsOk     = "{$translate->get('WgAdmDnsOk')|escape:'javascript'}";
-	window.WgWords.dnsBad    = "{$translate->get('WgAdmDnsBad')|escape:'javascript'}";
+	window.WgWords.dnsOther  = "{$translate->get('WgAdmDnsOther')|escape:'javascript'}";
+	window.WgWords.dnsMissing = "{$translate->get('WgAdmDnsMissing')|escape:'javascript'}";
 	window.WgWords.notFound  = "{$translate->get('WgAdmNotFound')|escape:'javascript'}";
 </script>
 {literal}
@@ -283,20 +290,26 @@
 				dot = 'is-down'; stateText = words.down;
 			}
 
-			var host = node.host_override || node.host;
+			var host = node.client_host;
+			var backend = node.backend_host;
 			// WireGuard has one socket: the port customers use is the port the
 			// server listens on, so there is nothing to choose here
 			var address = node.heartbeat
 				? '<span dir="ltr">UDP ' + esc(host) + ' : ' + esc(node.port) + '</span> <span class="badge badge-light" dir="ltr">MTU ' + (node.mtu || 1420) + '</span>'
 				: '<span class="text-muted">UDP ' + esc(host || '—') + ' : ' + esc(words.noPort) + '</span>';
 
+			if (backend && backend !== host) {
+				address += '<br><small class="text-muted">' + esc(words.backend) + ' <span dir="ltr">' + esc(backend) + '</span></small>';
+			}
 			if (node.domain) {
 				var dom = node.domain;
-				if (dom.points_ok === true) {
-					address += '<br><small class="text-success">✓ ' + esc(words.dnsOk) + ' <span dir="ltr">(' + esc(dom.name) + ')</span></small>';
-				} else if (dom.points_ok === false) {
-					address += '<br><small class="text-danger">⚠️ ' + esc(words.dnsBad.replace('%ip%', dom.server_ip)) + ' <span dir="ltr">'
-						+ esc(dom.points.length ? dom.points.join(', ') : words.notFound) + '</span></small>';
+				if (!dom.points.length) {
+					address += '<br><small class="text-danger">⚠️ ' + esc(words.dnsMissing) + '</small>';
+				} else if (dom.points_ok === true) {
+					address += '<br><small class="text-success">✓ ' + esc(words.dnsOk) + '</small>';
+				} else {
+					address += '<br><small class="text-muted">' + esc(words.dnsOther) + ' <span dir="ltr">'
+						+ esc(dom.points.join(', ')) + '</span></small>';
 				}
 			}
 
@@ -332,6 +345,8 @@
 		$('wvName').value = '';
 		$('wvRate').value = '1';
 		$('wvSort').value = '0';
+		$('wvBackendIp').value = '';
+		$('wvBackendIp').placeholder = '203.0.113.10';
 		$('wvHost').value = '';
 		$('wvPort').value = '';
 		$('wvMtu').value = '1420';
@@ -348,6 +363,8 @@
 		$('wvName').value = node.name;
 		$('wvRate').value = String(node.rate);
 		$('wvSort').value = String(node.sort);
+		$('wvBackendIp').value = node.backend_ip;
+		$('wvBackendIp').placeholder = node.host || '203.0.113.10';
 		$('wvHost').value = node.host_override;
 		// blank: the port the server itself reported, which is the only one it has
 		$('wvPort').value = '';
@@ -519,6 +536,7 @@
 			name: $('wvName').value,
 			rate: $('wvRate').value,
 			sort: $('wvSort').value,
+			backend_ip: $('wvBackendIp').value,
 			host_override: $('wvHost').value,
 			port: $('wvPort').value,
 			mtu: $('wvMtu').value,

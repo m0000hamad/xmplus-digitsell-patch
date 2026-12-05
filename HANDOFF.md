@@ -1,6 +1,14 @@
+## 1.38.56 - OpenVPN and WireGuard backend addresses
+
+The Servers page now stores an explicit backend IPv4 or IPv6 address separately from the optional customer connection domain. Both downloads use the customer domain when configured, otherwise the backend IP or the agent's reported address. Migration 037 adds the backend IP columns and retains existing endpoint overrides. Authentication, status and usage continue to come from the backend agents.
+
+A customer domain may resolve to the backend or a tunnel relay forwarding the configured ports. OpenVPN obtains its domain certificate from the backend's own CA, independent of DNS validation. The node package now records certificate readiness after the service restart succeeds. WireGuard uses its existing keys and formats IPv6 endpoints with brackets.
+
+The isolated profile regression, WireGuard key cross-check, OpenVPN certificate issuance and retry fixtures, changed PHP lint, and manifest validation passed. Publication, installation and live verification are pending.
+
 ## 1.38.55 - number of connected addresses by server
 
-The usage chart shows the count of distinct fresh source IPs per account and server or split profile. Migration 036 adds the profile IP count while admin profile totals continue counting accounts. Devices sharing an IP and a credential are indistinguishable in node snapshots. PHP lint, presence snapshot tests and per-server badge rendering passed for this release build. Publication and installation verification follow.
+The usage chart shows the count of distinct fresh source IPs per account and server or split profile. Migration 036 adds the profile IP count while admin profile totals continue counting accounts. Devices sharing an IP and a credential are indistinguishable in node snapshots. PHP lint, presence snapshot tests and per-server badge rendering passed for this release build. Published 0980bfcef1dfe52f90be0d52f774ccfd9cda3c2a to origin/main. Installed over SSH with backup storage/patch/backup-20261124-172055. All 225 published and installed hashes match. Migration 036 and the native MySQL checks passed, the authenticated updater reports installed/latest 1.38.55, the signed-in dashboard renders and login returns HTTP 200.
 
 ## 1.38.54 - dashboard profile presence (2026-11-24)
 

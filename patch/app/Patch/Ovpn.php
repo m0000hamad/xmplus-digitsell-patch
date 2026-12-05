@@ -799,6 +799,9 @@ function ovpnNodeView(array $node): array
         'enabled'       => (int) $node['enabled'] === 1,
         'sort'          => (int) $node['sort'],
         'host'          => (string) $node['host'],
+        'backend_ip'    => (string) ($node['backend_ip'] ?? ''),
+        'backend_host'  => vpnNodeBackendHost($node),
+        'client_host'   => vpnNodeHost($node),
         'host_override' => (string) $node['host_override'],
         'port'          => (int) $node['port'],
         'proto'         => (string) $node['proto'],
@@ -826,21 +829,13 @@ function ovpnCertView(array $node): ?array
         return null;
     }
 
-    $serverIp = trim((string) $node['host']);
-    $points = @gethostbynamel($wanted) ?: [];
-    sort($points);
-
     return [
         'name'      => $wanted,
         'ready'     => ovpnCertReady($node) !== '',
         'has'       => (string) ($node['cert_name'] ?? ''),
-        // what the domain resolves to, and whether that is the server
-        'points'    => $points,
-        'points_ok' => filter_var($serverIp, FILTER_VALIDATE_IP) ? in_array($serverIp, $points, true) : null,
-        'server_ip' => filter_var($serverIp, FILTER_VALIDATE_IP) ? $serverIp : '',
         // agents before 1.4.0 cannot issue it
         'can'       => version_compare((string) $node['agent_version'], '1.4.0', '>='),
-    ];
+    ] + vpnNodeDnsView($node, $wanted);
 }
 
 function ovpnAdminBootstrap(): void
@@ -960,10 +955,12 @@ function ovpnAdminNodeSave(): void
         fail('the multiplier must be between 0 and 100');
     }
 
-    $host = trim((string) ($_POST['host_override'] ?? ''));
-    if ($host !== '' && !preg_match('~^[A-Za-z0-9.:-]{1,253}$~', $host)) {
-        fail('the address may only hold a host name or an IP');
+    $current = $id > 0 ? ovpnNode($id) : [];
+    if ($current === null) {
+        fail('no such server');
     }
+    $backendIp = vpnNodeBackendIpInput($_POST, $current);
+    $host = vpnNodeClientHostInput($_POST, $current);
 
     // customer ports per protocol: public_ports is UDP, public_ports_tcp is TCP
     $ports = [];
@@ -986,11 +983,6 @@ function ovpnAdminNodeSave(): void
     $now = time();
 
     if ($id > 0) {
-        $current = ovpnNode($id);
-        if ($current === null) {
-            fail('no such server');
-        }
-
         // what the server said about itself decides which protocols and ports can work
         $listen = ovpnListen($current);
         if ($listen !== []) {
@@ -1021,18 +1013,18 @@ function ovpnAdminNodeSave(): void
         }
 
         db()->prepare('UPDATE ovpn_node SET name = ?, allowed_groups = ?, rate = ?, enabled = ?, sort = ?, host_override = ?,
-                              public_ports = ?, public_ports_tcp = ?, offer = ?, updated = ? WHERE id = ?')
-            ->execute([$name, $groups, $rate, $enabled, $sort, $host, implode(',', $ports['udp']),
+                              backend_ip = ?, public_ports = ?, public_ports_tcp = ?, offer = ?, updated = ? WHERE id = ?')
+            ->execute([$name, $groups, $rate, $enabled, $sort, $host, $backendIp, implode(',', $ports['udp']),
                 implode(',', $ports['tcp']), $offer, $now, $id]);
 
         done(['node' => ovpnNodeView(ovpnNode($id))]);
     }
 
     $key = ovpnNewKey();
-    db()->prepare('INSERT INTO ovpn_node (name, keyhash, allowed_groups, rate, enabled, sort, host_override, public_ports,
+    db()->prepare('INSERT INTO ovpn_node (name, keyhash, allowed_groups, rate, enabled, sort, host_override, backend_ip, public_ports,
                                           public_ports_tcp, offer, created, updated)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$name, hash('sha256', $key), $groups, $rate, $enabled, $sort, $host, implode(',', $ports['udp']),
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$name, hash('sha256', $key), $groups, $rate, $enabled, $sort, $host, $backendIp, implode(',', $ports['udp']),
             implode(',', $ports['tcp']), $offer, $now, $now]);
     $id = (int) db()->lastInsertId();
 

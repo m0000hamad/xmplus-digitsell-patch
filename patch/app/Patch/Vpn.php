@@ -130,12 +130,20 @@ function vpnGroups($value): array
     return array_values($ids);
 }
 
-/** The address the node reported, unless the admin named another one. */
+/** The backend IP set by the admin, or the address reported by its agent. */
+function vpnNodeBackendHost(array $node): string
+{
+    $ip = trim((string) ($node['backend_ip'] ?? ''));
+
+    return $ip !== '' ? $ip : trim((string) ($node['host'] ?? ''));
+}
+
+/** The address clients use to connect. */
 function vpnNodeHost(array $node): string
 {
     $override = trim((string) ($node['host_override'] ?? ''));
 
-    return $override !== '' ? $override : trim((string) $node['host']);
+    return $override !== '' ? $override : vpnNodeBackendHost($node);
 }
 
 /** A host name that can carry a certificate: letters in it, not an IP. Lower case, or ''. */
@@ -145,6 +153,53 @@ function vpnDomainName(string $host): string
 
     return strlen($host) <= 253
         && preg_match('~^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$~', $host) ? $host : '';
+}
+
+function vpnNodeBackendIpInput(array $input, array $node = []): string
+{
+    $ip = trim((string) ($input['backend_ip'] ?? $node['backend_ip'] ?? ''));
+    if ($ip !== '' && !filter_var($ip, FILTER_VALIDATE_IP)) {
+        fail('the backend address must be an IPv4 or IPv6 address');
+    }
+
+    return $ip;
+}
+
+function vpnNodeClientHostInput(array $input, array $node = []): string
+{
+    $current = (string) ($node['host_override'] ?? '');
+    $host = trim((string) ($input['host_override'] ?? $current));
+    if ($host === '' || $host === $current) {
+        return $host;
+    }
+
+    $domain = vpnDomainName($host);
+    if ($domain === '') {
+        fail('the customer address must be a DNS name such as vpn.example.com');
+    }
+
+    return $domain;
+}
+
+/** DNS is informational: a domain can point either to the backend or to a forwarder. */
+function vpnNodeDnsView(array $node, string $domain): array
+{
+    $serverIp = filter_var(vpnNodeBackendHost($node), FILTER_VALIDATE_IP) ?: '';
+    $records = @dns_get_record($domain, DNS_A | DNS_AAAA) ?: [];
+    $points = [];
+    foreach ($records as $record) {
+        $ip = $record['ip'] ?? $record['ipv6'] ?? '';
+        if ($ip !== '') {
+            $points[$ip] = $ip;
+        }
+    }
+    sort($points);
+
+    return [
+        'points' => $points,
+        'points_ok' => $serverIp === '' ? null : in_array(inet_pton($serverIp), array_map('inet_pton', $points), true),
+        'server_ip' => $serverIp,
+    ];
 }
 
 function vpnJsonBody(): array

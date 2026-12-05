@@ -162,23 +162,20 @@ digitsell-ovpn-nat excluded tcp  # the TCP ports left alone right now
 
 ## Domain and certificate
 
-Put a domain in the server's **آدرس برای کاربران** (with an A record to the
-server's IP), or install with `--host vpn.example.com`. Customers' files then
-connect to the domain, and the agent (1.4.0) gets OpenVPN a certificate for it
-by itself within a minute (`digitsell-ovpn-cert`): issued by the server's own
-CA — the one already in every file — valid 20 years, no port 80 and no
-renewal. The OpenVPN instances restart once (connected customers reconnect).
-Files downloaded after that also check the server's name
-(`verify-x509-name <domain> name`); older files keep working. The server's
-row shows 🔒 when the certificate is in place, and warns when the domain does
-not point to the server.
+Enter the OpenVPN server's IP and optionally a domain for customers in the
+panel. The domain takes priority in downloaded profiles. Point its DNS to
+the OpenVPN server for a direct connection, or to a relay that forwards the
+configured UDP and TCP ports to the same OpenVPN server. The backend agent
+handles authentication, usage and status in both cases.
 
-A public (Let's Encrypt) certificate is not used on purpose: OpenVPN apps
-trust only the CA inside the file, not public CAs, so it would add nothing but
-a 90-day renewal and a port 80 that the every-port redirect hands to OpenVPN.
-
-Removing the domain keeps the last certificate, so files that check it keep
-working. Changing to another domain: customers download the file again.
+For a domain, the agent (1.4.0 or later) issues a certificate using the
+OpenVPN server's own CA, which is already included in every profile. This
+works independently of DNS or HTTP validation. The OpenVPN instances restart
+once and connected customers reconnect. When the certificate is ready, new
+downloads also check its name (`verify-x509-name <domain> name`). Profiles
+downloaded for a different domain should be downloaded again after a change.
+With an IP endpoint, the profile verifies the server certificate using its
+bundled CA. Clearing the domain keeps the last certificate on the node.
 
 ## Direct routes (bypass)
 

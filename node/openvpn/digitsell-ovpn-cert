@@ -57,10 +57,10 @@ for conf in "$SERVER_DIR/digitsell.conf" "$SERVER_DIR/digitsell-tcp.conf"; do
 done
 [ ${#instances[@]} -gt 0 ] || die "no OpenVPN configuration in $SERVER_DIR"
 
-printf '%s\n' "$NAME" > "$CONF_DIR/cert-name.tmp"
-mv "$CONF_DIR/cert-name.tmp" "$CONF_DIR/cert-name"
-
 # only the ones running; a stopped instance picks the certificate up when started
 systemctl try-restart "${instances[@]}"
+
+printf '%s\n' "$NAME" > "$CONF_DIR/cert-name.tmp"
+mv "$CONF_DIR/cert-name.tmp" "$CONF_DIR/cert-name"
 
 echo "OpenVPN now uses the certificate for ${NAME:-the install (server)}"

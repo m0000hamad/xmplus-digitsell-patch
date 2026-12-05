@@ -3,6 +3,8 @@ namespace App\Jobs;
 
 use Illuminate\Database\Capsule\Manager as DB;
 
+require_once __DIR__ . '/../Patch/Vpn.php';
+
 /**
  * WireGuard housekeeping, run every minute from TaskCommand (bin/wg.php):
  * tells the admin on Telegram when a WireGuard server goes offline or comes
@@ -122,7 +124,7 @@ class WgJob
 
 	private function head($node)
 	{
-		$host = trim((string) $node->host_override) !== '' ? $node->host_override : $node->host;
+		$host = \vpnNodeBackendHost((array) $node);
 
 		// left-to-right mark: an address inside Persian text reads backwards otherwise
 		return "🖥 {$node->name}" . (trim((string) $host) !== '' ? " · \u{200E}{$host}\u{200E}" : '');

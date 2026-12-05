@@ -58,11 +58,16 @@
 				<input type="text" class="form-control" id="ovSort" dir="ltr" value="0">
 			</div>
 			<div class="col-md-6">
-				<label class="form-label" for="ovHost">{$translate->get('OvpnAdmHost')}</label>
-				<input type="text" class="form-control" id="ovHost" dir="ltr" placeholder="vpn.example.com">
-				<small class="text-muted">{$translate->get('OvpnAdmHostHint')}</small>
+				<label class="form-label" for="ovBackendIp">{$translate->get('OvpnAdmBackendIp')}</label>
+				<input type="text" class="form-control" id="ovBackendIp" dir="ltr" maxlength="45" placeholder="203.0.113.10">
+				<small class="text-muted">{$translate->get('OvpnAdmBackendIpHint')}</small>
 			</div>
 			<div class="col-md-6">
+				<label class="form-label" for="ovHost">{$translate->get('OvpnAdmHost')}</label>
+				<input type="text" class="form-control" id="ovHost" dir="ltr" maxlength="253" placeholder="vpn.example.com">
+				<small class="text-muted">{$translate->get('OvpnAdmHostHint')}</small>
+			</div>
+			<div class="col-12">
 				<label class="form-label" for="ovOffer">{$translate->get('OvpnAdmOffer')}</label>
 				<select class="form-select" id="ovOffer">
 					<option value="">{$translate->get('OvpnAdmOfferAuto')}</option>
@@ -194,7 +199,9 @@
 	window.OvpnWords.certOk   = "{$translate->get('OvpnAdmCertOk')|escape:'javascript'}";
 	window.OvpnWords.certWait = "{$translate->get('OvpnAdmCertWait')|escape:'javascript'}";
 	window.OvpnWords.certOld  = "{$translate->get('OvpnAdmCertOld')|escape:'javascript'}";
-	window.OvpnWords.dnsBad   = "{$translate->get('OvpnAdmDnsBad')|escape:'javascript'}";
+	window.OvpnWords.dnsOther = "{$translate->get('OvpnAdmDnsOther')|escape:'javascript'}";
+	window.OvpnWords.dnsMissing = "{$translate->get('OvpnAdmDnsMissing')|escape:'javascript'}";
+	window.OvpnWords.backendIp = "{$translate->get('OvpnAdmBackendIp')|escape:'javascript'}";
 	window.OvpnWords.autoTag  = "{$translate->get('OvpnAdmAutoTag')|escape:'javascript'}";
 	window.OvpnWords.download = "{$translate->get('OvpnAdmDownload')|escape:'javascript'}";
 	window.OvpnWords.allPorts = "{$translate->get('OvpnAdmAllPorts')|escape:'javascript'}";
@@ -302,8 +309,12 @@
 				dot = 'is-down'; stateText = words.down;
 			}
 
-			var host = node.host_override || node.host;
+			var host = node.client_host;
 			var lines = [];
+			if (node.backend_host && node.backend_host !== host) {
+				lines.push('<small class="ov-note text-muted">' + esc(words.backendIp)
+					+ ' <span dir="ltr">' + esc(node.backend_host) + '</span></small>');
+			}
 			['udp', 'tcp'].forEach(function (proto) {
 				var item = node.listen[proto];
 				if (!item) { return; }
@@ -330,9 +341,11 @@
 				var certLine = cert.ready
 					? '<small class="ov-note text-success">🔒 ' + esc(words.certOk) + ' <span dir="ltr">' + esc(cert.name) + '</span></small>'
 					: '<small class="ov-note ' + (cert.can ? 'text-muted">⏳ ' + esc(words.certWait) : 'text-warning">🔒 ' + esc(words.certOld)) + '</small>';
-				if (cert.points_ok === false) {
-					certLine += '<br><small class="ov-note text-danger">⚠️ ' + esc(words.dnsBad.replace('%ip%', cert.server_ip)) + ' <span dir="ltr">'
-						+ esc(cert.points.length ? cert.points.join(', ') : words.notFound) + '</span></small>';
+				if (!cert.points.length) {
+					certLine += '<br><small class="ov-note text-danger">⚠️ ' + esc(words.dnsMissing) + '</small>';
+				} else if (cert.points_ok === false) {
+					certLine += '<br><small class="ov-note text-muted">' + esc(words.dnsOther)
+						+ ' <span dir="ltr">' + esc(cert.points.join(', ')) + '</span></small>';
 				}
 				lines.push(certLine);
 			}
@@ -372,6 +385,8 @@
 		$('ovName').value = '';
 		$('ovRate').value = '1';
 		$('ovSort').value = '0';
+		$('ovBackendIp').value = '';
+		$('ovBackendIp').placeholder = '203.0.113.10';
 		$('ovHost').value = '';
 		$('ovPorts').value = '';
 		$('ovPortsTcp').value = '';
@@ -389,6 +404,8 @@
 		$('ovName').value = node.name;
 		$('ovRate').value = String(node.rate);
 		$('ovSort').value = String(node.sort);
+		$('ovBackendIp').value = node.backend_ip;
+		$('ovBackendIp').placeholder = node.host || '203.0.113.10';
 		$('ovHost').value = node.host_override;
 		$('ovPorts').value = node.public_ports;
 		$('ovPortsTcp').value = node.public_ports_tcp;
@@ -559,6 +576,7 @@
 			name: $('ovName').value,
 			rate: $('ovRate').value,
 			sort: $('ovSort').value,
+			backend_ip: $('ovBackendIp').value,
 			host_override: $('ovHost').value,
 			public_ports: $('ovPorts').value,
 			public_ports_tcp: $('ovPortsTcp').value,
