@@ -1,6 +1,6 @@
 ## 1.38.62 - smart download usage explanation
 
-The customer OpenVPN cards explain the reach of smart profiles and that usage follows the connected route's multiplier. The all-server profile describes its wider scope. The quota example shows how a 2× tunnel counts 1 GB as 2 GB. Publication and live verification are pending.
+The customer OpenVPN cards explain the reach of smart profiles and that usage follows the connected route's multiplier. The all-server profile describes its wider scope. The quota example shows how a 2× tunnel counts 1 GB as 2 GB. Published be0213e0bea8def0debd9af1b2819971e8b3cabc to origin/main. The authenticated updater installed version 1.38.62 with backup `storage/patch/backup-20261206-013809`. Installed and latest versions agree. All 228 release and deployed checksums, the rendered Persian dashboard note, downloads and panel health passed. The all-server note also passed the local multi-server render check.
 
 ## 1.38.61 - simplified customer OpenVPN downloads
 
