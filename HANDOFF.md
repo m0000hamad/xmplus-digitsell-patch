@@ -4,7 +4,7 @@ The primary address and each relay now have an explicit automatic or custom port
 
 OpenVPN agent 1.4.3 reports a wider set of available ports when the backend already has all-port forwarding. Public ports entered for relays describe existing forwarding. Adding a route does not create independent backend listeners. Exact per-route rates and the active-route dashboard still require separate counters from those listeners, and charging continues to use the node rate.
 
-Profile and port fixtures, Smarty rendering in all three locales, PHP lint and the isolated automatic-port agent checks passed. Publication, installation and the Android 0.9 test build verification are pending.
+Profile and port fixtures, Smarty rendering in all three locales, PHP lint and the isolated automatic-port agent checks passed. Published ef58d6099ab1684c2d49e2b8d19fc328c7432257 to origin/main. The authenticated updater installed version 1.38.59 with backup `storage/patch/backup-20261206-000433` and reported installed/latest equal. All 228 published and installed checksums, migrations 037–039, both admin APIs, the Servers page and login health passed. OpenVPN agent 1.4.3 authenticated on the designated test node and both listener processes retained their PIDs. DigitSell Android 0.9 compiled in a temporary build directory and its application APK signature verified. The instrumentation APK compiled and device execution is pending.
 
 ## 1.38.58 - all-server OpenVPN profile
 
