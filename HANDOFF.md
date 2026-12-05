@@ -1,6 +1,8 @@
 ## 1.38.63 - faster OpenVPN Smart fallback
 
-The live Smart profile listed 11 direct endpoints before its first tunnel endpoint. Smart profiles now try the first UDP and TCP port of each route before extra ports and wait five seconds for each unresponsive endpoint. Combined profiles use the same timeout and retain each backend's TLS key. Individual Direct and named tunnel downloads retain their order and timeout. Publication and live verification are pending.
+The live Smart profile listed 11 direct endpoints before its first tunnel endpoint. Smart profiles now try the first UDP and TCP port of each route before extra ports and wait five seconds for each unresponsive endpoint. Combined profiles use the same timeout and retain each backend's TLS key. Individual Direct and named tunnel downloads retain their order and timeout. A loopback OpenVPN 2.6.19 client attempted both tunnel protocols within 22 seconds with two unresponsive direct endpoints.
+
+Published a186d442a68b2718065ead0cf83cba40417a1e57 to origin/main. The authenticated updater installed version 1.38.63 with backup `storage/patch/backup-20261206-020614`. Its installed and latest versions agree. All 228 release and deployed checksums, the Smart and combined download order, individual downloads, and panel health passed. Testing on the owner's IranCell connection requires importing a fresh profile on that phone.
 
 ## 1.38.62 - smart download usage explanation
 
