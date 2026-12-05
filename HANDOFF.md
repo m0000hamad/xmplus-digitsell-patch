@@ -1,3 +1,7 @@
+## 1.38.66 - aligned application cards
+
+Step 2 uses equal grid tracks across rows and keeps a partial final row aligned with the rest of the choices. Narrow panels fall back to one column. A seven-app Chromium fixture covered mobile and desktop widths with one, two, and three columns, including the final card's width and position, one-line labels, and green selection. Smarty rendered all three locales. Publication and live verification are pending.
+
 ## 1.38.65 - responsive app names and green selection
 
 Application cards fit their complete names before sharing a row, and stack as space narrows. Typography follows the actual dashboard card width. Nearby titles, instructions, and download actions wrap within the card. The checked application has a green surface, border and radio indicator in both themes.

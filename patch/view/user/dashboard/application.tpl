@@ -157,18 +157,17 @@
 	text-wrap: pretty;
 }
 .app-choice-grid {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
+	grid-auto-rows: 1fr;
 	gap: 8px;
 }
 .app-choice {
 	display: flex;
 	align-items: center;
-	flex: 1 1 max-content;
 	gap: 8px;
 	min-height: 50px;
-	min-inline-size: min(100%, 9.5rem);
-	max-inline-size: 100%;
+	min-inline-size: 0;
 	margin: 0;
 	padding: 8px 10px;
 	border: 1px solid var(--choice-border);

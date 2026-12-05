@@ -1,7 +1,7 @@
 {
-    "version": "1.38.65",
+    "version": "1.38.66",
     "released": "2026-12-05",
-    "notes": "Fit dashboard application labels to available space and highlight the selected application in green.",
+    "notes": "Align application cards in equal columns across every row.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -210,7 +210,7 @@
         "view/user/affiliate/sharebar.tpl": "2cb65c4fbddc59c8e713f65fbf979c8e640efe1232f759d85e43bc137b183bbc",
         "view/user/affiliate/stats.tpl": "29b9ba28c071ea963e83f4b0f1b57b26e2909c56f8998fb4be823ae335ea6410",
         "view/user/affiliate/widthdraw.tpl": "186900dc998b81478bf96ce093a9abc7f807f6b0425378cddc93fe7ee1e219ec",
-        "view/user/dashboard/application.tpl": "d719edb066a2638bb761bd0748cbca6885d7d76f6348fd24ee71c47578af1828",
+        "view/user/dashboard/application.tpl": "5942810bfd98856ff6ac02ef8975b0cdb88ebd6b1bc0ba9dcdf9112c5e5b5412",
         "view/user/dashboard/channelinvite.tpl": "1721a91a05575394e9dc38dcddedfacb4f7230fc30b058a9e29fa3197787ee9b",
         "view/user/dashboard/chart.tpl": "2dbfa7a46a84af72213747ca07a9b8075ed9dc7f1d838606daa7142706d7a39d",
         "view/user/dashboard/connectionnotice.tpl": "781e6190666dc7831c4d3c9ecb8b014abe783cfb78d05397d4892e807b8b9c28",
