@@ -27,7 +27,7 @@
 				{/if}
 				{foreach $node.relays as $index => $route}
 					<a class="ovpn-proto" dir="ltr" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;route={$index + 1}" download>
-						{$route.host|escape:'html'}{if $route.udp && in_array('udp', $node.protos)} · UDP {$route.udp|escape:'html'}{/if}{if $route.tcp && in_array('tcp', $node.protos)} · TCP {$route.tcp|escape:'html'}{/if}
+						<bdi>{if !empty($route.name)}{$route.name|escape:'html'}{else}{$route.host|escape:'html'}{/if}</bdi>{if $route.udp && !in_array($route.udp, ['auto', 'off']) && in_array('udp', $node.protos)} · UDP {$route.udp|escape:'html'}{/if}{if $route.tcp && !in_array($route.tcp, ['auto', 'off']) && in_array('tcp', $node.protos)} · TCP {$route.tcp|escape:'html'}{/if}
 					</a>
 				{/foreach}
 			</div>

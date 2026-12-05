@@ -76,7 +76,7 @@
 			</div>
 			<div class="col-md-3">
 				<label class="form-label" for="wvPort">{$translate->get('WgAdmPort')}</label>
-				<input type="text" class="form-control" id="wvPort" dir="ltr" placeholder="{$translate->get('WgAdmPortHint')}">
+				{include file='admin/settings/vpnport.tpl' vpnPortId='wvPort' vpnPortRelay='' vpnPortLabel=$translate->get('WgAdmPort') vpnPortExample='51820, 25000-25003' vpnPortOff=false}
 				<small class="text-muted">{$translate->get('WgAdmPortHint2')}</small>
 			</div>
 			<div class="col-md-3">
@@ -191,7 +191,6 @@
 	window.WgWords.testSent  = "{$translate->get('WgAdmTestSent')|escape:'javascript'}";
 	window.WgWords.noSodium  = "{$translate->get('WgAdmNoSodium')|escape:'javascript'}";
 	window.WgWords.download  = "{$translate->get('WgAdmDownload')|escape:'javascript'}";
-	window.WgWords.portInfo  = "{$translate->get('WgAdmPortInfo')|escape:'javascript'}";
 	window.WgWords.noPort    = "{$translate->get('WgAdmNoPort')|escape:'javascript'}";
 	window.WgWords.backend   = "{$translate->get('WgAdmBackendAddress')|escape:'javascript'}";
 	window.WgWords.dnsOk     = "{$translate->get('WgAdmDnsOk')|escape:'javascript'}";
@@ -311,10 +310,10 @@
 						+ esc(dom.points.join(', ')) + '</span></small>';
 				}
 			}
-			(node.relay_routes || []).forEach(function (route, index) {
-				var port = route.udp || node.port;
-				var label = '<span dir="ltr">UDP ' + esc(route.host) + ' : ' + esc(port) + '</span>';
-				var download = endpoint + '?do=wg.profile&amp;node=' + node.id + '&amp;route=' + (index + 1);
+			(node.route_downloads || []).forEach(function (route) {
+				var label = (route.name ? '<bdi>' + esc(route.name) + '</bdi> · ' : '') + '<span dir="ltr">UDP ' + esc(route.host) + ' : ' + esc(route.port) + '</span>';
+				var download = endpoint + '?do=wg.profile&amp;node=' + node.id + '&amp;route=' + route.id
+					+ (route.explicit_port ? '&amp;port=' + route.port : '');
 				address += '<br><small>' + (node.ready ? '<a href="' + download + '" download title="' + esc(words.download) + '">📥 ' + label + '</a>' : label) + '</small>';
 			});
 
@@ -354,7 +353,7 @@
 		$('wvBackendIp').placeholder = '203.0.113.10';
 		$('wvHost').value = '';
 		$('wvRelayRoutes').vpnRoutes.set([]);
-		$('wvPort').value = '';
+		$('wvRelayRoutes').vpnRoutes.setPort($('wvPort'), '');
 		$('wvMtu').value = '1420';
 		$('wvNodeEnabled').checked = true;
 		$('wvFormTitle').textContent = '➕ ' + words.add;
@@ -373,8 +372,7 @@
 		$('wvBackendIp').placeholder = node.host || '203.0.113.10';
 		$('wvHost').value = node.host_override;
 		$('wvRelayRoutes').vpnRoutes.set(node.relay_routes || []);
-		// blank: the port the server itself reported, which is the only one it has
-		$('wvPort').value = '';
+		$('wvRelayRoutes').vpnRoutes.setPort($('wvPort'), node.public_ports);
 		$('wvMtu').value = String(node.mtu || 1420);
 		$('wvNodeEnabled').checked = !!node.enabled;
 		$('wvFormTitle').textContent = '✏️ ' + words.editing + ' ' + node.name;
@@ -546,7 +544,7 @@
 			backend_ip: $('wvBackendIp').value,
 			host_override: $('wvHost').value,
 			relay_routes: JSON.stringify($('wvRelayRoutes').vpnRoutes.get()),
-			port: $('wvPort').value,
+			public_ports: $('wvRelayRoutes').vpnRoutes.readPort($('wvPort')),
 			mtu: $('wvMtu').value,
 			enabled: $('wvNodeEnabled').checked ? '1' : '0',
 			groups: groups
@@ -592,6 +590,7 @@
 		load();
 	});
 
+	$('wvRelayRoutes').vpnRoutes.setPort($('wvPort'), '');
 	load();
 	setInterval(load, 60000);
 })();

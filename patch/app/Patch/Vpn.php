@@ -23,7 +23,7 @@ const VPN_PASS_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const VPN_BYPASS_MAX_LINES = 200;
 const VPN_BYPASS_MAX_DOMAINS = 40;
 const VPN_RELAY_MAX_ROUTES = 8;
-const VPN_RELAY_MAX_PORTS = 8;
+const VPN_MAX_SELECTED_PORTS = 16;
 // routes in one list. OpenVPN Connect (OpenVPN 3) refuses a profile over
 // 262144 bytes as it counts them (64 per line, 16 + length per word): about
 // 166 per route, so 1745 Iran routes failed with "profile is too large".
@@ -194,30 +194,61 @@ function vpnNodeRelayRoutes(array $node, array $protocols = ['udp', 'tcp']): arr
     }
 
     return array_filter($routes, static function (array $route) use ($protocols): bool {
-        $explicit = array_keys(array_filter(['udp' => $route['udp'], 'tcp' => $route['tcp']]));
-        return $protocols !== [] && ($explicit === [] || array_intersect($protocols, $explicit) !== []);
+        foreach ($protocols as $proto) {
+            if (vpnRelayPortSelection($route, $proto) !== 'off') {
+                return true;
+            }
+        }
+        return false;
     });
 }
 
-function vpnNodeRelayPorts(string $text, int $max): string
+/** Older empty rows inherit both protocols. A blank beside an explicit list leaves that protocol off. */
+function vpnRelayPortSelection(array $route, string $proto): string
 {
-    if ($text === '') {
-        return '';
+    $selection = (string) ($route[$proto] ?? '');
+    if ($selection !== '') {
+        return $selection;
     }
 
+    return ($route['udp'] ?? '') === '' && ($route['tcp'] ?? '') === '' ? 'auto' : 'off';
+}
+
+/** Parse ordered ports/ranges and bound expansion before looping. */
+function vpnSelectedPorts(string $text): array
+{
+    $text = strtr(trim($text), [
+        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+        '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        '–' => '-',
+    ]);
+    $text = preg_replace('~\s*-\s*~u', '-', $text);
     $ports = [];
-    foreach (preg_split('~\s*,\s*|\s+~', $text) as $part) {
-        $port = (int) $part;
-        if (!ctype_digit($part) || $port < 1 || $port > 65535) {
-            fail('relay ports must be numbers from 1 to 65535, separated by commas');
+    foreach (preg_split('~[\s,،]+~u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+        if (!preg_match('~^([0-9]{1,5})(?:-([0-9]{1,5}))?$~D', $part, $match)) {
+            fail('enter ports or ranges from 1 to 65535, for example 443, 8443, 25000-25003');
         }
-        $ports[$port] = $port;
-    }
-    if (count($ports) > $max) {
-        fail('each relay can have at most ' . $max . ' port(s) per protocol');
+        $start = (int) $match[1];
+        $end = (int) ($match[2] ?? $start);
+        if ($start < 1 || $end < $start || $end > 65535) {
+            fail('ports must be from 1 to 65535 and ranges must be ascending');
+        }
+        if ($end - $start >= VPN_MAX_SELECTED_PORTS) {
+            fail('select no more than ' . VPN_MAX_SELECTED_PORTS . ' ports per protocol');
+        }
+        for ($port = $start; $port <= $end; $port++) {
+            $ports[$port] = $port;
+        }
+        if (count($ports) > VPN_MAX_SELECTED_PORTS) {
+            fail('select no more than ' . VPN_MAX_SELECTED_PORTS . ' ports per protocol');
+        }
     }
 
-    return implode(', ', $ports);
+    if ($text !== '' && $ports === []) {
+        fail('enter at least one valid port');
+    }
+
+    return array_values($ports);
 }
 
 function vpnNodeRelayRoutesInput(array $input, array $node = [], bool $udpOnly = false): string
@@ -233,31 +264,82 @@ function vpnNodeRelayRoutesInput(array $input, array $node = [], bool $udpOnly =
 
     $clean = [];
     foreach ($routes as $row) {
-        if (!is_array($row) || !is_string($row['host'] ?? '') || !is_string($row['udp'] ?? '') || !is_string($row['tcp'] ?? '')) {
+        if (!is_array($row) || !is_string($row['host'] ?? '') || !is_string($row['udp'] ?? '')
+            || !is_string($row['tcp'] ?? '') || !is_string($row['name'] ?? '')) {
             fail('invalid relay route');
         }
         $host = trim((string) ($row['host'] ?? ''));
         $udp = trim((string) ($row['udp'] ?? ''));
         $tcp = trim((string) ($row['tcp'] ?? ''));
-        if ($host === '' && $udp === '' && $tcp === '') {
+        $name = trim(preg_replace('~[\x00-\x1F\x7F]+~u', ' ', (string) ($row['name'] ?? '')) ?? '');
+        if ($host === '' && $udp === '' && $tcp === '' && $name === '') {
             continue;
+        }
+        if (strlen($name) > 400 || preg_match('~^.{0,100}$~uD', $name) !== 1) {
+            fail('relay names may contain up to 100 characters');
         }
         $domain = vpnDomainName($host);
         if ($domain === '') {
             fail('each relay requires a DNS name such as relay.example.com');
         }
-        if ($udpOnly && $tcp !== '') {
+        if ($udpOnly && ($tcp !== '' || $udp === 'off')) {
             fail('WireGuard relays use UDP');
         }
         $route = [
             'host' => $domain,
-            'udp' => vpnNodeRelayPorts($udp, $udpOnly ? 1 : VPN_RELAY_MAX_PORTS),
-            'tcp' => vpnNodeRelayPorts($tcp, VPN_RELAY_MAX_PORTS),
+            'udp' => in_array($udp, ['auto', 'off'], true) ? $udp : implode(', ', vpnSelectedPorts($udp)),
+            'tcp' => in_array($tcp, ['auto', 'off'], true) ? $tcp : implode(', ', vpnSelectedPorts($tcp)),
         ];
-        $clean[implode('|', $route)] = $route;
+        if (vpnRelayPortSelection($route, 'udp') === 'off' && vpnRelayPortSelection($route, 'tcp') === 'off') {
+            fail('enable UDP or TCP for each relay');
+        }
+        $clean[implode('|', $route)] = $name === '' ? $route : $route + ['name' => $name];
     }
 
     return json_encode(array_values($clean), JSON_THROW_ON_ERROR);
+}
+
+function vpnWireGuardListenPort(array $node): int
+{
+    $port = (int) ($node['listen_port'] ?? 0);
+    return $port >= 1 && $port <= 65535 ? $port : 51820;
+}
+
+/** The route number is stable across port edits. A WireGuard file represents one port. */
+function vpnWireGuardRoutes(array $node): array
+{
+    $listen = vpnWireGuardListenPort($node);
+    $routes = [];
+    $host = vpnNodeHost($node);
+    if ($host !== '') {
+        $routes[0] = ['host' => $host, 'ports' => vpnSelectedPorts((string) ($node['public_ports'] ?? '')) ?: [$listen]];
+    }
+    foreach (vpnNodeRelayRoutes($node) as $index => $route) {
+        $ports = in_array($route['udp'], ['', 'auto'], true) ? [$listen] : vpnSelectedPorts($route['udp']);
+        $routes[$index + 1] = ['host' => $route['host'], 'ports' => $ports, 'name' => $route['name'] ?? ''];
+    }
+    return $routes;
+}
+
+function vpnWireGuardAlternatives(array $routes): array
+{
+    $links = [];
+    $default = array_key_first($routes);
+    foreach ($routes as $id => $route) {
+        foreach ($route['ports'] as $index => $port) {
+            if ($id === $default && $index === 0) {
+                continue; // the default link already selects this address and port
+            }
+            $links[] = [
+                'id' => $id,
+                'host' => $route['host'],
+                'name' => $route['name'] ?? '',
+                'port' => $port,
+                'explicit_port' => $index > 0,
+            ];
+        }
+    }
+    return $links;
 }
 
 /** DNS is informational: a domain can point either to the backend or to a forwarder. */

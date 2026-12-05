@@ -1,3 +1,11 @@
+## 1.38.59 - named VPN routes and automatic or custom ports
+
+The primary address and each relay now have an explicit automatic or custom port selector. OpenVPN relay TCP and UDP can independently follow the main profile, accept an ordered list or range of up to 16 ports, or be disabled. WireGuard automatic follows its reported listener, while custom choices produce one download per configured UDP endpoint. Migration 039 stores the primary WireGuard public ports. Each relay can have its own display name in the administrator list, customer downloads and downloaded profile. Existing route URLs and stored defaults continue to work.
+
+OpenVPN agent 1.4.3 reports a wider set of available ports when the backend already has all-port forwarding. Public ports entered for relays describe existing forwarding. Adding a route does not create independent backend listeners. Exact per-route rates and the active-route dashboard still require separate counters from those listeners, and charging continues to use the node rate.
+
+Profile and port fixtures, Smarty rendering in all three locales, PHP lint and the isolated automatic-port agent checks passed. Publication, installation and the Android 0.9 test build verification are pending.
+
 ## 1.38.58 - all-server OpenVPN profile
 
 The customer dashboard offers one combined profile when multiple OpenVPN servers are available to the account. OpenVPN 2.6 or newer tries each backend and the configured relay ports with the correct per-connection TLS key. The file trusts the CAs of available backends and requires a server certificate. The single-backend downloads retain their certificate name check. The all-server option is labeled for OpenVPN 2.6 or newer because OpenVPN Connect uses a shared TLS context for its remote list.

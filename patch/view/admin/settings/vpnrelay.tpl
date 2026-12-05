@@ -5,18 +5,24 @@
 	<button type="button" class="btn btn-outline-secondary btn-sm" data-vpn-relay-add>＋ {$translate->get('VpnRelayAdd')}</button>
 	<template>
 		<div class="row g-2 align-items-center mb-2" data-vpn-relay-row>
-			<div class="col">
+			<div class="col-6 col-md">
+				<label class="form-label small mb-1">{$translate->get('VpnRelayName')}</label>
+				<input type="text" class="form-control form-control-sm" data-vpn-relay="name" maxlength="100"
+					aria-label="{$translate->get('VpnRelayName')|escape:'html'}">
+			</div>
+			<div class="col-6 col-md">
+				<label class="form-label small mb-1">{$translate->get('VpnRelayDomain')}</label>
 				<input type="text" class="form-control form-control-sm" data-vpn-relay="host" dir="ltr" maxlength="253"
 					aria-label="{$translate->get('VpnRelayDomain')|escape:'html'}" placeholder="relay.example.com">
 			</div>
-			<div class="col">
-				<input type="text" class="form-control form-control-sm" data-vpn-relay="udp" dir="ltr" maxlength="56"
-					aria-label="{$translate->get('VpnRelayUdpPorts')|escape:'html'}" placeholder="{if $vpnRelayUdpOnly}UDP 51820{else}UDP 1194, 2083{/if}">
+			<div class="col-12 col-md">
+				<label class="form-label small mb-1">{$translate->get('VpnRelayUdpPorts')}</label>
+				{include file='admin/settings/vpnport.tpl' vpnPortId='' vpnPortRelay='udp' vpnPortLabel=$translate->get('VpnRelayUdpPorts') vpnPortExample='51820, 25000-25003' vpnPortOff=!$vpnRelayUdpOnly}
 			</div>
 			{if !$vpnRelayUdpOnly}
-			<div class="col">
-				<input type="text" class="form-control form-control-sm" data-vpn-relay="tcp" dir="ltr" maxlength="56"
-					aria-label="{$translate->get('VpnRelayTcpPorts')|escape:'html'}" placeholder="TCP 443, 8443">
+			<div class="col-12 col-md">
+				<label class="form-label small mb-1">{$translate->get('VpnRelayTcpPorts')}</label>
+				{include file='admin/settings/vpnport.tpl' vpnPortId='' vpnPortRelay='tcp' vpnPortLabel=$translate->get('VpnRelayTcpPorts') vpnPortExample='443, 8443' vpnPortOff=true}
 			</div>
 			{/if}
 			<div class="col-auto">
@@ -34,10 +40,29 @@
 	var add = editor.querySelector('[data-vpn-relay-add]');
 	var template = editor.querySelector('template');
 
+	function setPort(control, value) {
+		var mode = control.querySelector('select');
+		var input = control.querySelector('input');
+		mode.value = !value || value === 'auto' ? 'auto' : (value === 'off' ? 'off' : 'custom');
+		input.value = mode.value === 'custom' ? value : '';
+		mode.onchange = function () { input.disabled = mode.value !== 'custom'; };
+		mode.onchange();
+	}
+
+	function readPort(control, automatic) {
+		var mode = control.querySelector('select').value;
+		if (mode === 'auto') { return automatic; }
+		if (mode === 'off') { return 'off'; }
+		return control.querySelector('input').value.trim() || 'custom';
+	}
+
 	function addRow(route) {
 		var row = template.content.firstElementChild.cloneNode(true);
-		row.querySelectorAll('[data-vpn-relay]').forEach(function (field) {
-			field.value = route[field.dataset.vpnRelay] || '';
+		row.querySelector('[data-vpn-relay="host"]').value = route.host || '';
+		row.querySelector('[data-vpn-relay="name"]').value = route.name || '';
+		row.querySelectorAll('[data-vpn-relay-port]').forEach(function (control) {
+			var value = route[control.dataset.vpnRelayPort] || '';
+			setPort(control, value || (route.udp || route.tcp ? 'off' : 'auto'));
 		});
 		row.querySelector('[data-vpn-relay-remove]').addEventListener('click', function () {
 			row.remove();
@@ -55,10 +80,15 @@
 	editor.vpnRoutes = {
 		get: function () {
 			return Array.from(rows.children, function (row) {
-				var route = { host: '', udp: '', tcp: '' };
-				row.querySelectorAll('[data-vpn-relay]').forEach(function (field) {
-					route[field.dataset.vpnRelay] = field.value.trim();
+				var host = row.querySelector('[data-vpn-relay="host"]').value.trim();
+				var name = row.querySelector('[data-vpn-relay="name"]').value.trim();
+				var route = { host: host, name: name, udp: '', tcp: '' };
+				row.querySelectorAll('[data-vpn-relay-port]').forEach(function (control) {
+					route[control.dataset.vpnRelayPort] = readPort(control, 'auto');
 				});
+				if (!host && !name && route.udp === 'auto' && (route.tcp === '' || route.tcp === 'auto')) {
+					return { host: '', udp: '', tcp: '' };
+				}
 				return route;
 			});
 		},
@@ -66,7 +96,9 @@
 			rows.textContent = '';
 			add.disabled = false;
 			routes.forEach(addRow);
-		}
+		},
+		setPort: function (input, value) { setPort(input.closest('[data-vpn-port]'), value); },
+		readPort: function (input) { return readPort(input.closest('[data-vpn-port]'), ''); }
 	};
 })();
 </script>

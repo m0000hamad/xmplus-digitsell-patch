@@ -160,9 +160,25 @@ rejects(static function (): void {
 rejects(static function (): void {
     vpnNodeRelayRoutesInput(['relay_routes' => '[{"host":"relay.example.com","tcp":"443"}]'], [], true);
 }, 'WireGuard route rejects TCP');
+check(vpnSelectedPorts('۴۴۳، 25000 - 25002, 443, 65535'), [443, 25000, 25001, 25002, 65535],
+    'ordered ranges, Persian digits, duplicates and valid maximum');
 rejects(static function (): void {
-    vpnNodeRelayRoutesInput(['relay_routes' => '[{"host":"relay.example.com","udp":"443, 8443"}]'], [], true);
-}, 'WireGuard route takes one port');
+    vpnSelectedPorts('1-65535');
+}, 'port ranges are bounded before expansion');
+rejects(static function (): void {
+    vpnSelectedPorts('2001-2000');
+}, 'descending ranges are rejected');
+rejects(static function (): void {
+    vpnNodeRelayRoutesInput(['relay_routes' => '[{"host":"relay.example.com","udp":"off","tcp":"off"}]']);
+}, 'an OpenVPN relay must offer a protocol');
+$namedRelay = array_replace($relayed, ['relay_routes' => vpnNodeRelayRoutesInput(['relay_routes' => json_encode([
+    ['host' => 'named.example.com', 'name' => "مسیر اول\n", 'udp' => 'auto', 'tcp' => '25000-25001'],
+])])]);
+check(ovpnProfileRemotes($namedRelay, ['udp', 'tcp'], 1), [
+    ['named.example.com', 1194, 'udp'], ['named.example.com', 25000, 'tcp'], ['named.example.com', 25001, 'tcp'],
+], 'auto UDP and custom TCP may coexist independently');
+check(str_starts_with(ovpnProfileText($namedRelay, 'u42', 'fixture-password', 'both', 1), '# Address fixture · مسیر اول'),
+    true, 'OpenVPN downloads show the route name');
 
 $automaticProfile = ovpnProfileText($relayed, 'u42', 'fixture-password', 'both');
 preg_match_all('/^remote (.+)$/m', $automaticProfile, $remotes);
@@ -217,5 +233,20 @@ preg_match_all('/^(?:PrivateKey|Address|PublicKey|PresharedKey) = .+$/m', $relay
 check(count($relayIdentity[0]), 4, 'relay WireGuard identity fields');
 check($relayIdentity[0], $primaryIdentity[0], 'relay WireGuard download shares the same device, address and keys');
 check(str_contains($relayWg, "\nEndpoint = wg-relay.example.com:2083\n"), true, 'explicit WireGuard relay download');
+
+$multiWg = array_replace($node, ['public_ports' => '25010, 25011', 'relay_routes' => vpnNodeRelayRoutesInput([
+    'relay_routes' => '[{"host":"names.example.com","name":"مسیر مستقل","udp":"25020-25022"},{"host":"auto.example.com","udp":"auto"}]',
+], [], true)]);
+check(wgNodeEndpoint($multiWg), '192.0.2.10:25010', 'WireGuard uses the first configured main port');
+check(wgNodeEndpoint($multiWg, 0, 25011), '192.0.2.10:25011', 'main WireGuard port can be selected individually');
+check(wgNodeEndpoint($multiWg, 1, 25022), 'names.example.com:25022', 'one relay offers several WireGuard ports');
+check(wgNodeEndpoint($multiWg, 2), 'auto.example.com:51820', 'automatic relay uses backend listener');
+check(str_starts_with(wgProfileText($multiWg, $user, 1, 1, 25021), '# Address fixture · مسیر مستقل'),
+    true, 'WireGuard downloads show the route name');
+check(array_column(vpnWireGuardAlternatives(vpnWireGuardRoutes($multiWg)), 'port'), [25011, 25020, 25021, 25022, 51820],
+    'every WireGuard port has a download');
+rejects(static function () use ($multiWg): void {
+    wgNodeEndpoint($multiWg, 1, 25011);
+}, 'a port configured for a different route cannot be chosen');
 
 echo "VPN node addresses, relay routes and downloaded profiles passed\n";

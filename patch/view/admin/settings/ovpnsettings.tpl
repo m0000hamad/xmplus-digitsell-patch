@@ -79,11 +79,11 @@
 			</div>
 			<div class="col-md-6">
 				<label class="form-label" for="ovPorts">{$translate->get('OvpnAdmPortsUdp')}</label>
-				<input type="text" class="form-control" id="ovPorts" dir="ltr" placeholder="1194, 2083">
+				{include file='admin/settings/vpnport.tpl' vpnPortId='ovPorts' vpnPortRelay='' vpnPortLabel=$translate->get('OvpnAdmPortsUdp') vpnPortExample='1194, 2083, 25000-25003' vpnPortOff=false}
 			</div>
 			<div class="col-md-6">
 				<label class="form-label" for="ovPortsTcp">{$translate->get('OvpnAdmPortsTcp')}</label>
-				<input type="text" class="form-control" id="ovPortsTcp" dir="ltr" placeholder="443, 8443">
+				{include file='admin/settings/vpnport.tpl' vpnPortId='ovPortsTcp' vpnPortRelay='' vpnPortLabel=$translate->get('OvpnAdmPortsTcp') vpnPortExample='443, 8443, 25000-25003' vpnPortOff=false}
 			</div>
 			<div class="col-12">
 				<small class="text-muted">{$translate->get('OvpnAdmPortsHint')}</small>
@@ -323,7 +323,7 @@
 				if (!item) { return; }
 				var offered = node.offered.indexOf(proto) !== -1;
 				// a chosen port the server cannot serve: not every port open, or taken by another program
-				var bad = item.ports.filter(function (p) {
+				var bad = host && host !== node.backend_host ? [] : item.ports.filter(function (p) {
 					return (!item.all_ports && p !== item.port) || item.excluded.indexOf(p) !== -1;
 				});
 				// no ports chosen for this protocol: the ones the server found free
@@ -371,7 +371,7 @@
 					? '<a class="btn btn-outline-success btn-xs btn-sm" href="' + endpoint + '?do=ovpn.profile&amp;node=' + node.id + '&amp;route=0" download>' + esc(words.primaryDownload) + '</a>' : '')
 				+ (node.ready ? Object.keys(node.relay_downloads).map(function (index) {
 					var route = node.relay_downloads[index];
-					return '<a class="btn btn-outline-success btn-xs btn-sm" dir="ltr" href="' + endpoint + '?do=ovpn.profile&amp;node=' + node.id + '&amp;route=' + (Number(index) + 1) + '" download>' + esc(route.host) + '</a>';
+					return '<a class="btn btn-outline-success btn-xs btn-sm" href="' + endpoint + '?do=ovpn.profile&amp;node=' + node.id + '&amp;route=' + (Number(index) + 1) + '" download>' + esc(route.name || route.host) + '</a>';
 				}).join('') : '')
 				+ '<button type="button" class="btn btn-outline-primary btn-xs btn-sm" data-ov-edit="' + node.id + '">' + esc(words.edit) + '</button>'
 				+ '<button type="button" class="btn btn-outline-warning btn-xs btn-sm" data-ov-key="' + node.id + '">' + esc(words.newKey) + '</button>'
@@ -398,8 +398,8 @@
 		$('ovBackendIp').placeholder = '203.0.113.10';
 		$('ovHost').value = '';
 		$('ovRelayRoutes').vpnRoutes.set([]);
-		$('ovPorts').value = '';
-		$('ovPortsTcp').value = '';
+		$('ovRelayRoutes').vpnRoutes.setPort($('ovPorts'), '');
+		$('ovRelayRoutes').vpnRoutes.setPort($('ovPortsTcp'), '');
 		$('ovOffer').value = '';
 		$('ovNodeEnabled').checked = true;
 		$('ovFormTitle').textContent = '➕ ' + words.add;
@@ -418,8 +418,8 @@
 		$('ovBackendIp').placeholder = node.host || '203.0.113.10';
 		$('ovHost').value = node.host_override;
 		$('ovRelayRoutes').vpnRoutes.set(node.relay_routes);
-		$('ovPorts').value = node.public_ports;
-		$('ovPortsTcp').value = node.public_ports_tcp;
+		$('ovRelayRoutes').vpnRoutes.setPort($('ovPorts'), node.public_ports);
+		$('ovRelayRoutes').vpnRoutes.setPort($('ovPortsTcp'), node.public_ports_tcp);
 		// empty means the ports the server found free by itself
 		['udp', 'tcp'].forEach(function (proto) {
 			var item = node.listen[proto];
@@ -590,8 +590,8 @@
 			backend_ip: $('ovBackendIp').value,
 			host_override: $('ovHost').value,
 			relay_routes: JSON.stringify($('ovRelayRoutes').vpnRoutes.get()),
-			public_ports: $('ovPorts').value,
-			public_ports_tcp: $('ovPortsTcp').value,
+			public_ports: $('ovRelayRoutes').vpnRoutes.readPort($('ovPorts')),
+			public_ports_tcp: $('ovRelayRoutes').vpnRoutes.readPort($('ovPortsTcp')),
 			offer: $('ovOffer').value,
 			enabled: $('ovNodeEnabled').checked ? '1' : '0',
 			groups: groups
@@ -637,6 +637,8 @@
 		load();
 	});
 
+	$('ovRelayRoutes').vpnRoutes.setPort($('ovPorts'), '');
+	$('ovRelayRoutes').vpnRoutes.setPort($('ovPortsTcp'), '');
 	load();
 })();
 </script>

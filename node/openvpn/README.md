@@ -168,11 +168,13 @@ the OpenVPN server for a direct connection, or to a relay that forwards the
 configured UDP and TCP ports to the same OpenVPN server. The backend agent
 handles authentication, usage and status in both cases.
 
-Use **Additional connection routes** to offer multiple relay domains or ports
-for one backend. Enter the public ports on each relay. With both fields blank,
-the relay uses the primary profile's UDP and TCP ports. The automatic profile
-tries the primary endpoint and relay candidates until it connects. Each relay
-also has a separate download. All variants verify the same backend identity.
+Use **Additional connection routes** to offer named relay domains for one
+backend. TCP and UDP can independently use the main profile's ports, a custom
+list or range, or be disabled. Custom ports must already forward to OpenVPN.
+The automatic profile tries the primary endpoint and relay candidates until it
+connects. Each relay has its own download and verifies the same backend identity.
+Agent 1.4.3 reports a broader automatic selection when all-port redirection is
+enabled, including the native listener.
 
 The dashboard offers an all-server profile for OpenVPN 2.6 or later when the
 account has multiple available backends. It carries the CAs of those backends

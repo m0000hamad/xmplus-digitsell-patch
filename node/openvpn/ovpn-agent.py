@@ -42,7 +42,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "1.4.2"
+VERSION = "1.4.3"
 
 DEFAULT_CONFIG = "/etc/digitsell-ovpn/agent.json"
 AUTH_CACHE_SECONDS = 6 * 3600
@@ -53,10 +53,10 @@ MAX_CLOSED_BACKLOG = 20000
 # HTTPS and is the last to be blocked; the rest are the other HTTPS ports CDNs
 # use. The panel takes the first free ones unless the admin chose ports.
 PREFERRED_PORTS = {
-    "tcp": [443, 8443, 2053, 2083, 2087, 2096, 80, 8080],
-    "udp": [443, 8443, 2053, 2083, 1194, 51820],
+    "tcp": [443, 8443, 2053, 2083, 2087, 2096, 80, 8080, 1194, 8880],
+    "udp": [443, 8443, 2053, 2083, 1194, 51820, 500, 4500, 2096, 8080],
 }
-SUGGEST = 2
+SUGGEST = 5
 
 # gives OpenVPN a certificate for the domain the panel names (digitsell-ovpn-cert)
 CERT_TOOL = "/usr/local/sbin/digitsell-ovpn-cert"
@@ -305,8 +305,8 @@ class Instance:
         if not all_ports:
             return [self.port]  # without the redirect only OpenVPN's own port works
         busy = self.busy_ports()
-        free = [p for p in PREFERRED_PORTS[self.proto] if p not in busy]
-        return free[:SUGGEST] or [self.port]
+        free = [p for p in PREFERRED_PORTS[self.proto] if p not in busy and p != self.port]
+        return free[:SUGGEST] + [self.port]
 
     def keep_connected(self):
         """Thread: hold the management connection, reconnecting after OpenVPN restarts."""

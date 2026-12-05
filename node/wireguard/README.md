@@ -51,8 +51,9 @@ Open the port at the provider too, or customers cannot connect.
 The server's backend IP is the default address for downloads. An optional
 customer domain can point to it or to a relay forwarding its UDP port.
 **Additional connection routes** gives customers separate downloads for
-other relay domains or public UDP ports. Enter one port per row and leave it
-blank to use the backend port. All routes to a node reuse the same peer.
+named relay domains and public UDP ports. Automatic uses the backend listener.
+Custom lists and ranges describe public ports already forwarded to that listener.
+Each file contains one endpoint and all routes to a node reuse the same peer.
 
 ## What it puts on the server
 

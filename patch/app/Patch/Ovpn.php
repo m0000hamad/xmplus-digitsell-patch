@@ -134,7 +134,7 @@ function ovpnCertReady(array $node): string
 }
 
 /** "443, 8443" -> [443, 8443]: at most $max, in the order given, each once. */
-function ovpnPortList($value, int $max = 8): array
+function ovpnPortList($value, int $max = VPN_MAX_SELECTED_PORTS): array
 {
     $ports = [];
 
@@ -246,9 +246,9 @@ function ovpnProfileRemotes(array $node, array $protocols, ?int $routeId = null)
     $remotes = [];
     $preferred = [];
     foreach ($routes as $route) {
-        $automatic = $route['udp'] === '' && $route['tcp'] === '';
         foreach ($protocols as $proto) {
-            $ports = $automatic ? ovpnNodePorts($node, $proto) : ovpnPortList($route[$proto]);
+            $selection = vpnRelayPortSelection($route, $proto);
+            $ports = $selection === 'auto' ? ovpnNodePorts($node, $proto) : ovpnPortList($selection);
             foreach ($ports as $index => $port) {
                 $host = $route['host'];
                 $key = $proto . ' ' . $host . ' ' . $port;
@@ -450,16 +450,11 @@ function ovpnHello(): void
             // the ports customers get when the admin chose none: the node's
             // suggestion (agents from 1.3.0), but one that was in use stays as
             // long as it can still work, so downloaded files keep working
-            $auto = $before[$name]['auto'] ?? [];
             $itemBusy = $cleanPorts($item['busy'] ?? []);
-            $stillWorks = $auto !== [] && array_intersect($auto, $itemExcluded) === []
-                && array_intersect($auto, $itemBusy) === []
-                && ($itemAll || $auto === [$itemPort]);
-            if (!$stillWorks) {
-                // in the node's order of preference, not sorted
-                $auto = ovpnPortList(implode(' ', array_map('intval', array_filter(
-                    is_array($item['suggested'] ?? null) ? $item['suggested'] : [], 'is_int'))));
-            }
+            $suggested = ovpnPortList(implode(' ', array_map('intval', array_filter(
+                is_array($item['suggested'] ?? null) ? $item['suggested'] : [], 'is_int'))));
+            $available = array_diff(array_merge($before[$name]['auto'] ?? [], $suggested), $itemExcluded, $itemBusy);
+            $auto = $itemAll && $available !== [] ? array_slice(array_values(array_unique($available)), 0, 6) : [$itemPort];
 
             $listen[$name] = [
                 'port'      => $itemPort,
@@ -731,9 +726,11 @@ function ovpnProfileText(array $node, string $login, string $password, string $m
         fail('there are no available ports for this route');
     }
     $single = count($protos) === 1;
+    $relay = $routeId > 0 ? (vpnNodeRelayRoutes($node)[$routeId - 1] ?? []) : [];
+    $label = (string) $node['name'] . ($relay === [] ? '' : ' · ' . ($relay['name'] ?? $relay['host']));
 
     $lines = [
-        '# ' . preg_replace('~[\r\n]+~', ' ', (string) $node['name']),
+        '# ' . preg_replace('~[\r\n]+~', ' ', $label),
         '# OVPN_ACCESS_SERVER_USERNAME=' . $login,
         'client',
         'dev tun',
@@ -1096,11 +1093,8 @@ function ovpnAdminNodeSave(): void
     // customer ports per protocol: public_ports is UDP, public_ports_tcp is TCP
     $ports = [];
     foreach (['udp' => 'public_ports', 'tcp' => 'public_ports_tcp'] as $proto => $field) {
-        $text = trim((string) ($_POST[$field] ?? ''));
-        $ports[$proto] = ovpnPortList($text);
-        if ($text !== '' && $ports[$proto] === []) {
-            fail(strtoupper($proto) . ' ports must be numbers from 1 to 65535, separated by commas');
-        }
+        $text = trim((string) ($_POST[$field] ?? $current[$field] ?? ''));
+        $ports[$proto] = vpnSelectedPorts($text);
     }
 
     $offer = (string) ($_POST['offer'] ?? '');
@@ -1130,6 +1124,9 @@ function ovpnAdminNodeSave(): void
                 }
                 if (!isset($listen[$proto])) {
                     fail('this server does not run ' . strtoupper($proto) . ' - run the install command again with --proto both');
+                }
+                if ($host !== '' && $host !== ($backendIp ?: (string) $current['host'])) {
+                    continue; // a public relay can map its ports to the backend listener
                 }
                 $own = (int) $listen[$proto]['port'];
                 if (!$listen[$proto]['all_ports'] && $list !== [$own]) {
