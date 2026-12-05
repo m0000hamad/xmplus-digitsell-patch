@@ -6,7 +6,7 @@ DigitSell Android 0.8 has a separate local test-signed build that can select fro
 
 On the designated VPN test node, OpenVPN's firewall forwards public TCP and UDP ports to a single backend port for each protocol, and WireGuard listens on a single interface and UDP port. The services report aggregate counters at those listeners. Isolated OpenVPN 2.6 loopback tests reached initialization after failing over from an unused port to a second port with its own TLS key. Production per-route charging and exact dashboard attribution still require separate measurement at the backend ingress. No test-node service, customer account or billing settings were changed.
 
-Publication and live installation verification are pending.
+Published f3609fcb7e646764cdf3509ccdf190f63db71c7f to origin/main. The native updater installed it with backup `storage/patch/backup-20261205-234638` and reported installed/latest 1.38.58. All 227 published and installed checksums, admin APIs, the Servers page and login health passed. The live all-server endpoint returned a valid profile for its single available backend. Multiple-backend output and dashboard rendering passed local fixtures. There was no connected Android device for instrumentation.
 
 ## 1.38.57 - multiple public relay routes per VPN node
 
