@@ -2,7 +2,7 @@
 
 Step 2 displays the selected platform's app names as large, directly selectable cards. The first choice remains explicit. The selected card opens the existing subscription link, OpenVPN profile, or WireGuard configuration panel. Native radio groups support keyboard selection and keep each platform's choice independent. The picker follows the portal's light and dark themes and has short instructions in Persian, English, and Chinese.
 
-Smarty rendered the picker in all three locales. Chromium fixtures passed at 320, 390, and 1000 px across the light and dark themes, including keyboard navigation, configuration panels, and independent platform selections. All 228 release checksums passed. Publication and live verification are pending.
+Smarty rendered the picker in all three locales. Chromium fixtures passed at 320, 390, and 1000 px across the light and dark themes, including keyboard navigation, configuration panels, and independent platform selections. Published source commit `d0b141418514587d3a814f2fddd77d23df125927` to `origin/main` and verified its immutable manifest. The authenticated updater installed version 1.38.64 with backup `storage/patch/backup-20261206-034858` and reported installed and latest versions equal. All 228 release and deployed checksums passed. The signed-in dashboard rendered the new cards, and both panel roots and login pages returned HTTP 200.
 
 ## 1.38.63 - faster OpenVPN Smart fallback
 
