@@ -700,6 +700,29 @@ function ovpnRequireUser(): array
     return vpnRequireUser();
 }
 
+function ovpnClientOptions(int $remoteCount, bool $retryDns, string $certName = ''): array
+{
+    $lines = $remoteCount > 1 ? ['server-poll-timeout 10'] : [];
+    $lines = array_merge($lines, [
+        'resolv-retry ' . ($retryDns ? '5' : 'infinite'),
+        'nobind',
+        'persist-key',
+        'persist-tun',
+        'remote-cert-tls server',
+    ]);
+    if ($certName !== '') {
+        $lines[] = 'verify-x509-name ' . $certName . ' name';
+    }
+
+    return array_merge($lines, [
+        // Embedded credentials avoid prompts for a stale password or client cert.
+        'auth-retry nointeract',
+        'setenv CLIENT_CERT 0',
+        // Let OpenVPN negotiate the data cipher for client compatibility.
+        'verb 3',
+    ]);
+}
+
 function ovpnProfileText(array $node, string $login, string $password, string $mode, ?int $routeId = null): string
 {
     $remotes = ovpnProfileRemotes($node, $mode === 'both' ? ovpnOffered($node) : [$mode], $routeId);
@@ -721,10 +744,6 @@ function ovpnProfileText(array $node, string $login, string $password, string $m
     foreach ($remotes as [$host, $port, $proto]) {
         $lines[] = 'remote ' . $host . ' ' . $port . ($single ? '' : ($proto === 'tcp' ? ' tcp-client' : ' udp'));
     }
-    if (count($remotes) > 1) {
-        $lines[] = 'server-poll-timeout 10';
-    }
-
     // destinations that leave directly, not through the tunnel (see "bypass" above)
     $bypass = ovpnBypassLines();
     if ($bypass !== []) {
@@ -732,33 +751,8 @@ function ovpnProfileText(array $node, string $login, string $password, string $m
         $lines = array_merge($lines, $bypass);
     }
 
-    $lines = array_merge($lines, [
-        'resolv-retry ' . (count(array_unique(array_column($remotes, 0))) > 1 ? '5' : 'infinite'),
-        'nobind',
-        'persist-key',
-        'persist-tun',
-        'remote-cert-tls server',
-    ]);
-
-    // the server's certificate is for its domain: check the name too
-    $certName = ovpnCertReady($node);
-    if ($certName !== '') {
-        $lines[] = 'verify-x509-name ' . $certName . ' name';
-    }
-
-    $lines = array_merge($lines, [
-        // Keep the account credentials in the profile so OpenVPN Connect can
-        // import and connect without asking the customer for a password.
-        // auth-retry nointeract also prevents a stale profile from falling
-        // back to an interactive prompt after the subscription link is reset.
-        'auth-retry nointeract',
-        // sign-in is username + password; without this OpenVPN Connect asks
-        // for a client certificate it does not need
-        'setenv CLIENT_CERT 0',
-        // no cipher lines: the data cipher is negotiated, and a 2.4 client
-        // refuses the whole file over an option it does not know
-        'verb 3',
-    ]);
+    $lines = array_merge($lines, ovpnClientOptions(
+        count($remotes), count(array_unique(array_column($remotes, 0))) > 1, ovpnCertReady($node)));
 
     // only for a file that is UDP alone; some clients refuse it next to TCP
     if ($protos === ['udp']) {
@@ -779,9 +773,82 @@ function ovpnProfileText(array $node, string $login, string $password, string $m
     return implode("\n", $lines) . "\n";
 }
 
+/** OpenVPN 2.x can use a separate TLS control-channel key per connection. */
+function ovpnAllProfileText(array $nodes, string $login, string $password): string
+{
+    $byPriority = [];
+    $certificates = [];
+    $seen = [];
+    foreach ($nodes as $node) {
+        $certificates[trim((string) $node['ca'])] = true;
+        $key = trim((string) $node['tls_crypt']);
+        foreach (ovpnProfileRemotes($node, ovpnOffered($node)) as $priority => [$host, $port, $proto]) {
+            $remote = $host . ' ' . $port . ($proto === 'tcp' ? ' tcp-client' : ' udp');
+            $identity = $remote . '|' . hash('sha256', $key);
+            if (!isset($seen[$identity])) {
+                $byPriority[$priority][] = "<connection>\nremote $remote\n<tls-crypt>\n$key\n</tls-crypt>\n</connection>";
+                $seen[$identity] = true;
+            }
+        }
+    }
+
+    ksort($byPriority);
+    $connections = array_slice(array_merge(...array_values($byPriority)), 0, OVPN_MAX_REMOTES);
+    $lines = [
+        '# DigitSell - OpenVPN 2.x',
+        '# OVPN_ACCESS_SERVER_USERNAME=' . $login,
+        'client',
+        'dev tun',
+    ];
+    $lines = array_merge($lines, ovpnClientOptions(count($connections), true), ovpnBypassLines(), $connections);
+    $lines[] = "<ca>\n" . implode("\n", array_keys($certificates)) . "\n</ca>";
+    $lines[] = "<auth-user-pass>\n$login\n$password\n</auth-user-pass>";
+
+    return implode("\n", $lines) . "\n";
+}
+
+function ovpnAllProfile(array $user): void
+{
+    $staff = (int) ($user['role'] ?? 0) > 0;
+    if (!$staff && !ovpnEnabled()) {
+        fail('OpenVPN is unavailable for your account', 404);
+    }
+    $nodes = array_values(array_filter(
+        db()->query('SELECT * FROM ovpn_node WHERE enabled = 1 ORDER BY sort, id')->fetchAll(),
+        static function (array $node) use ($user, $staff): bool {
+            return ovpnNodeUsable($node) && ($staff || vpnNodeServes($node, $user));
+        }
+    ));
+    if ($nodes === []) {
+        fail('there are no available OpenVPN servers for your account', 404);
+    }
+    if (count($nodes) > OVPN_MAX_REMOTES) {
+        fail('too many servers for a single OpenVPN profile');
+    }
+
+    $userId = (int) $user['id'];
+    $login = vpnLogin($userId);
+    $password = ovpnPassword($userId, (string) ($user['uuid'] ?? ''));
+    if (count($nodes) === 1) {
+        $offered = ovpnOffered($nodes[0]);
+        $profile = ovpnProfileText($nodes[0], $login, $password, count($offered) > 1 ? 'both' : $offered[0]);
+    } else {
+        $profile = ovpnAllProfileText($nodes, $login, $password);
+    }
+
+    header('Content-Type: application/x-openvpn-profile');
+    header('Content-Disposition: attachment; filename="digitsell-openvpn-all.ovpn"');
+    header('Cache-Control: no-store, private');
+    echo $profile;
+    exit;
+}
+
 function ovpnProfile(): void
 {
     $user = ovpnRequireUser();
+    if (($_GET['all'] ?? '') === '1') {
+        ovpnAllProfile($user);
+    }
     $node = ovpnNode((int) ($_GET['node'] ?? 0));
 
     // staff may fetch any ready server's file, to test it before switching OpenVPN on

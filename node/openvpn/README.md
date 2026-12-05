@@ -174,6 +174,12 @@ the relay uses the primary profile's UDP and TCP ports. The automatic profile
 tries the primary endpoint and relay candidates until it connects. Each relay
 also has a separate download. All variants verify the same backend identity.
 
+The dashboard offers an all-server profile for OpenVPN 2.6 or later when the
+account has multiple available backends. It carries the CAs of those backends
+and uses each backend's TLS control-channel key for its connection entries.
+OpenVPN Connect users should download the profile for one backend, which can
+still include multiple routes.
+
 For a domain, the agent (1.4.0 or later) issues a certificate using the
 OpenVPN server's own CA, which is already included in every profile. This
 works independently of DNS or HTTP validation. The OpenVPN instances restart

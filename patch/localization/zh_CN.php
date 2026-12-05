@@ -1840,6 +1840,7 @@ $i18n['zh_CN'] = array(
 	'VpnRelayWireGuardHint' => "每条线路填写一个公用 UDP 端口。留空时使用后端端口。同一个域名可以添加多行以使用不同端口。",
 	'VpnRelayAutoDownload' => "下载自动连接配置",
 	'VpnPrimaryDownload'   => "主线路配置",
+	'OvpnAllDownload'      => "所有服务器配置（OpenVPN 2.6 或以上）",
 	'OvpnAdmBackendIp'     => "后端服务器 IP",
 	'OvpnAdmBackendIpHint' => "运行 OpenVPN 和面板代理的服务器 IP。留空时使用代理报告的地址。",
 	'OvpnAdmHost'          => "客户端连接 IP 或域名（可选）",

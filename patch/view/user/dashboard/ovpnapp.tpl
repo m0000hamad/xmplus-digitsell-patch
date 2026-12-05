@@ -19,11 +19,7 @@
 
 	<div class="app-connect">
 		{if $user->ovpnEnabled()}
-			<ul class="ovpn-servers mb-3">
-				{foreach $user->ovpnNodes() as $ovpnNode}
-					{include file='user/dashboard/ovpnnode.tpl' node=$ovpnNode}
-				{/foreach}
-			</ul>
+			{include file='user/dashboard/ovpnprofiles.tpl'}
 
 		{else}
 			<p class="ovpn-note mb-3">{$translate->get('OvpnAppOff')}</p>

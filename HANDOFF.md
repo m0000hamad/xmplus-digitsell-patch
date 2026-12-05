@@ -1,3 +1,13 @@
+## 1.38.58 - all-server OpenVPN profile
+
+The customer dashboard offers one combined profile when multiple OpenVPN servers are available to the account. OpenVPN 2.6 or newer tries each backend and the configured relay ports with the correct per-connection TLS key. The file trusts the CAs of available backends and requires a server certificate. The single-backend downloads retain their certificate name check. The all-server option is labeled for OpenVPN 2.6 or newer because OpenVPN Connect uses a shared TLS context for its remote list.
+
+DigitSell Android 0.8 has a separate local test-signed build that can select from the WireGuard routes. It reuses the app's route measurements and serializes game probes to routes that share a node peer. The app and its instrumentation APK compiled and its application APK signature verified. The instrumentation suite needs a device run.
+
+On the designated VPN test node, OpenVPN's firewall forwards public TCP and UDP ports to a single backend port for each protocol, and WireGuard listens on a single interface and UDP port. The services report aggregate counters at those listeners. Isolated OpenVPN 2.6 loopback tests reached initialization after failing over from an unused port to a second port with its own TLS key. Production per-route charging and exact dashboard attribution still require separate measurement at the backend ingress. No test-node service, customer account or billing settings were changed.
+
+Publication and live installation verification are pending.
+
 ## 1.38.57 - multiple public relay routes per VPN node
 
 The Servers page can save ordered relay domains and public ports for one OpenVPN or WireGuard backend. Migration 038 adds nullable per-node route lists. The OpenVPN automatic profile tries the main endpoint and relay candidates with fallback, and each relay has its own download. All OpenVPN routes keep the same backend CA and certificate identity. The automatic profile preserves at least one candidate per route and available protocol within OpenVPN 2.4's 64-entry limit. WireGuard downloads one endpoint per file while retaining the same node peer and device identity.

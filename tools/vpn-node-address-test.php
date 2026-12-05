@@ -191,6 +191,15 @@ $manyRoutes = array_map(static function (int $index): array {
 $manyRemotes = ovpnProfileRemotes(array_replace($relayed, ['relay_routes' => json_encode($manyRoutes)]), ['udp', 'tcp']);
 check(count($manyRemotes), OVPN_MAX_REMOTES, 'automatic profile honors the older OpenVPN remote limit');
 check(in_array(['relay-8.example.com', 9, 'tcp'], $manyRemotes, true), true, 'the last relay keeps a preferred port');
+$secondBackend = array_replace($node, ['host' => '203.0.113.254', 'ca' => 'second-ca', 'tls_crypt' => 'second-key']);
+$allProfile = ovpnAllProfileText([$relayed, $secondBackend], 'u42', 'fixture-password');
+check(str_contains($allProfile, "<ca>\nfixture-ca\nsecond-ca\n</ca>"), true, 'all backend CAs are kept');
+check(str_contains($allProfile, "remote 203.0.113.254 1194 udp\n<tls-crypt>\nsecond-key"), true,
+    'the second server uses its own TLS control-channel key');
+check(str_contains($allProfile, "remote relay-two.example.com 9443 tcp-client\n<tls-crypt>\nfixture-key"), true,
+    'a relay uses its backend TLS key');
+check(strpos($allProfile, 'remote 203.0.113.254') < strpos($allProfile, 'remote relay-one.example.com'), true,
+    'all nodes are tried before extra routes on the first node');
 
 $wgRelays = array_replace($node, ['relay_routes' => vpnNodeRelayRoutesInput(['relay_routes' => json_encode([
     ['host' => 'wg-relay.example.com', 'udp' => '443'],

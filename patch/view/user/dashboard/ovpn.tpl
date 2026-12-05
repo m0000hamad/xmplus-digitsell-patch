@@ -30,11 +30,7 @@
 
 					<div class="ovpn-box">
 						<h5 class="ovpn-box-title"><span class="ovpn-num">2</span>{$translate->get('OvpnStepProfile')}</h5>
-						<ul class="ovpn-servers">
-							{foreach $user->ovpnNodes() as $ovpnNode}
-								{include file='user/dashboard/ovpnnode.tpl' node=$ovpnNode}
-							{/foreach}
-						</ul>
+						{include file='user/dashboard/ovpnprofiles.tpl'}
 					</div>
 
 					<div class="ovpn-box">
