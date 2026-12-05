@@ -11,9 +11,26 @@
 		{foreach $node.protos as $proto}
 			<a class="ovpn-proto" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;proto={$proto}" download title="{$translate->get('OvpnProtoOnly')} {$proto|upper}">{$proto|upper}</a>
 		{/foreach}
-		<a class="ovpn-get" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;proto=both" download title="{$translate->get('OvpnBothHint')}">⬇️ {$translate->get('OvpnDownload')}</a>
+		<a class="ovpn-get" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;proto=both" download title="{$translate->get('OvpnBothHint')}">⬇️ {if $node.relays}{$translate->get('VpnRelayAutoDownload')}{else}{$translate->get('OvpnDownload')}{/if}</a>
 	{else}
 		<span class="ovpn-proto is-static">{$node.protos[0]|upper}</span>
-		<a class="ovpn-get" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}" download>⬇️ {$translate->get('OvpnDownload')}</a>
+		<a class="ovpn-get" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}" download>⬇️ {if $node.relays}{$translate->get('VpnRelayAutoDownload')}{else}{$translate->get('OvpnDownload')}{/if}</a>
+	{/if}
+	{if $node.relays}
+		<details class="ovpn-relay-options">
+			<summary>{$translate->get('VpnRelayRoutes')}</summary>
+			<div class="ovpn-relay-downloads">
+				{if $node.primary}
+					<a class="ovpn-proto" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;route=0" download>
+						{$translate->get('VpnPrimaryDownload')} <bdi>{$node.primary|escape:'html'}</bdi>
+					</a>
+				{/if}
+				{foreach $node.relays as $index => $route}
+					<a class="ovpn-proto" dir="ltr" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;route={$index + 1}" download>
+						{$route.host|escape:'html'}{if $route.udp && in_array('udp', $node.protos)} · UDP {$route.udp|escape:'html'}{/if}{if $route.tcp && in_array('tcp', $node.protos)} · TCP {$route.tcp|escape:'html'}{/if}
+					</a>
+				{/foreach}
+			</div>
+		</details>
 	{/if}
 </li>

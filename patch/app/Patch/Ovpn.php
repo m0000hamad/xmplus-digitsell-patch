@@ -52,6 +52,8 @@ const OVPN_SERVER_BASE = 900000;
 /* a session not pushed for this long has gone; a node silent this long is down */
 const OVPN_STALE = 180;
 const OVPN_PUSH_INTERVAL = 60;
+// OpenVPN 2.4 accepts up to 64 remote lines.
+const OVPN_MAX_REMOTES = 64;
 
 // ------------------------------------------------------------------ helpers
 
@@ -113,7 +115,14 @@ function ovpnRequireNode(): array
  */
 function ovpnCertWanted(array $node): string
 {
-    return vpnDomainName(vpnNodeHost($node));
+    $domain = vpnDomainName(vpnNodeHost($node));
+    if ($domain !== '') {
+        return $domain;
+    }
+
+    $routes = vpnNodeRelayRoutes($node);
+    // Every relay forwards to this backend and verifies the same certificate.
+    return $routes === [] ? '' : (vpnDomainName((string) ($node['cert_name'] ?? '')) ?: $routes[0]['host']);
 }
 
 /** The name customer files may check the server by: only once the server has it. */
@@ -218,6 +227,45 @@ function ovpnNodePorts(array $node, string $proto = 'udp'): array
     return [(int) ($listen[$proto]['port'] ?? $node['port'])];
 }
 
+/** Ordered public endpoints. A selected relay excludes the main address and other relays. */
+function ovpnProfileRemotes(array $node, array $protocols, ?int $routeId = null): array
+{
+    $routes = vpnNodeRelayRoutes($node, $protocols);
+    if ($routeId > 0) {
+        $routes = isset($routes[$routeId - 1]) ? [$routes[$routeId - 1]] : [];
+    } else {
+        if ($routeId === 0) {
+            $routes = [];
+        }
+        $host = vpnNodeHost($node);
+        if ($host !== '') {
+            array_unshift($routes, ['host' => $host, 'udp' => '', 'tcp' => '']);
+        }
+    }
+
+    $remotes = [];
+    $preferred = [];
+    foreach ($routes as $route) {
+        $automatic = $route['udp'] === '' && $route['tcp'] === '';
+        foreach ($protocols as $proto) {
+            $ports = $automatic ? ovpnNodePorts($node, $proto) : ovpnPortList($route[$proto]);
+            foreach ($ports as $index => $port) {
+                $host = $route['host'];
+                $key = $proto . ' ' . $host . ' ' . $port;
+                $remotes[$key] = [$host, $port, $proto];
+                if ($index === 0) {
+                    $preferred[$key] = $remotes[$key];
+                }
+            }
+        }
+    }
+
+    // Keep at least the first port of each route and protocol in oversized profiles.
+    return count($remotes) <= OVPN_MAX_REMOTES
+        ? array_values($remotes)
+        : array_slice(array_values($preferred + $remotes), 0, OVPN_MAX_REMOTES);
+}
+
 /**
  * Which OpenVPN instances the agent could reach at its last report:
  * ['udp' => true, 'tcp' => false]. Null for agents older than 1.3.0, which
@@ -273,7 +321,8 @@ function ovpnNodeLive(array $node): bool
 /** A node a customer can be given a profile for. */
 function ovpnNodeUsable(array $node): bool
 {
-    return (int) $node['enabled'] === 1 && vpnNodeHost($node) !== ''
+    return (int) $node['enabled'] === 1
+        && (vpnNodeHost($node) !== '' || vpnNodeRelayRoutes($node, ovpnOffered($node)) !== [])
         && trim((string) $node['ca']) !== '' && trim((string) $node['tls_crypt']) !== ''
         && ovpnOffered($node) !== [];
 }
@@ -651,9 +700,13 @@ function ovpnRequireUser(): array
     return vpnRequireUser();
 }
 
-function ovpnProfileText(array $node, string $login, string $password, string $mode): string
+function ovpnProfileText(array $node, string $login, string $password, string $mode, ?int $routeId = null): string
 {
-    $protos = $mode === 'both' ? ovpnOffered($node) : [$mode];
+    $remotes = ovpnProfileRemotes($node, $mode === 'both' ? ovpnOffered($node) : [$mode], $routeId);
+    $protos = array_values(array_unique(array_column($remotes, 2)));
+    if ($protos === []) {
+        fail('there are no available ports for this route');
+    }
     $single = count($protos) === 1;
 
     $lines = [
@@ -661,18 +714,14 @@ function ovpnProfileText(array $node, string $login, string $password, string $m
         '# OVPN_ACCESS_SERVER_USERNAME=' . $login,
         'client',
         'dev tun',
-        'proto ' . $protos[0],
+        'proto ' . ($protos[0] === 'tcp' ? 'tcp-client' : 'udp'),
     ];
 
     // one remote per port, tried in order: a blocked port falls through to the next
-    $remotes = 0;
-    foreach ($protos as $proto) {
-        foreach (ovpnNodePorts($node, $proto) as $port) {
-            $lines[] = 'remote ' . vpnNodeHost($node) . ' ' . $port . ($single ? '' : ' ' . $proto);
-            $remotes++;
-        }
+    foreach ($remotes as [$host, $port, $proto]) {
+        $lines[] = 'remote ' . $host . ' ' . $port . ($single ? '' : ($proto === 'tcp' ? ' tcp-client' : ' udp'));
     }
-    if ($remotes > 1) {
+    if (count($remotes) > 1) {
         $lines[] = 'server-poll-timeout 10';
     }
 
@@ -684,7 +733,7 @@ function ovpnProfileText(array $node, string $login, string $password, string $m
     }
 
     $lines = array_merge($lines, [
-        'resolv-retry infinite',
+        'resolv-retry ' . (count(array_unique(array_column($remotes, 0))) > 1 ? '5' : 'infinite'),
         'nobind',
         'persist-key',
         'persist-tun',
@@ -744,7 +793,15 @@ function ovpnProfile(): void
     }
 
     // udp / tcp alone, or both in one file when the node offers both (the default)
-    $offered = ovpnOffered($node);
+    $route = $_GET['route'] ?? null;
+    if ($route !== null && (!is_string($route) || !preg_match('~^(0|[1-9][0-9]*)$~', $route))) {
+        fail('unknown relay route', 404);
+    }
+    $routeId = $route === null ? null : (int) $route;
+    $offered = array_values(array_unique(array_column(ovpnProfileRemotes($node, ovpnOffered($node), $routeId), 2)));
+    if ($offered === []) {
+        fail('there are no available ports for this route', 404);
+    }
     $modes = count($offered) > 1 ? array_merge($offered, ['both']) : $offered;
     $mode = strtolower((string) ($_GET['proto'] ?? ''));
     if (!in_array($mode, $modes, true)) {
@@ -753,6 +810,7 @@ function ovpnProfile(): void
 
     $slug = strtolower(trim(preg_replace('~[^A-Za-z0-9]+~', '-', (string) $node['name']), '-'));
     $file = 'digitsell-' . ($slug !== '' ? $slug : 'server-' . (int) $node['id'])
+        . ($routeId > 0 ? '-relay-' . $routeId : ($routeId === 0 ? '-primary' : ''))
         . ($mode === 'both' ? '' : '-' . $mode) . '.ovpn';
 
     header('Content-Type: application/x-openvpn-profile');
@@ -762,7 +820,8 @@ function ovpnProfile(): void
         $node,
         vpnLogin((int) $user['id']),
         ovpnPassword((int) $user['id'], (string) ($user['uuid'] ?? '')),
-        $mode
+        $mode,
+        $routeId
     );
     exit;
 }
@@ -791,6 +850,8 @@ function ovpnListenView(array $node): array
 
 function ovpnNodeView(array $node): array
 {
+    $offered = ovpnOffered($node);
+
     return [
         'id'            => (int) $node['id'],
         'name'          => (string) $node['name'],
@@ -803,12 +864,14 @@ function ovpnNodeView(array $node): array
         'backend_host'  => vpnNodeBackendHost($node),
         'client_host'   => vpnNodeHost($node),
         'host_override' => (string) $node['host_override'],
+        'relay_routes'  => vpnNodeRelayRoutes($node),
         'port'          => (int) $node['port'],
         'proto'         => (string) $node['proto'],
         'public_ports'  => implode(', ', ovpnPortList($node['public_ports'] ?? '')),
         'public_ports_tcp' => implode(', ', ovpnPortList($node['public_ports_tcp'] ?? '')),
         'offer'         => (string) ($node['offer'] ?? ''),
-        'offered'       => ovpnOffered($node),
+        'offered'       => $offered,
+        'relay_downloads' => (object) vpnNodeRelayRoutes($node, $offered),
         'listen'        => (object) ovpnListenView($node),
         'ready'         => ovpnNodeUsable($node),
         'live'          => ovpnNodeLive($node),
@@ -961,6 +1024,7 @@ function ovpnAdminNodeSave(): void
     }
     $backendIp = vpnNodeBackendIpInput($_POST, $current);
     $host = vpnNodeClientHostInput($_POST, $current);
+    $relayRoutes = vpnNodeRelayRoutesInput($_POST, $current);
 
     // customer ports per protocol: public_ports is UDP, public_ports_tcp is TCP
     $ports = [];
@@ -1013,8 +1077,8 @@ function ovpnAdminNodeSave(): void
         }
 
         db()->prepare('UPDATE ovpn_node SET name = ?, allowed_groups = ?, rate = ?, enabled = ?, sort = ?, host_override = ?,
-                              backend_ip = ?, public_ports = ?, public_ports_tcp = ?, offer = ?, updated = ? WHERE id = ?')
-            ->execute([$name, $groups, $rate, $enabled, $sort, $host, $backendIp, implode(',', $ports['udp']),
+                              backend_ip = ?, relay_routes = ?, public_ports = ?, public_ports_tcp = ?, offer = ?, updated = ? WHERE id = ?')
+            ->execute([$name, $groups, $rate, $enabled, $sort, $host, $backendIp, $relayRoutes, implode(',', $ports['udp']),
                 implode(',', $ports['tcp']), $offer, $now, $id]);
 
         done(['node' => ovpnNodeView(ovpnNode($id))]);
@@ -1022,10 +1086,10 @@ function ovpnAdminNodeSave(): void
 
     $key = ovpnNewKey();
     db()->prepare('INSERT INTO ovpn_node (name, keyhash, allowed_groups, rate, enabled, sort, host_override, backend_ip, public_ports,
-                                          public_ports_tcp, offer, created, updated)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                                          public_ports_tcp, offer, created, updated, relay_routes)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         ->execute([$name, hash('sha256', $key), $groups, $rate, $enabled, $sort, $host, $backendIp, implode(',', $ports['udp']),
-            implode(',', $ports['tcp']), $offer, $now, $now]);
+            implode(',', $ports['tcp']), $offer, $now, $now, $relayRoutes]);
     $id = (int) db()->lastInsertId();
 
     // the key is shown this once; only its hash is kept

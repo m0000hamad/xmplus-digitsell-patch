@@ -119,9 +119,10 @@ check(vpnNodeClientHostInput([], $saved), '203.0.113.10', 'omitted domain preser
 check(vpnNodeClientHostInput(['host_override' => '203.0.113.10'], $saved), '203.0.113.10', 'legacy IP survives editing');
 check(vpnNodeClientHostInput(['host_override' => ' VPN.Example.COM '], $saved), 'vpn.example.com', 'domain normalization');
 check(vpnNodeClientHostInput(['host_override' => ''], $saved), '', 'customer override can be cleared');
+check(vpnNodeClientHostInput(['host_override' => '203.0.113.10']), '203.0.113.10', 'customer override can be a relay IP');
 rejects(static function (): void {
-    vpnNodeClientHostInput(['host_override' => '203.0.113.10']);
-}, 'new customer override requires a DNS name');
+    vpnNodeClientHostInput(['host_override' => 'https://vpn.example.com:443']);
+}, 'customer override rejects a URL or embedded port');
 
 $named = array_replace($node, [
     'backend_ip' => '198.51.100.10',
@@ -135,4 +136,77 @@ $movedProfile = ovpnProfileText($named, 'u42', 'fixture-password', 'udp');
 check(str_contains($movedProfile, "\nremote moved.example.com 1194\n"), true, 'new customer domain');
 check(str_contains($movedProfile, "\nverify-x509-name "), false, 'old certificate name omitted after a domain change');
 
-echo "VPN node addresses and downloaded profiles passed\n";
+$relayJson = vpnNodeRelayRoutesInput(['relay_routes' => json_encode([
+    ['host' => ' Relay-One.Example.Com ', 'udp' => '2083, 1195, 2083', 'tcp' => '8443'],
+    ['host' => 'relay-two.example.com', 'tcp' => '9443'],
+    ['host' => 'relay-auto.example.com'],
+])]);
+$relayed = array_replace($named, [
+    'host_override' => 'vpn.example.com',
+    'listen_json' => '{"udp":{"port":1194},"tcp":{"port":443}}',
+    'relay_routes' => $relayJson,
+]);
+check(vpnNodeRelayRoutes($relayed)[0], ['host' => 'relay-one.example.com', 'udp' => '2083, 1195', 'tcp' => '8443'],
+    'relay normalization and ordered port deduplication');
+check(vpnNodeRelayRoutesInput([], $relayed), $relayJson, 'omitted relay routes preserve existing configuration');
+check(vpnNodeRelayRoutesInput(['relay_routes' => '[]'], $relayed), '[]', 'route list can be cleared');
+check(array_keys(vpnNodeRelayRoutes($relayed, ['udp'])), [0, 2], 'unavailable relay protocols preserve route IDs');
+rejects(static function (): void {
+    vpnNodeRelayRoutesInput(['relay_routes' => '[{"host":"https://example.com","udp":"443"}]']);
+}, 'relay domain must be a DNS name');
+rejects(static function (): void {
+    vpnNodeRelayRoutesInput(['relay_routes' => '[{"host":"relay.example.com","udp":"65536"}]']);
+}, 'relay cannot use out-of-range ports');
+rejects(static function (): void {
+    vpnNodeRelayRoutesInput(['relay_routes' => '[{"host":"relay.example.com","tcp":"443"}]'], [], true);
+}, 'WireGuard route rejects TCP');
+rejects(static function (): void {
+    vpnNodeRelayRoutesInput(['relay_routes' => '[{"host":"relay.example.com","udp":"443, 8443"}]'], [], true);
+}, 'WireGuard route takes one port');
+
+$automaticProfile = ovpnProfileText($relayed, 'u42', 'fixture-password', 'both');
+preg_match_all('/^remote (.+)$/m', $automaticProfile, $remotes);
+check($remotes[1], [
+    'vpn.example.com 1194 udp', 'vpn.example.com 443 tcp-client',
+    'relay-one.example.com 2083 udp', 'relay-one.example.com 1195 udp', 'relay-one.example.com 8443 tcp-client',
+    'relay-two.example.com 9443 tcp-client', 'relay-auto.example.com 1194 udp', 'relay-auto.example.com 443 tcp-client',
+], 'automatic OpenVPN fallback uses the main address and all compatible relays in order');
+check(str_contains($automaticProfile, "\nresolv-retry 5\n"), true, 'DNS failure can advance to another host');
+check(str_contains($automaticProfile, "\nserver-poll-timeout 10\n"), true, 'unreachable OpenVPN remote times out');
+$primaryOnly = ovpnProfileText($relayed, 'u42', 'fixture-password', 'both', 0);
+preg_match_all('/^remote (.+)$/m', $primaryOnly, $remotes);
+check($remotes[1], ['vpn.example.com 1194 udp', 'vpn.example.com 443 tcp-client'], 'explicit main profile excludes the relay routes');
+$routeProfile = ovpnProfileText($relayed, 'u42', 'fixture-password', 'both', 2);
+preg_match_all('/^remote (.+)$/m', $routeProfile, $remotes);
+check($remotes[1], ['relay-two.example.com 9443'], 'explicit OpenVPN download stays on the selected relay');
+check(str_contains($routeProfile, "\nproto tcp-client\n"), true, 'explicit TCP profile uses the client protocol');
+check(str_contains($routeProfile, "\nverify-x509-name vpn.example.com name\n"), true, 'all relays verify the same backend certificate');
+check(ovpnCertWanted(array_replace($relayed, ['host_override' => '', 'cert_name' => ''])), 'relay-one.example.com',
+    'first relay seeds certificate when the main endpoint is an IP');
+check(ovpnCertWanted(array_replace($relayed, ['host_override' => ''])), 'vpn.example.com',
+    'adding or editing relays keeps the installed certificate when there is no primary domain');
+$manyRoutes = array_map(static function (int $index): array {
+    return ['host' => 'relay-' . $index . '.example.com', 'udp' => '1,2,3,4,5,6,7,8', 'tcp' => '9,10,11,12,13,14,15,16'];
+}, range(1, VPN_RELAY_MAX_ROUTES));
+$manyRemotes = ovpnProfileRemotes(array_replace($relayed, ['relay_routes' => json_encode($manyRoutes)]), ['udp', 'tcp']);
+check(count($manyRemotes), OVPN_MAX_REMOTES, 'automatic profile honors the older OpenVPN remote limit');
+check(in_array(['relay-8.example.com', 9, 'tcp'], $manyRemotes, true), true, 'the last relay keeps a preferred port');
+
+$wgRelays = array_replace($node, ['relay_routes' => vpnNodeRelayRoutesInput(['relay_routes' => json_encode([
+    ['host' => 'wg-relay.example.com', 'udp' => '443'],
+    ['host' => 'wg-relay.example.com', 'udp' => '2083'],
+    ['host' => 'wg-default.example.com'],
+])], [], true)]);
+check(wgNodeEndpoint($wgRelays), '192.0.2.10:51820', 'WireGuard keeps the primary endpoint by default');
+check(wgNodeEndpoint($wgRelays, 1), 'wg-relay.example.com:443', 'first WireGuard relay port');
+check(wgNodeEndpoint($wgRelays, 2), 'wg-relay.example.com:2083', 'second WireGuard port on the same relay');
+check(wgNodeEndpoint($wgRelays, 3), 'wg-default.example.com:51820', 'blank WireGuard port inherits backend port');
+$primaryWg = wgProfileText($wgRelays, $user);
+$relayWg = wgProfileText($wgRelays, $user, 1, 2);
+preg_match_all('/^(?:PrivateKey|Address|PublicKey|PresharedKey) = .+$/m', $primaryWg, $primaryIdentity);
+preg_match_all('/^(?:PrivateKey|Address|PublicKey|PresharedKey) = .+$/m', $relayWg, $relayIdentity);
+check(count($relayIdentity[0]), 4, 'relay WireGuard identity fields');
+check($relayIdentity[0], $primaryIdentity[0], 'relay WireGuard download shares the same device, address and keys');
+check(str_contains($relayWg, "\nEndpoint = wg-relay.example.com:2083\n"), true, 'explicit WireGuard relay download');
+
+echo "VPN node addresses, relay routes and downloaded profiles passed\n";

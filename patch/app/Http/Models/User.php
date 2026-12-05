@@ -902,7 +902,7 @@ final class User extends Model
 		$list = [];
 
 		foreach (self::$ovpnRows as $node) {
-			if (\vpnNodeHost((array) $node) === '' || trim((string) $node->ca) === '' || trim((string) $node->tls_crypt) === '') {
+			if (trim((string) $node->ca) === '' || trim((string) $node->tls_crypt) === '') {
 				continue; // its agent has not reported in yet
 			}
 
@@ -923,8 +923,10 @@ final class User extends Model
 			}
 
 			$protos = self::ovpnOffered($node);
+			$relays = \vpnNodeRelayRoutes((array) $node, $protos);
+			$primary = \vpnNodeHost((array) $node);
 
-			if ($protos === []) {
+			if ($protos === [] || ($primary === '' && $relays === [])) {
 				continue; // offers a protocol the server does not run
 			}
 
@@ -934,6 +936,8 @@ final class User extends Model
 				'live'   => self::ovpnLive($node, $protos),
 				// more than one: the default file carries both, and each has its own
 				'protos' => $protos,
+				'relays' => $relays,
+				'primary' => $primary,
 			];
 		}
 
@@ -1057,8 +1061,10 @@ final class User extends Model
 		$list = [];
 
 		foreach (self::$wgRows as $node) {
+			$primary = \vpnNodeHost((array) $node);
+			$routes = \vpnNodeRelayRoutes((array) $node);
 			// its agent has not reported in yet, or the panel cannot derive a key
-			if (\vpnNodeHost((array) $node) === '' || trim((string) $node->pubkey) === '') {
+			if (($primary === '' && $routes === []) || trim((string) $node->pubkey) === '') {
 				continue;
 			}
 
@@ -1078,10 +1084,18 @@ final class User extends Model
 				continue;
 			}
 
+			$routeLinks = [];
+			foreach ($routes as $index => $route) {
+				if ($primary === '' && $index === 0) {
+					continue; // the default profile already uses this relay
+				}
+				$routeLinks[] = ['id' => $index + 1, 'host' => $route['host'], 'port' => $route['udp']];
+			}
 			$list[] = [
-				'id'   => (int) $node->id,
-				'name' => htmlspecialchars((string) $node->name, ENT_QUOTES, 'UTF-8'),
-				'live' => (int) $node->heartbeat > time() - 180,
+				'id'     => (int) $node->id,
+				'name'   => htmlspecialchars((string) $node->name, ENT_QUOTES, 'UTF-8'),
+				'live'   => (int) $node->heartbeat > time() - 180,
+				'routes' => $routeLinks,
 			];
 		}
 

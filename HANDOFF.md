@@ -1,10 +1,18 @@
+## 1.38.57 - multiple public relay routes per VPN node
+
+The Servers page can save ordered relay domains and public ports for one OpenVPN or WireGuard backend. Migration 038 adds nullable per-node route lists. The OpenVPN automatic profile tries the main endpoint and relay candidates with fallback, and each relay has its own download. All OpenVPN routes keep the same backend CA and certificate identity. The automatic profile preserves at least one candidate per route and available protocol within OpenVPN 2.4's 64-entry limit. WireGuard downloads one endpoint per file while retaining the same node peer and device identity.
+
+The operator must forward the configured public ports on each relay to its backend. The feature adds panel configuration and profile generation. It does not configure a relay or change the VPN services' listening ports.
+
+Profile generation, field validation, WireGuard save/edit, PHP lint and native Smarty rendering in all three locales passed. Publication, installation and live verification are pending.
+
 ## 1.38.56 - OpenVPN and WireGuard backend addresses
 
 The Servers page now stores an explicit backend IPv4 or IPv6 address separately from the optional customer connection domain. Both downloads use the customer domain when configured, otherwise the backend IP or the agent's reported address. Migration 037 adds the backend IP columns and retains existing endpoint overrides. Authentication, status and usage continue to come from the backend agents.
 
 A customer domain may resolve to the backend or a tunnel relay forwarding the configured ports. OpenVPN obtains its domain certificate from the backend's own CA, independent of DNS validation. The node package now records certificate readiness after the service restart succeeds. WireGuard uses its existing keys and formats IPv6 endpoints with brackets.
 
-The isolated profile regression, WireGuard key cross-check, OpenVPN certificate issuance and retry fixtures, changed PHP lint, and manifest validation passed. Publication, installation and live verification are pending.
+The isolated profile regression, WireGuard key cross-check, OpenVPN certificate issuance and retry fixtures, changed PHP lint, and manifest validation passed. Published 83d6f512e16b503be5dce3816313173c5466bfa3 to origin/main. The native updater installed it with backup `storage/patch/backup-20261205-154720`. The authenticated updater reported installed/latest 1.38.56. All 225 published and installed checksums, migration 037, admin VPN APIs, the Servers page and login health passed.
 
 ## 1.38.55 - number of connected addresses by server
 

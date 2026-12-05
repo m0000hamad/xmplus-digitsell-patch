@@ -84,6 +84,7 @@
 				<input type="number" class="form-control" id="wvMtu" dir="ltr" min="1280" max="1500" value="1420" placeholder="1420">
 				<small class="text-muted">{$translate->get('WgAdmMtuHint')}</small>
 			</div>
+			{include file='admin/settings/vpnrelay.tpl' vpnRelayId='wvRelayRoutes' vpnRelayUdpOnly=true}
 		</div>
 
 		<h5 class="wv-h">{$translate->get('WgAdmGroups')}</h5>
@@ -292,10 +293,8 @@
 
 			var host = node.client_host;
 			var backend = node.backend_host;
-			// WireGuard has one socket: the port customers use is the port the
-			// server listens on, so there is nothing to choose here
 			var address = node.heartbeat
-				? '<span dir="ltr">UDP ' + esc(host) + ' : ' + esc(node.port) + '</span> <span class="badge badge-light" dir="ltr">MTU ' + (node.mtu || 1420) + '</span>'
+				? '<span dir="ltr">UDP ' + esc(host) + ' : ' + esc(node.client_port) + '</span> <span class="badge badge-light" dir="ltr">MTU ' + (node.mtu || 1420) + '</span>'
 				: '<span class="text-muted">UDP ' + esc(host || '—') + ' : ' + esc(words.noPort) + '</span>';
 
 			if (backend && backend !== host) {
@@ -312,6 +311,12 @@
 						+ esc(dom.points.join(', ')) + '</span></small>';
 				}
 			}
+			(node.relay_routes || []).forEach(function (route, index) {
+				var port = route.udp || node.port;
+				var label = '<span dir="ltr">UDP ' + esc(route.host) + ' : ' + esc(port) + '</span>';
+				var download = endpoint + '?do=wg.profile&amp;node=' + node.id + '&amp;route=' + (index + 1);
+				address += '<br><small>' + (node.ready ? '<a href="' + download + '" download title="' + esc(words.download) + '">📥 ' + label + '</a>' : label) + '</small>';
+			});
 
 			var groups = node.groups.length ? esc(node.groups.map(groupName).join('، ')) : '<span class="text-danger small fw-bold">⚠️ بدون گروه (غیرفعال)</span>';
 
@@ -348,6 +353,7 @@
 		$('wvBackendIp').value = '';
 		$('wvBackendIp').placeholder = '203.0.113.10';
 		$('wvHost').value = '';
+		$('wvRelayRoutes').vpnRoutes.set([]);
 		$('wvPort').value = '';
 		$('wvMtu').value = '1420';
 		$('wvNodeEnabled').checked = true;
@@ -366,6 +372,7 @@
 		$('wvBackendIp').value = node.backend_ip;
 		$('wvBackendIp').placeholder = node.host || '203.0.113.10';
 		$('wvHost').value = node.host_override;
+		$('wvRelayRoutes').vpnRoutes.set(node.relay_routes || []);
 		// blank: the port the server itself reported, which is the only one it has
 		$('wvPort').value = '';
 		$('wvMtu').value = String(node.mtu || 1420);
@@ -538,6 +545,7 @@
 			sort: $('wvSort').value,
 			backend_ip: $('wvBackendIp').value,
 			host_override: $('wvHost').value,
+			relay_routes: JSON.stringify($('wvRelayRoutes').vpnRoutes.get()),
 			port: $('wvPort').value,
 			mtu: $('wvMtu').value,
 			enabled: $('wvNodeEnabled').checked ? '1' : '0',

@@ -20,7 +20,7 @@
  *     wg.hello       the node reports its address, port and public key
  *     wg.push        peer counters; answers the peers to add and to remove
  *   customer, panel session:
- *     wg.profile     the .conf file for one node
+ *     wg.profile     the .conf file for one node, with an optional relay route
  *   admin, panel session (+ patch_csrf token for writes):
  *     wg.admin / wg.sessions                         reports (GET)
  *     wg.save / wg.nodesave / wg.nodekey / wg.nodedel
@@ -503,7 +503,7 @@ function wgRequireNode(): array
     return $node;
 }
 
-/** The port customers connect to. One port: WireGuard has a single socket. */
+/** The backend listens on a single UDP port. A relay can use a different public port. */
 function wgNodePort(array $node): int
 {
     $port = (int) $node['listen_port'];
@@ -511,14 +511,34 @@ function wgNodePort(array $node): int
     return $port >= 1 && $port <= 65535 ? $port : 51820;
 }
 
-function wgNodeEndpoint(array $node): string
+function wgNodeRoute(array $node, int $route = 0): ?array
 {
-    $host = vpnNodeHost($node);
+    $listenPort = wgNodePort($node);
+    $primaryHost = vpnNodeHost($node);
+    if ($route === 0 && $primaryHost !== '') {
+        return ['host' => $primaryHost, 'port' => $listenPort];
+    }
+
+    $relay = vpnNodeRelayRoutes($node)[max(0, $route - 1)] ?? null;
+    if ($relay === null) {
+        return null;
+    }
+
+    return ['host' => $relay['host'], 'port' => $relay['udp'] === '' ? $listenPort : (int) $relay['udp']];
+}
+
+function wgNodeEndpoint(array $node, int $route = 0): string
+{
+    $endpoint = wgNodeRoute($node, $route);
+    if ($endpoint === null) {
+        fail('this WireGuard route is no longer available', 404);
+    }
+    $host = $endpoint['host'];
     if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
         $host = '[' . $host . ']';
     }
 
-    return $host . ':' . wgNodePort($node);
+    return $host . ':' . $endpoint['port'];
 }
 
 /** A node silent for WG_STALE has gone down, agent or not. */
@@ -530,7 +550,7 @@ function wgNodeLive(array $node): bool
 /** A node a customer can be given a file for. */
 function wgNodeUsable(array $node): bool
 {
-    return (int) $node['enabled'] === 1 && vpnNodeHost($node) !== ''
+    return (int) $node['enabled'] === 1 && wgNodeRoute($node) !== null
         && wgKeyOk((string) $node['pubkey']) && wgNodeLive($node);
 }
 
@@ -845,8 +865,9 @@ function wgPendingPeers(array $node): array
  * the direct routes are applied on the server (the agent's ipset), which is
  * what makes this file work in a client that has no routing rules of its own.
  */
-function wgProfileText(array $node, array $user, int $deviceId = 1): string
+function wgProfileText(array $node, array $user, int $deviceId = 1, int $route = 0): string
 {
+    $endpoint = wgNodeEndpoint($node, $route);
     $pubkey = wgPublicKey((int) $user['id'], (string) ($user['uuid'] ?? ''), $deviceId);
 
     if ($pubkey === '') {
@@ -878,7 +899,7 @@ function wgProfileText(array $node, array $user, int $deviceId = 1): string
         // a second layer of the handshake, so a reader of the server's config
         // cannot tell which customer a packet belongs to
         'PresharedKey = ' . wgPresharedKey((int) $user['id'], (string) ($user['uuid'] ?? '')),
-        'Endpoint = ' . wgNodeEndpoint($node),
+        'Endpoint = ' . $endpoint,
         'AllowedIPs = 0.0.0.0/0, ::/0',
         'PersistentKeepalive = 25',
     ])) . "\n";
@@ -915,7 +936,12 @@ function wgProfile(): void
         fail($messages[$reason] ?? 'this server is not available for your account');
     }
 
+    $route = filter_var($_GET['route'] ?? '0', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    if ($route === false) {
+        fail('invalid WireGuard route', 400);
+    }
     $deviceId = max(1, (int) ($_GET['device'] ?? 1));
+    $profile = wgProfileText($node, $user, $deviceId, $route);
     $slug = strtolower(trim(preg_replace('~[^A-Za-z0-9]+~', '-', (string) $node['name']), '-'));
     $devSuffix = '';
     if ($deviceId > 1) {
@@ -930,12 +956,13 @@ function wgProfile(): void
         } catch (Throwable $e) {}
         $devSuffix = '-' . $devName;
     }
-    $file = 'digitsell-' . ($slug !== '' ? $slug : 'server-' . (int) $node['id']) . $devSuffix . '.conf';
+    $routeSuffix = $route > 0 ? '-route-' . $route : '';
+    $file = 'digitsell-' . ($slug !== '' ? $slug : 'server-' . (int) $node['id']) . $devSuffix . $routeSuffix . '.conf';
 
     header('Content-Type: application/octet-stream');
     header('Content-Disposition: attachment; filename="' . $file . '"');
     header('Cache-Control: no-store, private');
-    echo wgProfileText($node, $user, $deviceId);
+    echo $profile;
     exit;
 }
 
@@ -958,6 +985,7 @@ function wgDomainView(array $node): ?array
 
 function wgNodeView(array $node): array
 {
+    $primary = wgNodeRoute($node);
     return [
         'id'            => (int) $node['id'],
         'name'          => (string) $node['name'],
@@ -969,7 +997,9 @@ function wgNodeView(array $node): array
         'backend_ip'    => (string) ($node['backend_ip'] ?? ''),
         'backend_host'  => vpnNodeBackendHost($node),
         'host_override' => (string) $node['host_override'],
-        'client_host'   => vpnNodeHost($node),
+        'client_host'   => $primary['host'] ?? '',
+        'client_port'   => $primary['port'] ?? wgNodePort($node),
+        'relay_routes'  => vpnNodeRelayRoutes($node),
         'domain'        => wgDomainView($node),
         'port'          => wgNodePort($node),
         'listen_port'   => (int) $node['listen_port'],
@@ -1093,6 +1123,7 @@ function wgAdminNodeSave(): void
 
     $backendIp = vpnNodeBackendIpInput($_POST, $node);
     $clientHost = vpnNodeClientHostInput($_POST, $node);
+    $relayRoutes = vpnNodeRelayRoutesInput($_POST, $node, true);
 
     // WireGuard has one socket, so the port the customers use is the port the
     // server listens on. A server cannot answer on a second one.
@@ -1123,17 +1154,17 @@ function wgAdminNodeSave(): void
         }
 
         db()->prepare('UPDATE wg_node SET name = ?, allowed_groups = ?, rate = ?, enabled = ?, sort = ?,
-                              backend_ip = ?, host_override = ?, mtu = ?, updated = ? WHERE id = ?')
-            ->execute([$name, $groups, $rate, $enabled, $sort, $backendIp, $clientHost, $mtu, $now, $id]);
+                              backend_ip = ?, host_override = ?, relay_routes = ?, mtu = ?, updated = ? WHERE id = ?')
+            ->execute([$name, $groups, $rate, $enabled, $sort, $backendIp, $clientHost, $relayRoutes, $mtu, $now, $id]);
 
         done(['node' => wgNodeView(wgNode($id))]);
     }
 
     $key = vpnNewKey();
-    db()->prepare('INSERT INTO wg_node (name, keyhash, allowed_groups, rate, enabled, sort, backend_ip, host_override, mtu,
-                                          created, updated)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$name, hash('sha256', $key), $groups, $rate, $enabled, $sort, $backendIp, $clientHost, $mtu, $now, $now]);
+    db()->prepare('INSERT INTO wg_node (name, keyhash, allowed_groups, rate, enabled, sort, backend_ip, host_override,
+                                          relay_routes, mtu, created, updated)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$name, hash('sha256', $key), $groups, $rate, $enabled, $sort, $backendIp, $clientHost, $relayRoutes, $mtu, $now, $now]);
     $id = (int) db()->lastInsertId();
 
     // the key is shown this once; only its hash is kept

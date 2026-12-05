@@ -11,9 +11,8 @@ same code (`app/Patch/Vpn.php`). What is different:
 - **no login to ask about.** A customer is given a `.conf` file built from
   their own keys, and from then on the agent adds and removes their peer as the
   panel says.
-- **one port.** WireGuard has a single socket, so the port has to be open in
-  the firewall and is what customers connect to. Nothing is redirected, and
-  there is no port scan.
+- **one backend port.** The server's WireGuard UDP port must be open in its
+  firewall. A tunnel relay can forward a different public UDP port to it.
 - **the direct routes are applied here, on the server.** Iranian addresses and
   the admin's own destinations leave this server directly, from an ipset and
   two iptables rules. A customer's file therefore holds no route lines and
@@ -46,6 +45,14 @@ iptables -I INPUT -p udp --dport 443 -j ACCEPT
 ```
 
 Open the port at the provider too, or customers cannot connect.
+
+## Customer routes
+
+The server's backend IP is the default address for downloads. An optional
+customer domain can point to it or to a relay forwarding its UDP port.
+**Additional connection routes** gives customers separate downloads for
+other relay domains or public UDP ports. Enter one port per row and leave it
+blank to use the backend port. All routes to a node reuse the same peer.
 
 ## What it puts on the server
 

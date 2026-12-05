@@ -88,6 +88,7 @@
 			<div class="col-12">
 				<small class="text-muted">{$translate->get('OvpnAdmPortsHint')}</small>
 			</div>
+			{include file='admin/settings/vpnrelay.tpl' vpnRelayId='ovRelayRoutes' vpnRelayUdpOnly=false}
 			<div class="col-md-6">
 				<label class="form-label">{$translate->get('OvpnAdmGroups')}</label>
 				<div class="ov-groups" id="ovGroups"></div>
@@ -202,6 +203,8 @@
 	window.OvpnWords.dnsOther = "{$translate->get('OvpnAdmDnsOther')|escape:'javascript'}";
 	window.OvpnWords.dnsMissing = "{$translate->get('OvpnAdmDnsMissing')|escape:'javascript'}";
 	window.OvpnWords.backendIp = "{$translate->get('OvpnAdmBackendIp')|escape:'javascript'}";
+	window.OvpnWords.autoDownload = "{$translate->get('VpnRelayAutoDownload')|escape:'javascript'}";
+	window.OvpnWords.primaryDownload = "{$translate->get('VpnPrimaryDownload')|escape:'javascript'}";
 	window.OvpnWords.autoTag  = "{$translate->get('OvpnAdmAutoTag')|escape:'javascript'}";
 	window.OvpnWords.download = "{$translate->get('OvpnAdmDownload')|escape:'javascript'}";
 	window.OvpnWords.allPorts = "{$translate->get('OvpnAdmAllPorts')|escape:'javascript'}";
@@ -360,9 +363,15 @@
 				+ '<td dir="ltr">×' + esc(node.rate) + '</td>'
 				+ '<td dir="ltr">' + gb(node.today_bytes) + '</td>'
 				+ '<td><div class="ov-actions">'
-				+ (node.ready ? '<a class="btn btn-outline-success btn-xs btn-sm" href="' + endpoint + '?do=ovpn.profile&amp;node=' + node.id + '" download>📥 ' + esc(words.download) + '</a>' : '')
+				+ (node.ready ? '<a class="btn btn-outline-success btn-xs btn-sm" href="' + endpoint + '?do=ovpn.profile&amp;node=' + node.id + '" download>📥 ' + esc(Object.keys(node.relay_downloads).length ? words.autoDownload : words.download) + '</a>' : '')
 				+ (node.ready && node.offered.length > 1 ? node.offered.map(function (proto) {
 					return '<a class="btn btn-outline-success btn-xs btn-sm" href="' + endpoint + '?do=ovpn.profile&amp;node=' + node.id + '&amp;proto=' + proto + '" download>' + proto.toUpperCase() + '</a>';
+				}).join('') : '')
+				+ (node.ready && node.client_host && Object.keys(node.relay_downloads).length
+					? '<a class="btn btn-outline-success btn-xs btn-sm" href="' + endpoint + '?do=ovpn.profile&amp;node=' + node.id + '&amp;route=0" download>' + esc(words.primaryDownload) + '</a>' : '')
+				+ (node.ready ? Object.keys(node.relay_downloads).map(function (index) {
+					var route = node.relay_downloads[index];
+					return '<a class="btn btn-outline-success btn-xs btn-sm" dir="ltr" href="' + endpoint + '?do=ovpn.profile&amp;node=' + node.id + '&amp;route=' + (Number(index) + 1) + '" download>' + esc(route.host) + '</a>';
 				}).join('') : '')
 				+ '<button type="button" class="btn btn-outline-primary btn-xs btn-sm" data-ov-edit="' + node.id + '">' + esc(words.edit) + '</button>'
 				+ '<button type="button" class="btn btn-outline-warning btn-xs btn-sm" data-ov-key="' + node.id + '">' + esc(words.newKey) + '</button>'
@@ -388,6 +397,7 @@
 		$('ovBackendIp').value = '';
 		$('ovBackendIp').placeholder = '203.0.113.10';
 		$('ovHost').value = '';
+		$('ovRelayRoutes').vpnRoutes.set([]);
 		$('ovPorts').value = '';
 		$('ovPortsTcp').value = '';
 		$('ovOffer').value = '';
@@ -407,6 +417,7 @@
 		$('ovBackendIp').value = node.backend_ip;
 		$('ovBackendIp').placeholder = node.host || '203.0.113.10';
 		$('ovHost').value = node.host_override;
+		$('ovRelayRoutes').vpnRoutes.set(node.relay_routes);
 		$('ovPorts').value = node.public_ports;
 		$('ovPortsTcp').value = node.public_ports_tcp;
 		// empty means the ports the server found free by itself
@@ -578,6 +589,7 @@
 			sort: $('ovSort').value,
 			backend_ip: $('ovBackendIp').value,
 			host_override: $('ovHost').value,
+			relay_routes: JSON.stringify($('ovRelayRoutes').vpnRoutes.get()),
 			public_ports: $('ovPorts').value,
 			public_ports_tcp: $('ovPortsTcp').value,
 			offer: $('ovOffer').value,

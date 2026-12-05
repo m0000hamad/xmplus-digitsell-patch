@@ -129,6 +129,10 @@
 }
 .ovpn-proto:hover { background: rgba(234, 88, 12, .22); }
 .ovpn-proto.is-static { background: rgba(23, 32, 61, .06); color: #5b6b86 !important; }
+.ovpn-relay-options { flex: 1 0 100%; min-width: 0; font-size: 12.5px; }
+.ovpn-relay-options summary { cursor: pointer; }
+.ovpn-relay-downloads { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ovpn-relay-downloads .ovpn-proto { max-width: 100%; overflow-wrap: anywhere; }
 html[data-hs-theme="dark"] .ovpn-proto { color: #fdba74 !important; background: rgba(251, 146, 60, .18); }
 html[data-hs-theme="dark"] .ovpn-proto.is-static { color: #b6c0d3 !important; background: rgba(255, 255, 255, .08); }
 .ovpn-steps { margin: 0; padding-inline-start: 18px; font-size: 12.5px; color: #3b4a6b; line-height: 1.9; }

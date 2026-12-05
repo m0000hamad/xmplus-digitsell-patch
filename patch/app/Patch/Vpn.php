@@ -22,6 +22,8 @@ declare(strict_types=1);
 const VPN_PASS_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const VPN_BYPASS_MAX_LINES = 200;
 const VPN_BYPASS_MAX_DOMAINS = 40;
+const VPN_RELAY_MAX_ROUTES = 8;
+const VPN_RELAY_MAX_PORTS = 8;
 // routes in one list. OpenVPN Connect (OpenVPN 3) refuses a profile over
 // 262144 bytes as it counts them (64 per line, 16 + length per word): about
 // 166 per route, so 1745 Iran routes failed with "profile is too large".
@@ -172,13 +174,90 @@ function vpnNodeClientHostInput(array $input, array $node = []): string
     if ($host === '' || $host === $current) {
         return $host;
     }
+    if (filter_var($host, FILTER_VALIDATE_IP)) {
+        return $host;
+    }
 
     $domain = vpnDomainName($host);
     if ($domain === '') {
-        fail('the customer address must be a DNS name such as vpn.example.com');
+        fail('the customer address must be an IPv4, IPv6 or DNS name');
     }
 
     return $domain;
+}
+
+function vpnNodeRelayRoutes(array $node, array $protocols = ['udp', 'tcp']): array
+{
+    $routes = json_decode((string) ($node['relay_routes'] ?? ''), true);
+    if (!is_array($routes) || $protocols === ['udp', 'tcp']) {
+        return is_array($routes) ? $routes : [];
+    }
+
+    return array_filter($routes, static function (array $route) use ($protocols): bool {
+        $explicit = array_keys(array_filter(['udp' => $route['udp'], 'tcp' => $route['tcp']]));
+        return $protocols !== [] && ($explicit === [] || array_intersect($protocols, $explicit) !== []);
+    });
+}
+
+function vpnNodeRelayPorts(string $text, int $max): string
+{
+    if ($text === '') {
+        return '';
+    }
+
+    $ports = [];
+    foreach (preg_split('~\s*,\s*|\s+~', $text) as $part) {
+        $port = (int) $part;
+        if (!ctype_digit($part) || $port < 1 || $port > 65535) {
+            fail('relay ports must be numbers from 1 to 65535, separated by commas');
+        }
+        $ports[$port] = $port;
+    }
+    if (count($ports) > $max) {
+        fail('each relay can have at most ' . $max . ' port(s) per protocol');
+    }
+
+    return implode(', ', $ports);
+}
+
+function vpnNodeRelayRoutesInput(array $input, array $node = [], bool $udpOnly = false): string
+{
+    if (!array_key_exists('relay_routes', $input)) {
+        return (string) ($node['relay_routes'] ?? '[]');
+    }
+    $text = $input['relay_routes'];
+    $routes = is_string($text) ? json_decode($text, true) : null;
+    if (!is_array($routes) || array_values($routes) !== $routes || count($routes) > VPN_RELAY_MAX_ROUTES) {
+        fail('provide at most ' . VPN_RELAY_MAX_ROUTES . ' relay routes');
+    }
+
+    $clean = [];
+    foreach ($routes as $row) {
+        if (!is_array($row) || !is_string($row['host'] ?? '') || !is_string($row['udp'] ?? '') || !is_string($row['tcp'] ?? '')) {
+            fail('invalid relay route');
+        }
+        $host = trim((string) ($row['host'] ?? ''));
+        $udp = trim((string) ($row['udp'] ?? ''));
+        $tcp = trim((string) ($row['tcp'] ?? ''));
+        if ($host === '' && $udp === '' && $tcp === '') {
+            continue;
+        }
+        $domain = vpnDomainName($host);
+        if ($domain === '') {
+            fail('each relay requires a DNS name such as relay.example.com');
+        }
+        if ($udpOnly && $tcp !== '') {
+            fail('WireGuard relays use UDP');
+        }
+        $route = [
+            'host' => $domain,
+            'udp' => vpnNodeRelayPorts($udp, $udpOnly ? 1 : VPN_RELAY_MAX_PORTS),
+            'tcp' => vpnNodeRelayPorts($tcp, VPN_RELAY_MAX_PORTS),
+        ];
+        $clean[implode('|', $route)] = $route;
+    }
+
+    return json_encode(array_values($clean), JSON_THROW_ON_ERROR);
 }
 
 /** DNS is informational: a domain can point either to the backend or to a forwarder. */
