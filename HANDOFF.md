@@ -1,3 +1,7 @@
+## 1.38.61 - simplified customer OpenVPN downloads
+
+Removed the standalone TCP and UDP buttons from the shared customer download row. Smart, Direct and named relay downloads continue to use their configured protocols. Publication and live verification are pending.
+
 ## 1.38.60 - OpenVPN route multipliers and visible route downloads
 
 The customer dashboard shows the primary and relay downloads directly. Android's OpenVPN export now keeps the selected route. The OpenVPN relay editor accepts an optional usage multiplier for routes with dedicated, explicitly selected ports. The main and automatic profiles exclude ports assigned to a priced relay. Overlaps, unavailable ports and unverified agents are rejected at save time. Agent 1.4.4 reads the kernel connection table before the node's existing NAT redirect, pins the observed ingress to the authenticated session, and reports it for volume accounting. Migration 040 records the ingress on the session. The dashboard can mark priced routes with a recent recorded connection. Route rates apply to subscription quotas and are recorded as the traffic multiplier. WireGuard does not offer a per-route multiplier in this release.

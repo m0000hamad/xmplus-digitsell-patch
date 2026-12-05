@@ -1,7 +1,7 @@
 {
-    "version": "1.38.60",
+    "version": "1.38.61",
     "released": "2026-12-05",
-    "notes": "Show named VPN downloads, meter OpenVPN relay ingress and display the active route in usage.",
+    "notes": "Remove the standalone TCP and UDP download buttons from the customer OpenVPN card.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -222,7 +222,7 @@
         "view/user/dashboard/overview.tpl": "5f68f81bc2624f757d373db0ec4731105421792fe0a96cc256ab2f6acefacbcc",
         "view/user/dashboard/ovpn.tpl": "fbb0e8da2e5af2256b93468f698a572a879e4ccf43d6bcab1dcdace4929b3aee",
         "view/user/dashboard/ovpnapp.tpl": "aa28ab43014a1a171da73cddb44f74dcf16cddf43ce8d0f2cb72f86e81bc5b6a",
-        "view/user/dashboard/ovpnnode.tpl": "4f37c379310761d7713f09b3b1ba99376b42382a55062f19bb1a74195a784bbd",
+        "view/user/dashboard/ovpnnode.tpl": "3eb9f61e208dc0622664abf70da91c40754a94a36cb4ddb06c4db7b452880c9c",
         "view/user/dashboard/ovpnprofiles.tpl": "474b95b5254edd28e0acb443a3688a26d9483753657864e066cb77719b7013ec",
         "view/user/dashboard/ovpnstyle.tpl": "4008c0ac31a2029ce1314115b120dc7d5ef1016fbdbb94703e24e0fcf82a6ca7",
         "view/user/dashboard/reservecard.tpl": "5bc6d9c0294c95f73ce1f567c8a6fee5538dc6cd811f33078c6ce7439b78cd67",
@@ -247,7 +247,7 @@
         "view/user/layout/invoicenotice.tpl": "80b6de61ec859d83a393bf72ef94275e1282de47cab9dc064b7fa38ee9e22818",
         "view/user/layout/paygbanner.tpl": "899df92fdb4c6cb2308758ba7bab58fbd4500e9a6b5660adbea99246d6210940",
         "view/user/layout/reservebanner.tpl": "c9dd3e757371a4a86b5264ad11cc2deda3685f10aa97c619ad504d4d398298b6",
-        "view/user/layout/style.tpl": "60e269ed2cdab31547c3d67f34a32a9d85fb82f834c1385d31a32e4059c56b09",
+        "view/user/layout/style.tpl": "1a92559001c01258ac9a9c753733c24451540149915219336ccf571a46d295a2",
         "view/user/layout/usermenu.tpl": "6b0551e80d12ced8ee3f17b8aedaa37d924cdf2b2c318f079626c723e34ae8b8",
         "view/user/notice/notice.tpl": "f6409604fc8916676346395d67b23092bdd6136541db415a81438bf03d936da2",
         "view/user/order/invoice.tpl": "6d5d1020127cc41af0fa284ce5507bd11106d00facd164e99809696fbfa8822d",

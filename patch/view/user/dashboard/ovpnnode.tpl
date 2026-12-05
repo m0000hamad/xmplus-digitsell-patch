@@ -22,11 +22,6 @@
 					{if !empty($route.connected)}<span class="vpn-profile-connected" aria-label="{$translate->get('VpnRelayConnected')|escape:'html'}" title="{$translate->get('VpnRelayConnected')|escape:'html'}">✓</span>{/if}
 				</a>
 			{/foreach}
-			{if count($node.protos) > 1}
-				{foreach $node.protos as $proto}
-					<a class="vpn-profile-button vpn-profile-button--protocol" href="/xmplus-patch.php?do=ovpn.profile&amp;node={$node.id}&amp;proto={$proto}" aria-label="{$translate->get('OvpnProtoOnly')|escape:'html'} {$proto|upper}" download>{$proto|upper}</a>
-				{/foreach}
-			{/if}
 		</div>
 	</div>
 </li>
