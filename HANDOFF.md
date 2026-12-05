@@ -4,7 +4,9 @@ The Servers page can save ordered relay domains and public ports for one OpenVPN
 
 The operator must forward the configured public ports on each relay to its backend. The feature adds panel configuration and profile generation. It does not configure a relay or change the VPN services' listening ports.
 
-Profile generation, field validation, WireGuard save/edit, PHP lint and native Smarty rendering in all three locales passed. Publication, installation and live verification are pending.
+Profile generation, field validation, WireGuard save/edit, PHP lint and native Smarty rendering in all three locales passed. Published 39c8252d3a458a5eda19f6f30df00092cdc3c51f to origin/main. The native updater installed it with backup `storage/patch/backup-20261205-233041`. Authenticated installed/latest agree at 1.38.57. All 226 published and installed checksums, migrations 037–038, the live Servers page, both admin APIs and login health passed.
+
+The owner confirmed that each tunnel domain forwards to a different port on the backend. The route downloads now exist. Production charging still uses each node's rate. Per-route charging and exact dashboard attribution need an agent observation of the backend ingress and counters isolated per ingress, especially for WireGuard peers that can roam. An OpenVPN all-node profile for Connect also needs a solution for the independently provisioned node TLS keys. Live checks verified the panel only. An isolated VPN backend with at least two mapped ports is needed to exercise actual attribution before changing billing.
 
 ## 1.38.56 - OpenVPN and WireGuard backend addresses
 
