@@ -1,6 +1,6 @@
 ## 1.38.66 - aligned application cards
 
-Step 2 uses equal grid tracks across rows and keeps a partial final row aligned with the rest of the choices. Narrow panels fall back to one column. A seven-app Chromium fixture covered mobile and desktop widths with one, two, and three columns, including the final card's width and position, one-line labels, and green selection. Smarty rendered all three locales. Publication and live verification are pending.
+Step 2 uses equal grid tracks across rows and keeps a partial final row aligned with the rest of the choices. Narrow panels fall back to one column. A seven-app Chromium fixture covered mobile and desktop widths with one, two, and three columns, including the final card's width and position, one-line labels, and green selection. Smarty rendered all three locales. Published source commit `207e807fafdc090b62a837b749413ba092692f64` to `origin/main` and verified its immutable manifest. The authenticated updater installed version 1.38.66 with backup `storage/patch/backup-20261206-040540` and reported installed and latest versions equal. All 228 release and deployed checksums, signed-in dashboard output, and panel and login health passed.
 
 ## 1.38.65 - responsive app names and green selection
 
