@@ -1,6 +1,8 @@
 ## 1.38.67 - keep OpenVPN usage together when a tunnel is renamed
 
-OpenVPN saves historical usage labels when the tunnel host and port selections identify the same route. The customer dashboard merges those labels under the current route name for live and archived ranges. It resolves aliases within their own node and leaves stored traffic and recorded rates intact. Publication and live verification are pending.
+OpenVPN saves historical usage labels when the tunnel host and port selections identify the same route. The customer dashboard merges those labels under the current route name for live and archived ranges. It resolves aliases within their own node and leaves stored traffic and recorded rates intact.
+
+Published `873af33034312ebab771e9d4f991dc8eb0f0b5af` to `origin/main`. The authenticated updater installed version 1.38.67 with backup `storage/patch/backup-20261207-175814` and reported matching installed and latest versions. All 228 release and deployed checksums and panel health passed. Added the verified former label to the existing Germany tunnel's usage aliases. The affected account's day, week, month, year and custom dashboard payload each reported a single current label with the same uploaded and downloaded totals and the current multiplier metadata.
 
 ## 1.38.66 - aligned application cards
 
