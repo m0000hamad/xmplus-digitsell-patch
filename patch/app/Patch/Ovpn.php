@@ -329,6 +329,57 @@ function ovpnUsageName(string $node, string $route = ''): string
     return preg_match('~^.{0,191}~us', $name, $match) === 1 ? $match[0] : $name;
 }
 
+/** Preserve historical log labels when the same tunnel is renamed. */
+function ovpnPreserveUsageAliases(array $node, string $newName, array $routes): array
+{
+    $identity = static function (array $route): string {
+        $parts = [$route['host']];
+        foreach (['udp', 'tcp'] as $protocol) {
+            $selection = vpnRelayPortSelection($route, $protocol);
+            $ports = ovpnPortList($selection);
+            sort($ports);
+            $parts[] = $ports === [] ? $selection : implode(',', $ports);
+        }
+        return implode('|', $parts);
+    };
+    $previous = [];
+    foreach (vpnNodeRelayRoutes($node) as $route) {
+        $previous[$identity($route)] = $route;
+    }
+    foreach ($routes as &$route) {
+        $key = $identity($route);
+        if (!isset($previous[$key])) {
+            continue;
+        }
+        $old = $previous[$key];
+        $aliases = $old['usage_aliases'] ?? [];
+        $aliases[] = ovpnUsageName($node['name'], $old['name'] ?? $old['host']);
+        $current = ovpnUsageName($newName, $route['name'] ?? $route['host']);
+        $route['usage_aliases'] = array_values(array_unique(array_diff($aliases, [$current])));
+        if ($route['usage_aliases'] === []) {
+            unset($route['usage_aliases']);
+        }
+    }
+    unset($route);
+    return $routes;
+}
+
+/** Merge only labels that identify a single current route on the same node. */
+function ovpnUsageAliasMap(array $entries): array
+{
+    $current = array_fill_keys(array_column($entries, 'log_name'), true);
+    $aliases = [];
+    foreach ($entries as $entry) {
+        foreach ($entry['usage_aliases'] ?? [] as $alias) {
+            if (!isset($current[$alias])) {
+                $aliases[$alias] = array_key_exists($alias, $aliases) && $aliases[$alias] !== $entry['log_name']
+                    ? null : $entry['log_name'];
+            }
+        }
+    }
+    return array_filter($aliases);
+}
+
 /**
  * Which OpenVPN instances the agent could reach at its last report:
  * ['udp' => true, 'tcp' => false]. Null for agents older than 1.3.0, which
@@ -1179,7 +1230,11 @@ function ovpnAdminNodeSave(): void
     }
     $backendIp = vpnNodeBackendIpInput($_POST, $current);
     $host = vpnNodeClientHostInput($_POST, $current);
-    $relayRoutes = vpnNodeRelayRoutesInput($_POST, $current);
+    $routes = json_decode(vpnNodeRelayRoutesInput($_POST, $current), true) ?: [];
+    if ($id > 0) {
+        $routes = ovpnPreserveUsageAliases($current, $name, $routes);
+    }
+    $relayRoutes = json_encode($routes, JSON_THROW_ON_ERROR);
 
     // customer ports per protocol: public_ports is UDP, public_ports_tcp is TCP
     $ports = [];
@@ -1192,7 +1247,7 @@ function ovpnAdminNodeSave(): void
     if (!in_array($offer, ['', 'udp', 'tcp', 'both'], true)) {
         fail('unknown protocol choice');
     }
-    ovpnValidateRouteRates(array_replace($current, ['offer' => $offer]), json_decode($relayRoutes, true) ?: [], $ports);
+    ovpnValidateRouteRates(array_replace($current, ['offer' => $offer]), $routes, $ports);
 
     $groups = implode(',', vpnGroups($_POST['groups'] ?? []));
     $enabled = !empty($_POST['enabled']) && $_POST['enabled'] !== '0' ? 1 : 0;
@@ -1232,10 +1287,17 @@ function ovpnAdminNodeSave(): void
             }
         }
 
-        db()->prepare('UPDATE ovpn_node SET name = ?, allowed_groups = ?, rate = ?, enabled = ?, sort = ?, host_override = ?,
-                              backend_ip = ?, relay_routes = ?, public_ports = ?, public_ports_tcp = ?, offer = ?, updated = ? WHERE id = ?')
-            ->execute([$name, $groups, $rate, $enabled, $sort, $host, $backendIp, $relayRoutes, implode(',', $ports['udp']),
-                implode(',', $ports['tcp']), $offer, $now, $id]);
+        $save = db()->prepare('UPDATE ovpn_node SET name = ?, allowed_groups = ?, rate = ?, enabled = ?, sort = ?, host_override = ?,
+                              backend_ip = ?, relay_routes = ?, public_ports = ?, public_ports_tcp = ?, offer = ?, updated = ?
+                              WHERE id = ? AND BINARY name = ? AND BINARY relay_routes <=> ?');
+        $save->execute([$name, $groups, $rate, $enabled, $sort, $host, $backendIp, $relayRoutes, implode(',', $ports['udp']),
+            implode(',', $ports['tcp']), $offer, $now, $id, $current['name'], $current['relay_routes']]);
+        if ($save->rowCount() === 0) {
+            $latest = ovpnNode($id);
+            if ($latest === null || $latest['name'] !== $name || $latest['relay_routes'] !== $relayRoutes) {
+                fail('the server configuration changed; reload the page and try again', 409);
+            }
+        }
 
         done(['node' => ovpnNodeView(ovpnNode($id))]);
     }

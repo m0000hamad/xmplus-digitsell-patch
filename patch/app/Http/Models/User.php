@@ -318,7 +318,7 @@ final class User extends Model
 		return $map;
 	}
 
-	private function serverList($map)
+	private function serverList($map, array $vpnAliases)
 	{
 		/* A split node can still have a small unsuffixed row from before profile
 		 * accounting was enabled. Keep its bytes, but fold it into link 1 so the
@@ -347,7 +347,17 @@ final class User extends Model
 		}
 
 		$grouped = [];
-		foreach ($map as $server) $grouped[(int) $server['id']][] = $server;
+		foreach ($map as $server) {
+			$id = (int) $server['id'];
+			$name = $vpnAliases[$id][$server['name']] ?? $server['name'];
+			if (isset($grouped[$id][$name])) {
+				$grouped[$id][$name]['u'] += $server['u'];
+				$grouped[$id][$name]['d'] += $server['d'];
+			} else {
+				$server['name'] = $name;
+				$grouped[$id][$name] = $server;
+			}
+		}
 		$map = [];
 		foreach ($grouped as $id => $rows) {
 			if (!isset($split[$id])) {
@@ -497,22 +507,18 @@ final class User extends Model
 			'year'  => date('Y-m-d', strtotime('-364 days')),
 		];
 
-		foreach ($stats['ranges'] as $range => $series) {
-			$stats['totals'][$range]  = $this->sumSeries($series);
-			$stats['servers'][$range] = $range == 'day'
-				? $this->serverList($this->liveTodayServers())
-				: $this->serverList($this->historyByServer($froms[$range]));
-		}
-
 		$onlineSince = time() - 120;
 		$stats['live'] = [];
 		$stats['live_profiles'] = [];
 		$stats['vpn_usage'] = [];
 		$stats['vpn_observed_nodes'] = [];
+		$vpnAliases = [];
 		foreach ($this->ovpnNodes() as $node) {
 			$serverId = \ovpnServerId($node['id']);
 			$stats['vpn_observed_nodes'][$serverId] = (bool) $node['relays'];
+			$vpnAliases[$serverId] = \ovpnUsageAliasMap($node['usage']);
 			foreach ($node['usage'] as $entry) {
+				unset($entry['usage_aliases']);
 				$key = $serverId . ':' . $entry['log_name'];
 				if (isset($stats['vpn_usage'][$key])) {
 					$existing = &$stats['vpn_usage'][$key];
@@ -525,6 +531,11 @@ final class User extends Model
 					$stats['vpn_usage'][$key] = $entry + ['id' => $serverId];
 				}
 			}
+		}
+		foreach ($stats['ranges'] as $range => $series) {
+			$stats['totals'][$range]  = $this->sumSeries($series);
+			$servers = $range === 'day' ? $this->liveTodayServers() : $this->historyByServer($froms[$range]);
+			$stats['servers'][$range] = $this->serverList($servers, $vpnAliases);
 		}
 		try {
 			$stats['live'] = DB::table('online_ip')
@@ -572,7 +583,7 @@ final class User extends Model
             }
             $stats['ranges']['custom'] = $series;
             $stats['totals']['custom'] = $this->toMB($up, $down);
-            $stats['servers']['custom'] = $this->serverList($this->historyByServer($from, $day));
+            $stats['servers']['custom'] = $this->serverList($this->historyByServer($from, $day), $vpnAliases);
         }
 		return $stats;
 	}
@@ -958,6 +969,7 @@ final class User extends Model
 					$usage[$index + 1] = [
 						'name' => $route['name'] ?? $route['host'], 'primary' => false,
 						'rate' => (float) ($route['rate'] ?? $node->rate),
+						'usage_aliases' => $route['usage_aliases'] ?? [],
 					];
 				}
 				if ($observedIngress === null) {

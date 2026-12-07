@@ -201,6 +201,20 @@ $routesWithSharedPorts = ovpnObservedRoutes(array_replace($relayed, ['rate' => 1
 check($routesWithSharedPorts['tcp'][443], null, 'two downloads sharing an ingress cannot both be marked connected');
 check($routesWithSharedPorts['tcp'][9443]['name'], 'relay-two.example.com', 'a uniquely selected unpriced route still gets a usage label');
 check(ovpnUsageName('Backend', 'Tunnel two'), 'OpenVPN · Backend · Tunnel two', 'usage writer and dashboard use the same name');
+$renamed = array_replace($pricedRoutes[0], ['name' => 'New tunnel']);
+$renamedRoutes = ovpnPreserveUsageAliases($pricedNode, $pricedNode['name'], [$renamed]);
+$oldLabel = ovpnUsageName($pricedNode['name'], 'Tunnel two');
+$newLabel = ovpnUsageName($pricedNode['name'], 'New tunnel');
+check($renamedRoutes[0]['usage_aliases'], [$oldLabel], 'a rename remembers its historical traffic label');
+$renamedNode = array_replace($pricedNode, ['relay_routes' => json_encode($renamedRoutes)]);
+check(ovpnPreserveUsageAliases($renamedNode, $pricedNode['name'], [$pricedRoutes[0]])[0]['usage_aliases'],
+    [$newLabel], 'restoring an earlier name keeps the intervening traffic label');
+check(ovpnPreserveUsageAliases($pricedNode, $pricedNode['name'], [array_replace($renamed, ['udp' => '901'])])[0],
+    array_replace($renamed, ['udp' => '901']), 'a different endpoint does not claim another route’s traffic');
+check(ovpnUsageAliasMap([['log_name' => $newLabel, 'usage_aliases' => [$oldLabel]]]),
+    [$oldLabel => $newLabel], 'historical rows merge into the current route name');
+check(ovpnUsageAliasMap([['log_name' => $newLabel, 'usage_aliases' => [$oldLabel]], ['log_name' => $oldLabel]]),
+    [], 'an active label cannot be taken by another route');
 rejects(static function () use ($pricedNode, $pricedRoutes): void {
     ovpnValidateRouteRates($pricedNode, $pricedRoutes, ['udp' => [], 'tcp' => [8443]]);
 }, 'manual main ports cannot overlap a priced relay');
