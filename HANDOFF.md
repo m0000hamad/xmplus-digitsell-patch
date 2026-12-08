@@ -4,7 +4,9 @@ The Gemini switch can pick the local IPv4 connection or a compatible Xray server
 
 The source keeps customer authentication, traffic counters and online presence. The destination uses a separate synthetic identity with no customer identifier and with usage and online counters disabled. Existing customer blocking, device limits and subscription relay priority still apply. The selected exit is one hop even if it has a separate Gemini route configured for its own users.
 
-Publishing and live deployment verification are pending.
+Published `b1ad9f81623b8722dd9f5b83dba5fc66b1531d4b` to `origin/main`. The native updater installed 1.38.71 with `storage/patch/backup-20261209-002905` and reported installed/latest equal. All 231 immutable and installed checksums passed, along with the authenticated Servers page, login, admin and CSRF checks, the Gemini endpoint fixture and 44 Xray tests.
+
+Upgraded S2 and S3 to agent 1.5.8 and saved S3 → S2 in the panel. Both agents confirmed the route. Through the actual S3 v2rayN profile, Gemini and Antigravity returned HTTP 200 and the Antigravity Cloud Code API reached authentication. An unrelated IP check still exited S3. The same profile appeared online and accrued usage on S3 in the panel, with no recent S2 usage or presence for that profile. The S2 relay identity had no Xray usage counters or online record and denied a non-allowlisted destination. Xray processes restarted during initial application. The agent backups are in each server's private root `gemini-relay-agent.*` directory.
 
 ## 1.38.70 - Gemini and Antigravity over IPv4 per Xray server
 
