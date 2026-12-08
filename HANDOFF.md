@@ -2,7 +2,9 @@
 
 OpenVPN and WireGuard logs contain transport bytes and the rate at recording time, while Xray profile logs already contain weighted bytes. The customer dashboard applies each VPN record's rate before aggregating upload, download and total. Today’s tile, chart and server breakdown share one snapshot, independent of subscription counter resets. The daily roll-up stores charged upload and download alongside the existing traffic totals for reporting. Older archives without a recorded rate retain their existing values. Quota and wallet charging paths are untouched.
 
-The staged model matched the live account's quota counter, daily chart and server breakdown. MariaDB fixtures passed for mixed recorded rates on one route, WireGuard, already-weighted Xray, zero rate, per-report rounding, repeated roll-up, legacy archives and all dashboard date ranges. Local release hashes were verified. Automatic approval rejected the direct push to `origin/main` pending explicit publication authorization. The release remains local, and production is still on the previous release.
+MariaDB fixtures passed for mixed recorded rates on one route, WireGuard, already-weighted Xray, zero rate, per-report rounding, repeated roll-up, legacy archives and all dashboard date ranges.
+
+Published `89319c124ecbffa95e226b4f94df44aa7ffc9ebf` to `origin/main` with owner approval. Verified the immutable manifest and all 229 published files. The authenticated updater installed version 1.38.68 with backup `storage/patch/backup-20261208-120012` and reported matching installed and latest versions. All deployed checksums, migration 041 and panel and login health passed. The affected account's rendered today tile and server breakdown both showed 1.13 GB, consistent with the quota counter.
 
 ## 1.38.67 - keep OpenVPN usage together when a tunnel is renamed
 
