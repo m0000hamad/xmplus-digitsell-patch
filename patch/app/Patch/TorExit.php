@@ -43,6 +43,7 @@ function torexitToken(): string
 require_once __DIR__ . '/NodeKey.php';
 require_once __DIR__ . '/Warp.php';
 require_once __DIR__ . '/Adguard.php';
+require_once __DIR__ . '/Gemini.php';
 
 function torexitServerIds(): array
 {
@@ -128,7 +129,10 @@ function torexitSync(): void
     foreach ($ids as $id) $warpWanted->{(string) $id} = warpEnabled($id);
     $adguardWanted = new stdClass();
     foreach ($ids as $id) $adguardWanted->{(string) $id} = adguardEnabled($id);
-    done(['nodes' => $wanted, 'warp' => $warpWanted, 'adguard' => $adguardWanted, 'now' => $now]);
+    $geminiWanted = new stdClass();
+    foreach ($ids as $id) $geminiWanted->{(string) $id} = geminiEnabled($id);
+    done(['nodes' => $wanted, 'warp' => $warpWanted, 'adguard' => $adguardWanted,
+        'gemini' => $geminiWanted, 'now' => $now]);
 }
 
 // ------------------------------------------------------------------ admin

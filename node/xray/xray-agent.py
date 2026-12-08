@@ -63,7 +63,14 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.6"
+VERSION = "1.5.7"
+GEMINI_OUTBOUND = "google-ai-ipv4"
+GEMINI_RULE_PREFIX = "gemini-ipv4-n"
+GEMINI_DOMAINS = (
+    "gemini.google.com", "antigravity.google", "generativelanguage.googleapis.com",
+    "aicode.googleapis.com", "cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com",
+    "businessaicode.googleapis.com", "aiplatform.googleapis.com", "oauth2.googleapis.com",
+)
 
 # The installer ships this module beside the agent.
 import importlib.util
@@ -1384,6 +1391,9 @@ class Agent:
         self.adguard_wants = {as_int(k): bool(v) for k, v in (self.state.get("adguard_wants") or {}).items()}
         self.adguard.wanted = any(self.adguard_wants.values())
         self.adguard_applied = set()
+        self.gemini_wants = {as_int(k): v for k, v in (self.state.get("gemini_wants") or {}).items() if v is True}
+        self.gemini_applied = set()
+        self.gemini_disk = set()
         self.warp = WarpWorker(self.conf.get("warp_blocked_ips"))
         self.warp_wants = {as_int(k): bool(v) for k, v in (self.state.get("warp_wants") or {}).items()}
         self.warp.wanted = any(self.warp_wants.values())
@@ -1667,6 +1677,7 @@ class Agent:
 
     def xray_restart(self):
         self.last_restart = time.time()
+        self.gemini_applied = set()
         if self.conf["xray_manager"] == "process":
             self.xray_stop()
             self.xray_start()
@@ -1734,7 +1745,19 @@ class Agent:
                     if email in self.subs.get(node_id, {}):
                         tag = relay_tag(spec, email)
                         rules.append({"ruleTag": tag, "user": [email], "outboundTag": tag})
+        rules.extend(self.gemini_rules())
         return rules
+
+    def gemini_rules(self):
+        wanted = getattr(self, "gemini_wants", {})
+        return [{"ruleTag": GEMINI_RULE_PREFIX + str(node_id), "inboundTag": [spec["tag"]],
+                 "domain": ["full:" + domain for domain in GEMINI_DOMAINS], "outboundTag": GEMINI_OUTBOUND}
+                for node_id, spec in sorted(self.specs.items()) if wanted.get(node_id)]
+
+    @staticmethod
+    def gemini_nodes(rules):
+        return {int(rule["ruleTag"][len(GEMINI_RULE_PREFIX):])
+                for rule in rules if rule.get("ruleTag", "").startswith(GEMINI_RULE_PREFIX)}
 
     def exit_rules(self, specs=None, exit_tags=None):
         """Catch-all rules that pick a node's way out (exit proxy or
@@ -1831,6 +1854,7 @@ class Agent:
         report = {
             "warp": self.warp_report(node_id),
             "adguard": self.adguard_report(node_id),
+            "gemini": {"active": node_id in self.gemini_applied and self.xray_active()},
             "agent": VERSION,
             "host": socket.gethostname(),
             "torgeo": worker.version,
@@ -1898,6 +1922,13 @@ class Agent:
                     value = answer["adguard"].get(str(node_id))
                     if isinstance(value, bool):
                         self.adguard_wants[node_id] = value
+            if isinstance(answer.get("gemini"), dict):
+                for node_id in ids:
+                    value = answer["gemini"].get(str(node_id))
+                    if value is True:
+                        self.gemini_wants[node_id] = True
+                    elif value is False:
+                        self.gemini_wants.pop(node_id, None)
             if isinstance(answer.get("warp"), dict):
                 for node_id in ids:
                     value = answer["warp"].get(str(node_id))
@@ -1917,6 +1948,7 @@ class Agent:
         self.torexit_error = problem
 
         self.state["adguard_wants"] = {str(k): v for k, v in self.adguard_wants.items()}
+        self.state["gemini_wants"] = {str(k): v for k, v in self.gemini_wants.items()}
         self.adguard.wanted = any(self.adguard_wants.get(n["id"]) for n in self.conf["nodes"])
         self.state["warp_wants"] = {str(k): v for k, v in self.warp_wants.items()}
         self.warp.wanted = any(self.warp_wants.get(n["id"]) for n in self.conf["nodes"])
@@ -2008,6 +2040,8 @@ class Agent:
         inbounds, outbounds = [], [self.freedom("direct"), {"tag": "block", "protocol": "blackhole"}]
         outbounds.append({"tag": "adguard-dns", "protocol": "freedom",
                           "settings": {"redirect": "127.0.0.1:55353"}})
+        outbounds.append({"tag": GEMINI_OUTBOUND, "protocol": "freedom",
+                          "streamSettings": {"sockopt": {"domainStrategy": "ForceIPv4"}}})
         for node_id in sorted(specs):
             spec = specs[node_id]
             fallbacks = self.node_conf.get(node_id, {}).get("fallbacks")
@@ -2066,6 +2100,7 @@ class Agent:
         write_atomic(self.conf["xray_config"], dumps(config))
         self.exit_tags = exit_tags_of(config["outbounds"])
         self.adguard_applied = {int(r["ruleTag"].split("-n")[1]) for r in config["routing"]["rules"] if r.get("ruleTag", "").startswith("adguard-n")}
+        self.gemini_disk = self.gemini_nodes(config["routing"]["rules"])
 
     # --------------------------------------------------------------- sync
 
@@ -2134,6 +2169,11 @@ class Agent:
                 self.xray_identity = self.xray_ident()
             self.apply_users(new_clients, sub_rows)
         self.limits = new_limits
+        gemini_wanted = self.gemini_nodes(self.gemini_rules())
+        if gemini_wanted != self.gemini_applied or (gemini_wanted and restarted_elsewhere):
+            self.push_rules()
+        if gemini_wanted == self.gemini_applied and gemini_wanted != self.gemini_disk:
+            self.write_config(self.build_config())
 
     def apply_full(self, specs, clients, sub_rows, first):
         """Write the whole config and restart Xray, unless the config on disk
@@ -2305,7 +2345,7 @@ class Agent:
             self.pushed_rules = None
             wanted = ([r for r in self.static_rules() if r.get("ruleTag") not in tags]
                       + self.limit_rules() + self.exit_rules())
-            self.set_rules(wanted)
+            self.set_rules(profile_rules(wanted, self.specs))
             for start in range(0, len(tags), 200):
                 try:
                     self.api("rmo", *tags[start:start + 200], timeout=60)
@@ -2322,10 +2362,11 @@ class Agent:
         finally:
             os.unlink(path)
         self.pushed_rules = fingerprint(rules)
+        self.gemini_applied = self.gemini_nodes(rules)
 
     def push_rules(self):
         rules = profile_rules(self.limit_rules() + self.static_rules() + self.exit_rules(), self.specs)
-        if not rules and self.pushed_rules is None:
+        if not rules and self.pushed_rules is None and not self.gemini_applied:
             self.pushed_rules = fingerprint(rules)
             return
         if fingerprint(rules) == self.pushed_rules:
@@ -2336,6 +2377,7 @@ class Agent:
             else:
                 # an empty list cannot be sent; one rule that matches nothing clears the rest
                 self.set_rules([{"ruleTag": "none", "user": ["nobody|none|0"], "outboundTag": "block"}])
+                self.pushed_rules = fingerprint(rules)
         except XrayError as error:
             self.pushed_rules = None
             log("could not update Xray's routing rules: %s" % error)

@@ -1,3 +1,9 @@
+## 1.38.70 - Gemini and Antigravity over IPv4 per Xray server
+
+The Servers page saves a Gemini switch per Xray server. Agent 1.5.7 reads it over the existing authenticated node sync, hot-applies the domain rules for that server's profiles and reports the applied state. The rules use a direct IPv4 outbound for Gemini, Antigravity and their selected Google APIs. Account blocks, DNS rules and subscription relay routes retain priority. Clearing the switch restores the normal exit for these domains. An older or offline agent can receive a saved preference when it next reports with support.
+
+Publishing and live deployment verification are pending.
+
 ## 1.38.69 - identify the compatible app for the all-server OpenVPN download
 
 Germany and USA report different OpenVPN control-channel keys. The current combined download uses a separate key inside each connection block. The dashboard identifies OpenVPN for Android, which preserves those blocks with its OpenVPN 2.x engine, and points OpenVPN Connect users to the existing single-server profiles. The owner asked to keep current VPN sessions connected, so live VPN reconfiguration and restarts are deferred.

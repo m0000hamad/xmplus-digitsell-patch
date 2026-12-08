@@ -73,6 +73,7 @@
 				{include file='admin/settings/torexitsettings.tpl'}
                 {include file='admin/servers/warp.tpl'}
                 {include file='admin/servers/adguard.tpl'}
+                {include file='admin/servers/gemini.tpl'}
 			</div>
 	</div>
 	<div class="row">

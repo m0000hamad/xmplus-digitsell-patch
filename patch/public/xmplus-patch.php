@@ -481,6 +481,13 @@ if (strpos($action, 'adguard.') === 0) {
     fail('unknown AdGuard action');
 }
 
+if (strpos($action, 'gemini.') === 0) {
+    require_once ROOT . '/app/Patch/Gemini.php';
+    if ($action === 'gemini.admin' && $_SERVER['REQUEST_METHOD'] === 'GET') geminiAdmin();
+    if ($action === 'gemini.save' && $_SERVER['REQUEST_METHOD'] === 'POST') geminiSave();
+    fail('invalid Gemini action or method', 405);
+}
+
 if (strpos($action, 'warp.') === 0) {
     require ROOT . '/app/Patch/Warp.php';
     fail('unknown WARP action');
