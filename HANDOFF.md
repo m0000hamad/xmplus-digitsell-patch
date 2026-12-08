@@ -2,7 +2,9 @@
 
 The Servers page saves a Gemini switch per Xray server. Agent 1.5.7 reads it over the existing authenticated node sync, hot-applies the domain rules for that server's profiles and reports the applied state. The rules use a direct IPv4 outbound for Gemini, Antigravity and their selected Google APIs. Account blocks, DNS rules and subscription relay routes retain priority. Clearing the switch restores the normal exit for these domains. An older or offline agent can receive a saved preference when it next reports with support.
 
-Publishing and live deployment verification are pending.
+Published `934a55592356904c7113ad22be65a6386eb988f5` to `origin/main`. The native updater installed 1.38.70 with `storage/patch/backup-20261208-232913` and authenticated status reported installed/latest equal. All 231 immutable and installed file checksums passed, as did the Servers page, login, admin authorization, CSRF, PHP/JavaScript syntax and 42 Xray tests including rule isolation, retry and clearing.
+
+The existing S2 IPv4 exception is now managed by the panel for node 58. Agent 1.5.7 reported the switch active and both VLESS profiles passed the Gemini and Antigravity HTTPS checks. Antigravity's Cloud Code endpoint reached its authentication check. S2 Xray restarted once during the agent migration. Its previous files are in the private root backup `s2-gemini-panel-wvi1md6t`. S3, S4 and S5 reported agent 1.5.6 and require an agent update. Their SSH endpoints answered but did not accept the available management identity.
 
 ## 1.38.69 - identify the compatible app for the all-server OpenVPN download
 
