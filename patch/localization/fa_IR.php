@@ -1892,6 +1892,7 @@ $i18n['fa_IR'] = array(
 	'VpnRelayAutoDownload' => "دانلود با مسیرهای خودکار",
 	'VpnPrimaryDownload'   => "کانفیگ مستقیم",
 	'OvpnAllDownload'      => "دانلود کانفیگ همهٔ سرورها (OpenVPN 2.6 به بعد)",
+	'OvpnAllCompatibility' => "برای فایل همهٔ سرورها در اندروید از برنامهٔ زیر استفاده کنید. در OpenVPN Connect فایل تکی هر سرور را وارد کنید.",
 	'OvpnAdmBackendIp'     => "آی‌پی سرور اصلی",
 	'OvpnAdmBackendIpHint' => "آی‌پی سروری که OpenVPN و عامل پنل روی آن اجرا می‌شوند. اگر خالی باشد، آدرس گزارش‌شده توسط عامل استفاده می‌شود.",
 	'OvpnAdmHost'          => "آی‌پی یا دامنهٔ اتصال کاربران (اختیاری)",

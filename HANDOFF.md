@@ -1,3 +1,7 @@
+## 1.38.69 - identify the compatible app for the all-server OpenVPN download
+
+Germany and USA report different OpenVPN control-channel keys. The current combined download uses a separate key inside each connection block. The dashboard identifies OpenVPN for Android, which preserves those blocks with its OpenVPN 2.x engine, and points OpenVPN Connect users to the existing single-server profiles. This release requires only a panel update. The owner asked to keep current VPN sessions connected, so live VPN reconfiguration and restarts are deferred. Publication and live verification are pending.
+
 ## 1.38.68 - reconcile the customer dashboard's daily usage
 
 OpenVPN and WireGuard logs contain transport bytes and the rate at recording time, while Xray profile logs already contain weighted bytes. The customer dashboard applies each VPN record's rate before aggregating upload, download and total. Today’s tile, chart and server breakdown share one snapshot, independent of subscription counter resets. The daily roll-up stores charged upload and download alongside the existing traffic totals for reporting. Older archives without a recorded rate retain their existing values. Quota and wallet charging paths are untouched.

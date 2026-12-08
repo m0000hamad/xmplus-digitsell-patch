@@ -1855,6 +1855,7 @@ $i18n['zh_CN'] = array(
 	'VpnRelayAutoDownload' => "下载自动连接配置",
 	'VpnPrimaryDownload'   => "直连配置",
 	'OvpnAllDownload'      => "所有服务器配置（OpenVPN 2.6 或以上）",
+	'OvpnAllCompatibility' => "在 OpenVPN Connect 中请使用单个服务器的配置。要在 Android 上使用所有服务器配置，请安装",
 	'OvpnAdmBackendIp'     => "后端服务器 IP",
 	'OvpnAdmBackendIpHint' => "运行 OpenVPN 和面板代理的服务器 IP。留空时使用代理报告的地址。",
 	'OvpnAdmHost'          => "客户端连接 IP 或域名（可选）",
