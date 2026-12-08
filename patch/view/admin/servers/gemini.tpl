@@ -4,6 +4,8 @@
      data-pending="{$translate->get('GeminiPending')|escape:'html'}"
      data-upgrade="{$translate->get('GeminiUpgrade')|escape:'html'}"
      data-offline="{$translate->get('GeminiOffline')|escape:'html'}"
+     data-direct="{$translate->get('GeminiDirect')|escape:'html'}"
+     data-exit="{$translate->get('GeminiExit')|escape:'html'}"
      data-error="{$translate->get('GeminiError')|escape:'html'}">
     <div class="card-header"><h4>Gemini &amp; Antigravity</h4></div>
     <div class="card-body">
@@ -11,7 +13,7 @@
         <div class="text-danger" role="alert" data-gemini-error></div>
         <div class="table-responsive">
             <table class="table">
-                <thead><tr><th scope="col">{$translate->get('GeminiServer')}</th><th scope="col">Gemini</th><th scope="col">{$translate->get('GeminiState')}</th></tr></thead>
+                <thead><tr><th scope="col">{$translate->get('GeminiServer')}</th><th scope="col">Gemini</th><th scope="col">{$translate->get('GeminiExit')}</th><th scope="col">{$translate->get('GeminiState')}</th></tr></thead>
                 <tbody></tbody>
             </table>
         </div>
@@ -52,9 +54,22 @@
                 const box = document.createElement('input');
                 box.type = 'checkbox';
                 box.checked = server.enabled;
-                box.dataset.node = server.id;
+                row.dataset.node = server.id;
                 box.setAttribute('aria-label', 'Gemini — ' + name);
                 row.insertCell().append(box);
+                const exit = document.createElement('select');
+                exit.className = 'form-select form-select-sm';
+                exit.setAttribute('aria-label', card.dataset.exit + ' — ' + name);
+                exit.append(new Option(card.dataset.direct, '0'));
+                for (const candidate of data.servers) {
+                    if (candidate.id === server.id || (!candidate.egress && candidate.id !== server.target)) continue;
+                    exit.append(new Option(candidate.name + ' #' + candidate.id, candidate.id));
+                }
+                exit.value = String(server.target);
+                exit.dataset.saved = exit.value;
+                exit.disabled = !server.capable;
+                if (!server.capable) exit.title = card.dataset.upgrade;
+                row.insertCell().append(exit);
                 row.insertCell().textContent = card.dataset[server.state];
                 return row;
             });
@@ -67,32 +82,44 @@
     }
 
     rows.addEventListener('change', async function (event) {
-        const box = event.target;
-        if (!box.matches('[data-node]')) return;
+        const row = event.target.closest('tr[data-node]');
+        if (!row) return;
+        const box = row.querySelector('input');
+        const exit = row.querySelector('select');
+        const changedBox = event.target === box;
+        const revert = function () {
+            if (changedBox) box.checked = !box.checked;
+            else exit.value = exit.dataset.saved;
+        };
         if (saving) {
-            box.checked = !box.checked;
+            revert();
             return;
         }
         saving = true;
         revision += 1;
+        const exitWasDisabled = exit.disabled;
         box.disabled = true;
+        exit.disabled = true;
         let saved = false;
         alert.textContent = '';
         try {
             const body = new FormData();
             body.append('token', token);
-            body.append('id', box.dataset.node);
+            body.append('id', row.dataset.node);
             body.append('enabled', box.checked ? '1' : '0');
+            body.append('target', exit.value || '0');
             await request('save', {method: 'POST', body: body});
             saved = true;
-            box.closest('tr').lastElementChild.textContent = card.dataset.pending;
+            exit.dataset.saved = exit.value;
+            row.lastElementChild.textContent = card.dataset.pending;
             snapshot = '';
         } catch (error) {
-            box.checked = !box.checked;
+            revert();
             alert.textContent = card.dataset.error;
         } finally {
             saving = false;
             box.disabled = false;
+            exit.disabled = exitWasDisabled;
         }
         if (saved) await load();
     });

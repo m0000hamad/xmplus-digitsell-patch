@@ -63,14 +63,47 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.7"
+VERSION = "1.5.8"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
+GEMINI_RELAY_USER = "gemini-egress-"
+GEMINI_RELAY_TAG = "gemini-relay-n"
 GEMINI_DOMAINS = (
     "gemini.google.com", "antigravity.google", "generativelanguage.googleapis.com",
     "aicode.googleapis.com", "cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com",
     "businessaicode.googleapis.com", "aiplatform.googleapis.com", "oauth2.googleapis.com",
 )
+GEMINI_DOMAIN_RULE = ["full:" + domain for domain in GEMINI_DOMAINS]
+
+
+def gemini_relay_tag(source, target):
+    return "%s%d-to-%d" % (GEMINI_RELAY_TAG, source, target)
+
+
+def gemini_listener(spec):
+    """Use a native TLS listener, preserving the node's existing client ports."""
+    if spec["type"] != "vless" or spec["security"] != "tls" or spec["certmode"] == "none":
+        return None
+    if spec["proxy_protocol"] or spec["network"] not in ("ws", "raw"):
+        return None
+    if spec["network"] == "raw" and as_obj(spec["net"].get("header")).get("type") == "http":
+        return None
+    return next((variant for variant in profile_specs(spec) if variant["port"].isdigit()), None)
+
+
+def gemini_peer_outbound(source, target, peer):
+    user = {"id": peer["key"], "encryption": "none"}
+    if peer.get("flow"):
+        user["flow"] = peer["flow"]
+    stream = {"network": peer["network"], "security": "tls",
+              "tlsSettings": {"serverName": peer["serverName"]}}
+    if peer["network"] == "ws":
+        stream["wsSettings"] = {"path": peer["path"]}
+        if peer.get("host"):
+            stream["wsSettings"]["host"] = peer["host"]
+    return {"tag": gemini_relay_tag(source, target), "protocol": "vless",
+            "settings": {"vnext": [{"address": peer["address"], "port": peer["port"], "users": [user]}]},
+            "streamSettings": stream}
 
 # The installer ships this module beside the agent.
 import importlib.util
@@ -1394,6 +1427,9 @@ class Agent:
         self.gemini_wants = {as_int(k): v for k, v in (self.state.get("gemini_wants") or {}).items() if v is True}
         self.gemini_applied = set()
         self.gemini_disk = set()
+        self.gemini_routes = {as_int(k): as_obj(v) for k, v in as_obj(self.state.get("gemini_routes")).items()}
+        self.gemini_accepted = {}
+        self.gemini_outbounds = set()
         self.warp = WarpWorker(self.conf.get("warp_blocked_ips"))
         self.warp_wants = {as_int(k): bool(v) for k, v in (self.state.get("warp_wants") or {}).items()}
         self.warp.wanted = any(self.warp_wants.values())
@@ -1714,8 +1750,20 @@ class Agent:
 
     # ------------------------------------------------------------ building
 
-    def static_rules(self):
+    def static_rules(self, gemini_outbounds=None):
+        relay_users = set()
+        for node_id in self.specs:
+            relay_users.update(client["email"] for client in self.gemini_clients(node_id))
+        for node_id, accepted in getattr(self, "gemini_accepted", {}).items():
+            relay_users.update("%s%d-%s" % (GEMINI_RELAY_USER, node_id, source) for source in accepted)
         rules = []
+        if relay_users:
+            guarded = sorted(relay_users) + ["regexp:^gemini-egress-[0-9]+-[0-9]+$"]
+            rules.extend([
+                {"ruleTag": "gemini-egress-allow", "user": guarded, "domain": GEMINI_DOMAIN_RULE,
+                 "port": "80,443", "outboundTag": GEMINI_OUTBOUND},
+                {"ruleTag": "gemini-egress-deny", "user": guarded, "outboundTag": "block"},
+            ])
         if self.conf.get("block_bittorrent"):
             rules.append({"ruleTag": "bittorrent", "protocol": ["bittorrent"], "outboundTag": "block"})
         local = []
@@ -1745,14 +1793,55 @@ class Agent:
                     if email in self.subs.get(node_id, {}):
                         tag = relay_tag(spec, email)
                         rules.append({"ruleTag": tag, "user": [email], "outboundTag": tag})
-        rules.extend(self.gemini_rules())
+        rules.extend(self.gemini_rules(gemini_outbounds))
         return rules
 
-    def gemini_rules(self):
+    def gemini_rules(self, gemini_outbounds=None):
         wanted = getattr(self, "gemini_wants", {})
-        return [{"ruleTag": GEMINI_RULE_PREFIX + str(node_id), "inboundTag": [spec["tag"]],
-                 "domain": ["full:" + domain for domain in GEMINI_DOMAINS], "outboundTag": GEMINI_OUTBOUND}
-                for node_id, spec in sorted(self.specs.items()) if wanted.get(node_id)]
+        routes = getattr(self, "gemini_routes", {})
+        if gemini_outbounds is None:
+            gemini_outbounds = getattr(self, "gemini_outbounds", set())
+        rules = []
+        for node_id, spec in sorted(self.specs.items()):
+            if not wanted.get(node_id):
+                continue
+            route = routes.get(node_id, {})
+            target = as_int(route.get("target"))
+            outbound = GEMINI_OUTBOUND
+            if target:
+                tag = gemini_relay_tag(node_id, target)
+                outbound = tag if route.get("peer") and tag in gemini_outbounds else "block"
+            rules.append({"ruleTag": GEMINI_RULE_PREFIX + str(node_id), "inboundTag": [spec["tag"]],
+                          "domain": GEMINI_DOMAIN_RULE, "outboundTag": outbound})
+        return rules
+
+    def gemini_clients(self, node_id):
+        routes = getattr(self, "gemini_routes", {})
+        return [{"id": key, "level": 1, "email": "%s%d-%s" % (GEMINI_RELAY_USER, node_id, source)}
+                for source, key in sorted(as_obj(routes.get(node_id, {}).get("clients")).items())
+                if source.isdigit() and isinstance(key, str)
+                and re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", key)]
+
+    def gemini_report(self, node_id):
+        route = self.gemini_routes.get(node_id, {})
+        target = as_int(route.get("target"))
+        online = self.xray_active()
+        active = online and node_id in self.gemini_applied
+        if target and gemini_relay_tag(node_id, target) not in self.gemini_outbounds:
+            active = False
+        report = {"active": active, "relay": True, "target": target}
+        spec = self.specs.get(node_id)
+        listener = gemini_listener(spec) if spec else None
+        address = self.torexit.server_ip
+        if online and listener and self.certs.get(node_id) and address:
+            _, transport = transport_settings(spec["network"], spec["net"], server=False)
+            transport = transport or {}
+            report["endpoint"] = {"address": address, "port": int(listener["port"]),
+                                  "serverName": spec["cert_domain"], "network": spec["network"],
+                                  "path": transport.get("path", "/"), "host": transport.get("host", ""),
+                                  "flow": spec["flow"]}
+            report["accepted"] = self.gemini_accepted.get(node_id, {})
+        return report
 
     @staticmethod
     def gemini_nodes(rules):
@@ -1854,7 +1943,7 @@ class Agent:
         report = {
             "warp": self.warp_report(node_id),
             "adguard": self.adguard_report(node_id),
-            "gemini": {"active": node_id in self.gemini_applied and self.xray_active()},
+            "gemini": self.gemini_report(node_id),
             "agent": VERSION,
             "host": socket.gethostname(),
             "torgeo": worker.version,
@@ -1929,6 +2018,19 @@ class Agent:
                         self.gemini_wants[node_id] = True
                     elif value is False:
                         self.gemini_wants.pop(node_id, None)
+            if isinstance(answer.get("geminiRoutes"), dict):
+                for node_id in ids:
+                    route = answer["geminiRoutes"].get(str(node_id))
+                    if not isinstance(route, dict):
+                        continue
+                    if route.get("enabled") is True:
+                        self.gemini_wants[node_id] = True
+                    else:
+                        self.gemini_wants.pop(node_id, None)
+                    self.gemini_routes[node_id] = {k: route[k] for k in ("target", "peer", "clients") if route.get(k)}
+            elif isinstance(answer.get("gemini"), dict):
+                for node_id in ids:
+                    self.gemini_routes.pop(node_id, None)
             if isinstance(answer.get("warp"), dict):
                 for node_id in ids:
                     value = answer["warp"].get(str(node_id))
@@ -1949,6 +2051,7 @@ class Agent:
 
         self.state["adguard_wants"] = {str(k): v for k, v in self.adguard_wants.items()}
         self.state["gemini_wants"] = {str(k): v for k, v in self.gemini_wants.items()}
+        self.state["gemini_routes"] = {str(k): v for k, v in self.gemini_routes.items() if v}
         self.adguard.wanted = any(self.adguard_wants.get(n["id"]) for n in self.conf["nodes"])
         self.state["warp_wants"] = {str(k): v for k, v in self.warp_wants.items()}
         self.warp.wanted = any(self.warp_wants.get(n["id"]) for n in self.conf["nodes"])
@@ -2038,16 +2141,29 @@ class Agent:
         policy.update({"statsUserUplink": True, "statsUserDownlink": True, "statsUserOnline": True})
 
         inbounds, outbounds = [], [self.freedom("direct"), {"tag": "block", "protocol": "blackhole"}]
+        levels = {"0": policy}
         outbounds.append({"tag": "adguard-dns", "protocol": "freedom",
                           "settings": {"redirect": "127.0.0.1:55353"}})
         outbounds.append({"tag": GEMINI_OUTBOUND, "protocol": "freedom",
                           "streamSettings": {"sockopt": {"domainStrategy": "ForceIPv4"}}})
+        routes = getattr(self, "gemini_routes", {})
         for node_id in sorted(specs):
             spec = specs[node_id]
+            route = routes.get(node_id, {})
+            if route.get("target") and route.get("peer"):
+                outbounds.append(gemini_peer_outbound(node_id, int(route["target"]), route["peer"]))
             fallbacks = self.node_conf.get(node_id, {}).get("fallbacks")
             node_clients = [clients.get(node_id, {})[e] for e in sorted(clients.get(node_id, {}))]
+            gemini_profile = gemini_listener(spec) if self.certs.get(node_id) else None
             for variant in profile_specs(spec):
-                inbounds.append(build_inbound(variant, profile_clients(node_clients, variant), self.certs.get(node_id), fallbacks,
+                inbound_clients = profile_clients(node_clients, variant)
+                if gemini_profile and variant["tag"] == gemini_profile["tag"]:
+                    relay_clients = self.gemini_clients(node_id)
+                    if relay_clients:
+                        levels["1"] = {"statsUserUplink": False, "statsUserDownlink": False, "statsUserOnline": False}
+                        inbound_clients.extend(dict(client, flow=spec["flow"]) if spec["flow"] else client
+                                               for client in relay_clients)
+                inbounds.append(build_inbound(variant, inbound_clients, self.certs.get(node_id), fallbacks,
                                               self.conf.get("trusted_xff")))
             if spec["send_through"]:
                 outbounds.append(self.freedom("direct-%s" % spec["tag"], spec["send_through"]))
@@ -2068,12 +2184,13 @@ class Agent:
             "api": {"tag": "api", "listen": self.conf["api"],
                     "services": ["HandlerService", "StatsService", "RoutingService", "LoggerService"]},
             "stats": {},
-            "policy": {"levels": {"0": policy},
+            "policy": {"levels": levels,
                        "system": {"statsInboundUplink": False, "statsInboundDownlink": False}},
             "inbounds": inbounds,
             "outbounds": outbounds,
             "routing": {"domainStrategy": "AsIs",
-                        "rules": profile_rules(self.static_rules() + self.exit_rules(specs, exit_tags_of(outbounds)), specs)},
+                        "rules": profile_rules(self.static_rules({out["tag"] for out in outbounds})
+                                               + self.exit_rules(specs, exit_tags_of(outbounds)), specs)},
         }
         if self.conf.get("dns"):
             config["dns"] = self.conf["dns"]
@@ -2101,6 +2218,14 @@ class Agent:
         self.exit_tags = exit_tags_of(config["outbounds"])
         self.adguard_applied = {int(r["ruleTag"].split("-n")[1]) for r in config["routing"]["rules"] if r.get("ruleTag", "").startswith("adguard-n")}
         self.gemini_disk = self.gemini_nodes(config["routing"]["rules"])
+        self.gemini_outbounds = {out["tag"] for out in config["outbounds"] if out.get("tag", "").startswith(GEMINI_RELAY_TAG)}
+        self.gemini_accepted = {}
+        for inbound in config["inbounds"]:
+            for client in inbound["settings"].get("clients", []):
+                email = client.get("email", "")
+                if email.startswith(GEMINI_RELAY_USER):
+                    target, source = email[len(GEMINI_RELAY_USER):].split("-", 1)
+                    self.gemini_accepted.setdefault(int(target), {})[source] = hashlib.sha256(client["id"].encode()).hexdigest()
 
     # --------------------------------------------------------------- sync
 
@@ -2156,7 +2281,9 @@ class Agent:
         self.state["exit_current"] = {str(k): [v[0], v[1]] for k, v in new_exits.items()}
         panel_fp = fingerprint({"specs": new_specs, "certs": {str(k): list(self.certs.get(k) or []) for k in new_specs},
                                 "exits": {str(k): v[0] for k, v in new_exits.items()},
-                                "adguard": self.adguard_rules(new_specs)})
+                                "adguard": self.adguard_rules(new_specs),
+                                "gemini_relays": {i: r for i, r in self.gemini_routes.items()
+                                                   if i in new_specs and (r.get("peer") or r.get("clients"))}})
         restarted_elsewhere = self.xray_identity is not None and self.xray_ident() != self.xray_identity
 
         if first or panel_fp != self.applied_fp or not self.xray_active():
@@ -2206,6 +2333,7 @@ class Agent:
             if error:
                 log("Xray still refuses the config; leaving it as it runs now:\n    %s" % error)
                 self.specs, self.clients, self.subs = old_specs, old_clients, old_subs
+                self.applied_fp = None
                 return
 
         text = dumps(config)

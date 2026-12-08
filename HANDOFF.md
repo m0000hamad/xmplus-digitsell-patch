@@ -1,3 +1,11 @@
+## 1.38.71 - choose a Gemini and Antigravity exit
+
+The Gemini switch can pick the local IPv4 connection or a compatible Xray server's direct IPv4 exit. Agent 1.5.8 reuses a native VLESS over TLS listener on the destination. The panel gives the dedicated credential only to the selected pair, and hands the source the endpoint after the exit has acknowledged it. The receiving credential can reach the same exact Gemini and Antigravity domains and associated API hosts, on ports 80 or 443. Removing or changing the route revokes the previous credential.
+
+The source keeps customer authentication, traffic counters and online presence. The destination uses a separate synthetic identity with no customer identifier and with usage and online counters disabled. Existing customer blocking, device limits and subscription relay priority still apply. The selected exit is one hop even if it has a separate Gemini route configured for its own users.
+
+Publishing and live deployment verification are pending.
+
 ## 1.38.70 - Gemini and Antigravity over IPv4 per Xray server
 
 The Servers page saves a Gemini switch per Xray server. Agent 1.5.7 reads it over the existing authenticated node sync, hot-applies the domain rules for that server's profiles and reports the applied state. The rules use a direct IPv4 outbound for Gemini, Antigravity and their selected Google APIs. Account blocks, DNS rules and subscription relay routes retain priority. Clearing the switch restores the normal exit for these domains. An older or offline agent can receive a saved preference when it next reports with support.

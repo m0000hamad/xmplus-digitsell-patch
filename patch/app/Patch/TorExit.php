@@ -129,10 +129,9 @@ function torexitSync(): void
     foreach ($ids as $id) $warpWanted->{(string) $id} = warpEnabled($id);
     $adguardWanted = new stdClass();
     foreach ($ids as $id) $adguardWanted->{(string) $id} = adguardEnabled($id);
-    $geminiWanted = new stdClass();
-    foreach ($ids as $id) $geminiWanted->{(string) $id} = geminiEnabled($id);
+    [$geminiWanted, $geminiRoutes] = geminiSyncRoutes($ids);
     done(['nodes' => $wanted, 'warp' => $warpWanted, 'adguard' => $adguardWanted,
-        'gemini' => $geminiWanted, 'now' => $now]);
+        'gemini' => $geminiWanted, 'geminiRoutes' => $geminiRoutes, 'now' => $now]);
 }
 
 // ------------------------------------------------------------------ admin

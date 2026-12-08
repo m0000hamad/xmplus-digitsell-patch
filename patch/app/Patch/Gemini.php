@@ -1,31 +1,108 @@
 <?php
 declare(strict_types=1);
 
-function geminiEnabled(int $id): bool
+function geminiPreference(?string $value): array
 {
-    return setting('gemini_ipv4_' . $id, '0') === '1';
+    $route = json_decode((string) $value, true);
+    if (is_array($route)) {
+        return ['enabled' => ($route['enabled'] ?? false) === true, 'target' => (int) ($route['target'] ?? 0),
+            'key' => (string) ($route['key'] ?? '')];
+    }
+    return ['enabled' => $value === '1', 'target' => 0, 'key' => ''];
+}
+
+function geminiNodes(): array
+{
+    $nodes = [];
+    $rows = db()->query("SELECT s.id, s.name, n.report_json, n.seen_at, x.value AS preference
+        FROM servers s LEFT JOIN torexit_node n ON n.server_id = s.id
+        LEFT JOIN settings x ON x.name = CONCAT('gemini_ipv4_', s.id) ORDER BY s.id");
+    foreach ($rows as $row) {
+        $id = (int) $row['id'];
+        $report = json_decode((string) $row['report_json'], true);
+        $nodes[$id] = [
+            'name' => $row['name'], 'preference' => geminiPreference($row['preference']),
+            'live' => time() - (int) $row['seen_at'] < 300,
+            'report' => is_array($report['gemini'] ?? null) ? $report['gemini'] : [],
+        ];
+    }
+    return $nodes;
+}
+
+function geminiEndpoint(array $node): ?array
+{
+    $endpoint = $node['report']['endpoint'] ?? null;
+    if (!$node['live'] || !is_array($endpoint)) return null;
+    $address = filter_var($endpoint['address'] ?? '', FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+    $port = filter_var($endpoint['port'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]);
+    $serverName = (string) ($endpoint['serverName'] ?? '');
+    $network = $endpoint['network'] ?? '';
+    $path = (string) ($endpoint['path'] ?? '/');
+    $host = (string) ($endpoint['host'] ?? '');
+    $flow = $endpoint['flow'] ?? '';
+    if (!$address || !$port || !preg_match('/^[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]$/iD', $serverName)
+        || !in_array($network, ['ws', 'raw'], true) || !in_array($flow, ['', 'xtls-rprx-vision'], true)
+        || !preg_match('~^/[^\x00-\x20]{0,511}$~D', $path) || !preg_match('/^[a-z0-9.:-]{0,253}$/iD', $host)) {
+        return null;
+    }
+    return compact('address', 'port', 'serverName', 'network', 'path', 'host', 'flow');
+}
+
+function geminiSyncRoutes(array $ids): array
+{
+    $enabled = new stdClass();
+    $routes = new stdClass();
+    if (!$ids) return [$enabled, $routes];
+    $nodes = geminiNodes();
+    foreach ($ids as $id) {
+        $preference = $nodes[$id]['preference'] ?? geminiPreference(null);
+        $target = $preference['enabled'] ? $preference['target'] : 0;
+        // An older agent supports local IPv4 only.
+        $enabled->{(string) $id} = $preference['enabled'] && !$target;
+        $routes->{(string) $id} = ['enabled' => $preference['enabled'], 'target' => $target,
+            'peer' => null, 'clients' => new stdClass()];
+        if ($target && isset($nodes[$target]) && $preference['key'] !== '') {
+            $routes->{(string) $id}['peer'] = geminiReadyPeer($id, $preference['key'], $nodes[$target]);
+        }
+    }
+    foreach ($nodes as $source => $node) {
+        $pref = $node['preference'];
+        if ($pref['enabled'] && $pref['key'] !== '' && isset($routes->{(string) $pref['target']})) {
+            $routes->{(string) $pref['target']}['clients']->{(string) $source} = $pref['key'];
+        }
+    }
+    return [$enabled, $routes];
+}
+
+function geminiReadyPeer(int $source, string $key, array $node): ?array
+{
+    $peer = geminiEndpoint($node);
+    $accepted = $node['report']['accepted'][(string) $source] ?? '';
+    return $peer && $key !== '' && $accepted === hash('sha256', $key) ? $peer + ['key' => $key] : null;
 }
 
 function geminiAdmin(): void
 {
     requireAdmin();
     $servers = [];
-    $now = time();
-    $rows = db()->query('SELECT s.id, s.name, n.report_json, n.seen_at
-        FROM servers s LEFT JOIN torexit_node n ON n.server_id = s.id ORDER BY s.id');
-    foreach ($rows as $row) {
-        $id = (int) $row['id'];
-        $enabled = geminiEnabled($id);
-        $report = json_decode((string) $row['report_json'], true);
-        $active = $report['gemini']['active'] ?? null;
-        if ($now - (int) $row['seen_at'] >= 300) {
+    $nodes = geminiNodes();
+    foreach ($nodes as $id => $row) {
+        $enabled = $row['preference']['enabled'];
+        $target = $row['preference']['target'];
+        $active = $row['report']['active'] ?? null;
+        $capable = ($row['report']['relay'] ?? false) === true;
+        if (!$row['live']) {
             $state = 'offline';
-        } elseif (!is_bool($active)) {
+        } elseif (!is_bool($active) || ($target && !$capable)) {
             $state = 'upgrade';
         } else {
-            $state = $active === $enabled ? ($active ? 'active' : 'off') : 'pending';
+            $reportedTarget = (int) ($row['report']['target'] ?? 0);
+            $ready = !$target || isset($nodes[$target]) && geminiReadyPeer($id, $row['preference']['key'], $nodes[$target]);
+            $state = $enabled ? ($active && $ready && $target === $reportedTarget ? 'active' : 'pending')
+                : ($active ? 'pending' : 'off');
         }
-        $servers[] = ['id' => $id, 'name' => $row['name'], 'enabled' => $enabled, 'state' => $state];
+        $servers[] = ['id' => $id, 'name' => $row['name'], 'enabled' => $enabled, 'state' => $state,
+            'target' => $target, 'capable' => $capable, 'egress' => geminiEndpoint($row) !== null];
     }
     if (empty($_SESSION['patch_csrf'])) {
         $_SESSION['patch_csrf'] = bin2hex(random_bytes(24));
@@ -42,11 +119,30 @@ function geminiSave(): void
     if (!in_array($enabled, ['0', '1'], true)) {
         fail('invalid enabled value');
     }
-    $query = db()->prepare('SELECT id FROM servers WHERE id = ?');
-    $query->execute([$id]);
-    if (!$id || !$query->fetchColumn()) {
+    $nodes = geminiNodes();
+    if (!$id || !isset($nodes[$id])) {
         fail('unknown server');
     }
-    putSetting('gemini_ipv4_' . $id, $enabled);
-    done(['id' => $id, 'enabled' => $enabled === '1']);
+    $previous = $nodes[$id]['preference'];
+    $target = filter_var($_POST['target'] ?? $previous['target'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    if ($target === false || $target === $id || ($target && !isset($nodes[$target]))) {
+        fail('invalid Gemini exit');
+    }
+    $enabled = $enabled === '1';
+    if ($target && $enabled && (($nodes[$id]['report']['relay'] ?? false) !== true
+        || ((!$previous['enabled'] || $previous['target'] !== $target) && !geminiEndpoint($nodes[$target])))) {
+        fail('Gemini relay requires compatible agents and an available exit');
+    }
+    $key = '';
+    if ($target && $enabled) {
+        $key = $target === $previous['target'] ? $previous['key'] : '';
+        if ($key === '') {
+            $bytes = random_bytes(16);
+            $bytes[6] = chr((ord($bytes[6]) & 15) | 64);
+            $bytes[8] = chr((ord($bytes[8]) & 63) | 128);
+            $key = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+        }
+    }
+    putSetting('gemini_ipv4_' . $id, $target ? json_encode(compact('enabled', 'target', 'key')) : ($enabled ? '1' : '0'));
+    done(compact('id', 'enabled', 'target'));
 }
