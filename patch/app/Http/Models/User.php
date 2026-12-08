@@ -2,6 +2,7 @@
 namespace App\Http\Models;
 
 use App\Helpers\Helpers;
+use App\Patch\TrafficUsage;
 use App\Services\MailService;
 use Illuminate\Database\Capsule\Manager as DB;
 
@@ -21,6 +22,7 @@ final class User extends Model
 
     /* the account whose sold-but-unlinked reservations were pulled in already */
     private static $reserveLinkedFor = 0;
+    private $todayUsage;
 
     public function serverProfileCards($servers): array
     {
@@ -80,8 +82,8 @@ final class User extends Model
 	
     public function TodayTraffic()
     {
-        $total = ($this->u + $this->d) - $this->used;
-        return (new Helpers)->trafficConvert($total);
+        $total = $this->liveTodayUsage()['total'];
+        return (new Helpers)->trafficConvert($total['u'] + $total['d']);
     }
 	
 	public function usedTrafficPercent(): float
@@ -214,8 +216,8 @@ final class User extends Model
 	
 	/* ------------------------------------------------------------------
 	 * Usage statistics used by the dashboard chart.
-	 * Today comes straight from trafficlog (live), everything older comes
-	 * from the traffic_daily roll-up table filled by TrafficStatsJob.
+	 * Today comes from one trafficlog snapshot. Archived days use the
+	 * charged totals when available, falling back to legacy daily totals.
 	 * ------------------------------------------------------------------ */
 
 	private function toMB($up, $down)
@@ -227,34 +229,40 @@ final class User extends Model
 		];
 	}
 
-	private function liveTodayTraffic()
+	private function liveTodayUsage()
 	{
-		$row = TrafficLog::where('userid', $this->id)
-			->where('datetime', '>=', strtotime('today 00:00:00'))
-			->selectRaw('COALESCE(SUM(u),0) AS su, COALESCE(SUM(d),0) AS sd')
-			->first();
+		if ($this->todayUsage !== null) {
+			return $this->todayUsage;
+		}
 
-		return ['u' => (float) ($row ? $row->su : 0), 'd' => (float) ($row ? $row->sd : 0)];
-	}
-
-	private function liveTodayServers()
-	{
-		$out = [];
+		$start = strtotime('today 00:00:00');
+		$hours = (int) date('G') + 1;
+		$zero = ['u' => 0.0, 'd' => 0.0];
+		$buckets = array_fill(0, $hours, $zero);
+		$total = $zero;
+		$servers = [];
+		$chargedUp = TrafficUsage::chargedBytesSql('u');
+		$chargedDown = TrafficUsage::chargedBytesSql('d');
 		$rows = TrafficLog::where('userid', $this->id)
-			->where('datetime', '>=', strtotime('today 00:00:00'))
-			->selectRaw('serverid, servername AS sname, COALESCE(SUM(u),0) AS su, COALESCE(SUM(d),0) AS sd')
-			->groupBy('serverid', 'servername')
+			->where('datetime', '>=', $start)
+			->where('datetime', '<', $start + $hours * 3600)
+			->selectRaw("FLOOR((datetime - ?) / 3600) AS bucket, serverid, servername, SUM({$chargedUp}) AS su, SUM({$chargedDown}) AS sd", [$start])
+			->groupBy('bucket', 'serverid', 'servername')
 			->get();
 
 		foreach ($rows as $row) {
-			$out[(int) $row->serverid . ':' . (string) $row->sname] = [
-				'id'   => (int) $row->serverid,
-				'name' => (string) $row->sname,
-				'u'    => (float) $row->su,
-				'd'    => (float) $row->sd,
-			];
+			$id = (int) $row->serverid;
+			$name = (string) $row->servername;
+			$key = $id . ':' . $name;
+			$servers[$key] = $servers[$key] ?? ['id' => $id, 'name' => $name] + $zero;
+			foreach (['u' => (float) $row->su, 'd' => (float) $row->sd] as $direction => $bytes) {
+				$servers[$key][$direction] += $bytes;
+				$buckets[(int) $row->bucket][$direction] += $bytes;
+				$total[$direction] += $bytes;
+			}
 		}
-		return $out;
+
+		return $this->todayUsage = ['buckets' => $buckets, 'servers' => $servers, 'total' => $total];
 	}
 
 	private function historyByDay($fromDate)
@@ -264,7 +272,7 @@ final class User extends Model
 			$rows = TrafficDaily::where('userid', $this->id)
 				->where('day', '>=', $fromDate)
 				->where('day', '<', date('Y-m-d'))
-				->selectRaw('day, COALESCE(SUM(u),0) AS su, COALESCE(SUM(d),0) AS sd')
+				->selectRaw('day, SUM(COALESCE(charged_u, u)) AS su, SUM(COALESCE(charged_d, d)) AS sd')
 				->groupBy('day')
 				->get();
 
@@ -275,7 +283,7 @@ final class User extends Model
 			$map = [];
 		}
 
-		$map[date('Y-m-d')] = $this->liveTodayTraffic();
+		$map[date('Y-m-d')] = $this->liveTodayUsage()['total'];
 		return $map;
 	}
 
@@ -286,7 +294,7 @@ final class User extends Model
 			$rows = TrafficDaily::where('userid', $this->id)
 				->where('day', '>=', $fromDate)
 				->where('day', '<', $until ?: date('Y-m-d'))
-				->selectRaw('serverid, servername AS sname, COALESCE(SUM(u),0) AS su, COALESCE(SUM(d),0) AS sd')
+				->selectRaw('serverid, servername AS sname, SUM(COALESCE(charged_u, u)) AS su, SUM(COALESCE(charged_d, d)) AS sd')
 				->groupBy('serverid', 'servername')
 				->get();
 
@@ -303,7 +311,7 @@ final class User extends Model
 		}
 
 		if ($until && $until <= date('Y-m-d')) return $map;
-		foreach ($this->liveTodayServers() as $key => $server) {
+		foreach ($this->liveTodayUsage()['servers'] as $key => $server) {
 			if (isset($map[$key])) {
 				$map[$key]['u'] += $server['u'];
 				$map[$key]['d'] += $server['d'];
@@ -433,25 +441,9 @@ final class User extends Model
 		$stats = ['ranges' => [], 'servers' => [], 'totals' => []];
 
 		/* ---- today, hour by hour ---- */
-		$start   = strtotime('today 00:00:00');
-		$hours   = (int) date('G') + 1;
-		$buckets = array_fill(0, $hours, ['u' => 0.0, 'd' => 0.0]);
-
-		$rows = TrafficLog::where('userid', $this->id)
-			->where('datetime', '>=', $start)
-			->selectRaw('FLOOR((datetime - ' . (int) $start . ') / 3600) AS bucket, COALESCE(SUM(u),0) AS su, COALESCE(SUM(d),0) AS sd')
-			->groupBy('bucket')
-			->get();
-
-		foreach ($rows as $row) {
-			$bucket = (int) $row->bucket;
-			if ($bucket >= 0 && $bucket < $hours) {
-				$buckets[$bucket] = ['u' => (float) $row->su, 'd' => (float) $row->sd];
-			}
-		}
-
+		$today = $this->liveTodayUsage();
 		$day = ['labels' => [], 'up' => [], 'down' => [], 'total' => []];
-		foreach ($buckets as $hour => $bucket) {
+		foreach ($today['buckets'] as $hour => $bucket) {
 			$mb = $this->toMB($bucket['u'], $bucket['d']);
 			$day['labels'][] = sprintf('%02d:00', $hour);
 			$day['up'][]     = $mb['up'];
@@ -533,8 +525,9 @@ final class User extends Model
 			}
 		}
 		foreach ($stats['ranges'] as $range => $series) {
-			$stats['totals'][$range]  = $this->sumSeries($series);
-			$servers = $range === 'day' ? $this->liveTodayServers() : $this->historyByServer($froms[$range]);
+			$stats['totals'][$range] = $range === 'day'
+				? $this->toMB($today['total']['u'], $today['total']['d']) : $this->sumSeries($series);
+			$servers = $range === 'day' ? $today['servers'] : $this->historyByServer($froms[$range]);
 			$stats['servers'][$range] = $this->serverList($servers, $vpnAliases);
 		}
 		try {

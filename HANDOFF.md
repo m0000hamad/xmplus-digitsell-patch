@@ -1,3 +1,9 @@
+## 1.38.68 - reconcile the customer dashboard's daily usage
+
+OpenVPN and WireGuard logs contain transport bytes and the rate at recording time, while Xray profile logs already contain weighted bytes. The customer dashboard applies each VPN record's rate before aggregating upload, download and total. Today’s tile, chart and server breakdown share one snapshot, independent of subscription counter resets. The daily roll-up stores charged upload and download alongside the existing traffic totals for reporting. Older archives without a recorded rate retain their existing values. Quota and wallet charging paths are untouched.
+
+The staged model matched the live account's quota counter, daily chart and server breakdown. MariaDB fixtures passed for mixed recorded rates on one route, WireGuard, already-weighted Xray, zero rate, per-report rounding, repeated roll-up, legacy archives and all dashboard date ranges. Local release hashes were verified. Automatic approval rejected the direct push to `origin/main` pending explicit publication authorization. The release remains local, and production is still on the previous release.
+
 ## 1.38.67 - keep OpenVPN usage together when a tunnel is renamed
 
 OpenVPN saves historical usage labels when the tunnel host and port selections identify the same route. The customer dashboard merges those labels under the current route name for live and archived ranges. It resolves aliases within their own node and leaves stored traffic and recorded rates intact.

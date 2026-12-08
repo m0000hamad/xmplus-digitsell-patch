@@ -1,6 +1,7 @@
 <?php
 namespace App\Jobs;
 
+use App\Patch\TrafficUsage;
 use Illuminate\Database\Capsule\Manager as DB;
 
 /*
@@ -22,7 +23,9 @@ class TrafficStatsJob
         $cutoff = strtotime('today 00:00:00');
         $offset = (int) date('Z', $cutoff);
         $daySql = "DATE(DATE_ADD('1970-01-01', INTERVAL (datetime + {$offset}) SECOND))";
-        DB::connection('default')->transaction(function () use ($daySql, $cutoff) {
+        $chargedUp = TrafficUsage::chargedBytesSql('u');
+        $chargedDown = TrafficUsage::chargedBytesSql('d');
+        DB::connection('default')->transaction(function () use ($daySql, $cutoff, $chargedUp, $chargedDown) {
 
 		// Rebuild every user/day still represented by raw rows. This also removes
 		// the former one-row-per-node aggregate when profile names are split.
@@ -35,19 +38,21 @@ class TrafficStatsJob
 		");
 
 		DB::connection('default')->statement("
-			INSERT INTO `traffic_daily` (`userid`,`day`,`serverid`,`servername`,`u`,`d`,`total`)
+			INSERT INTO `traffic_daily` (`userid`,`day`,`serverid`,`servername`,`u`,`d`,`total`,`charged_u`,`charged_d`)
 			SELECT `userid`,
 			       {$daySql} AS `day`,
 			       `serverid`,
 			       SUBSTRING(MAX(`servername`),1,191),
-			       SUM(`u`), SUM(`d`), SUM(`total`)
+			       SUM(`u`), SUM(`d`), SUM(`total`), SUM({$chargedUp}), SUM({$chargedDown})
 			FROM `trafficlog` WHERE `datetime` < {$cutoff}
 			GROUP BY `userid`, `day`, `serverid`, `servername`
 			ON DUPLICATE KEY UPDATE
 			  `servername` = VALUES(`servername`),
 			  `u` = VALUES(`u`),
 			  `d` = VALUES(`d`),
-			  `total` = VALUES(`total`)
+			  `total` = VALUES(`total`),
+			  `charged_u` = VALUES(`charged_u`),
+			  `charged_d` = VALUES(`charged_d`)
 		");
 
 		DB::connection('default')->table('trafficlog')->where('datetime', '<', $cutoff)->delete();
@@ -71,6 +76,8 @@ class TrafficStatsJob
 			  `u` BIGINT(20) NOT NULL DEFAULT 0,
 			  `d` BIGINT(20) NOT NULL DEFAULT 0,
 			  `total` BIGINT(20) NOT NULL DEFAULT 0,
+			  `charged_u` BIGINT(20) NULL,
+			  `charged_d` BIGINT(20) NULL,
 			  PRIMARY KEY (`id`),
 			  UNIQUE KEY `uniq_user_day_server` (`userid`,`day`,`serverid`,`servername`),
 			  KEY `idx_user_day` (`userid`,`day`),
