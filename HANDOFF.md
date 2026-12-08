@@ -1,6 +1,8 @@
 ## 1.38.69 - identify the compatible app for the all-server OpenVPN download
 
-Germany and USA report different OpenVPN control-channel keys. The current combined download uses a separate key inside each connection block. The dashboard identifies OpenVPN for Android, which preserves those blocks with its OpenVPN 2.x engine, and points OpenVPN Connect users to the existing single-server profiles. This release requires only a panel update. The owner asked to keep current VPN sessions connected, so live VPN reconfiguration and restarts are deferred. Publication and live verification are pending.
+Germany and USA report different OpenVPN control-channel keys. The current combined download uses a separate key inside each connection block. The dashboard identifies OpenVPN for Android, which preserves those blocks with its OpenVPN 2.x engine, and points OpenVPN Connect users to the existing single-server profiles. The owner asked to keep current VPN sessions connected, so live VPN reconfiguration and restarts are deferred.
+
+Published `960733a5ada2ab9731e4fc2eec3e49deb12eae5a` to `origin/main`. The authenticated updater installed version 1.38.69 with backup `storage/patch/backup-20261208-171805` and reported matching installed and latest versions. All 229 published and installed checksums, the two-backend download, localized guidance and panel health passed. Both nodes reported current heartbeats, and the Germany listener PIDs and start times matched the pre-existing services. The Android importer was verified against its upstream source. No handset connection was run.
 
 ## 1.38.68 - reconcile the customer dashboard's daily usage
 
