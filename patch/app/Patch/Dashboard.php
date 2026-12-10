@@ -18,6 +18,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/Tehran.php';
+
 const DASHBOARD_GB = 1073741824;
 
 /** Seconds of silence after which a node, or the cron runner, counts as down. */
@@ -27,14 +29,8 @@ const DASHBOARD_ONLINE_STALE = 120;
 
 function dashboardTimezone(): void
 {
-    db(); // loads config/config.php, which fills $_ENV['timeZone']
-    $zone = (string) ($_ENV['timeZone'] ?? '');
-    if ($zone !== '' && in_array($zone, timezone_identifiers_list(), true)) {
-        date_default_timezone_set($zone);
-    }
-
-    // FROM_UNIXTIME and NOW() follow the session zone; make it the panel's
-    db()->exec("SET time_zone = '" . date('P') . "'");
+    \App\Patch\Tehran::apply();
+    \App\Patch\Tehran::database(db());
 }
 
 /** Package ids that are time plans (a top-up with the timeplan marker). */
@@ -95,26 +91,7 @@ function dashboardKind(array $order, array $timeIds, array $first): string
 /** [year, month] in the Solar Hijri calendar, for the month buckets. */
 function dashboardJalali(int $t): array
 {
-    $gy = (int) date('Y', $t);
-    $gm = (int) date('n', $t);
-    $gd = (int) date('j', $t);
-
-    $days = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-    $gy2 = $gm > 2 ? $gy + 1 : $gy;
-    $total = 355666 + 365 * $gy + intdiv($gy2 + 3, 4) - intdiv($gy2 + 99, 100)
-        + intdiv($gy2 + 399, 400) + $gd + $days[$gm - 1];
-
-    $jy = -1595 + 33 * intdiv($total, 12053);
-    $total %= 12053;
-    $jy += 4 * intdiv($total, 1461);
-    $total %= 1461;
-    if ($total > 365) {
-        $jy += intdiv($total - 1, 365);
-        $total = ($total - 1) % 365;
-    }
-    $jm = $total < 186 ? 1 + intdiv($total, 31) : 7 + intdiv($total - 186, 30);
-
-    return [$jy, $jm];
+    return array_slice(\App\Patch\Tehran::parts($t), 0, 2);
 }
 
 /** Month key of a timestamp in the calendar the page asked for. */

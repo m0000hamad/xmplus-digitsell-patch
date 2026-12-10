@@ -242,8 +242,8 @@ var renderUsageCharts = (function () {
 	}
 
 	function shortLabel(range, label) {
-		if (range === 'week' || range === 'month') { return label.substring(5); }
-		return label;
+		if (range === 'year' || range === 'day') return DigitsellDate.digits(label);
+		return DigitsellDate.format(label, range === 'custom' ? 'short' : 'tick');
 	}
 
 	function percent(part, whole) {
@@ -595,11 +595,13 @@ var renderUsageCharts = (function () {
             if (currentRange === 'custom') {
                 var labels = stats().ranges.custom.labels;
                 start.value = labels[0]; end.value = labels[labels.length - 1];
-                window.usageI18n.custom = start.value + ' – ' + end.value;
+                window.usageI18n.custom = DigitsellDate.format(start.value, 'short') + ' – ' + DigitsellDate.format(end.value, 'short');
                 box.querySelector('.active').classList.remove('active');
                 if (box.closest('details')) box.closest('details').open = true;
             }
-            start.onchange = function () { end.min = start.value || start.min; };
+            var fromDate = DigitsellDate.bind(start), toDate = DigitsellDate.bind(end);
+            fromDate.refresh(); toDate.refresh();
+            start.onchange = function () { end.min = start.value || start.min; if (end.value) toDate.valid(); };
             start.onchange();
         }
         box.addEventListener('click', function (event) {

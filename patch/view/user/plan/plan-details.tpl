@@ -519,7 +519,7 @@ html[data-hs-theme="dark"] .pd-switch-state { color: #fcd34d; }
 									</label>
 									<div id="reserveDateWrap" style="display:none">
 										<label class="pd-spec-label" for="reserveDate">{$translate->get('ReserveDateLabel')}</label>
-										<input type="date" id="reserveDate" class="pd-coupon" style="width:100%;display:block" dir="ltr">
+										<input type="date" data-tehran="date" id="reserveDate" class="pd-coupon" style="width:100%;display:block" dir="ltr">
 									</div>
 									<div class="pd-note" style="margin-top:11px">{$translate->get('ReserveNote')}</div>
 								</div>
@@ -774,8 +774,8 @@ html[data-hs-theme="dark"] .pd-switch-state { color: #fcd34d; }
 
 				var input = document.getElementById('reserveDate');
 				if(input){
-					input.min = new Date().toISOString().slice(0, 10);
-					input.max = new Date(Date.now() + reserveMaxDays * 86400000).toISOString().slice(0, 10);
+					input.min = DigitsellDate.today();
+					input.max = DigitsellDate.today(Number(reserveMaxDays));
 				}
 			}
 		});
@@ -811,6 +811,7 @@ html[data-hs-theme="dark"] .pd-switch-state { color: #fcd34d; }
 	function reservePrepare(cycle, code){
 		var useDate = document.getElementById('reserve_date') && document.getElementById('reserve_date').checked;
 		var mode = useDate ? 'date' : 'after';
+		if (useDate && !DigitsellDate.bind(document.getElementById('reserveDate')).valid()) return;
 		var when = useDate ? ($('#reserveDate').val() || '') : '';
 
 		if(mode == 'date' && when == ''){

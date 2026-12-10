@@ -364,7 +364,7 @@ html[data-hs-theme="dark"] .af-btn-cash[disabled] { background: rgba(255, 255, 2
 									<div class="af-ref-name">{$ref->username}</div>
 									<div class="af-ref-meta">
 										{str_replace(['%count%'],[$ref->purchases],$translate->get('PurchaseCount'))}
-										&nbsp;·&nbsp; <time>{date('Y-m-d', $ref->last_at)}</time>
+										&nbsp;·&nbsp; <time>{$ref->last_at|tehran:'date'}</time>
 									</div>
 								</div>
 								<span class="af-ref-total">{number_format((float)$ref->total, (int)$currency->decimals)}</span>

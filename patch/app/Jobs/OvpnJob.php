@@ -210,7 +210,7 @@ class OvpnJob
 
 			return "🔴 سرور OpenVPN آفلاین شد\n{$head}\n"
 				. ($silent
-					? "⚠️ ارتباط عامل سرور با پنل قطع است\n🕒 آخرین ارتباط: \u{200E}" . date('H:i', $last) . "\u{200E} (" . $this->duration($now - $last) . ' پیش)'
+					? "⚠️ ارتباط عامل سرور با پنل قطع است\n🕒 آخرین ارتباط: \u{200E}" . \App\Patch\Tehran::display($last, 'time') . "\u{200E} (" . $this->duration($now - $last) . ' پیش)'
 					: '⚠️ عامل سرور زنده است ولی OpenVPN اجرا نیست' . ($down ? ' (' . $this->protos($down) . ')' : ''));
 		}
 

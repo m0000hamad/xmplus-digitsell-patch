@@ -422,7 +422,7 @@
 				+ '<td>' + row.email + ' <small class="text-muted">u' + Number(row.userid) + '</small></td>'
 				+ '<td dir="ltr">' + esc(row.ip) + '</td>'
 				+ '<td dir="ltr">' + gb(row.bytes) + '</td>'
-				+ '<td dir="ltr">' + esc(new Date(row.started * 1000).toLocaleString()) + '</td>'
+				+ '<td dir="ltr">' + esc(DigitsellDate.format(Number(row.started))) + '</td>'
 				+ '</tr>';
 		}).join('') : '<tr><td colspan="5" class="text-muted">' + esc(words.none) + '</td></tr>';
 	}
@@ -433,7 +433,7 @@
 		$('wvBypassIran').checked = !!bypass.iran;
 		$('wvBypassXray').checked = !!bypass.xray;
 		$('wvBypassCustom').value = bypass.custom || '';
-		$('wvIranInfo').textContent = words.iranInfo.replace('%count%', bypass.iran_ranges).replace('%date%', bypass.iran_date || '—')
+		$('wvIranInfo').textContent = words.iranInfo.replace('%count%', bypass.iran_ranges).replace('%date%', DigitsellDate.format(bypass.iran_date))
 			+ ' · ' + words.routes.replace('%count%', bypass.routes)
 			+ (bypass.iran && bypass.iran_used < bypass.iran_ranges
 				? ' · ' + words.iranCapped.replace('%used%', bypass.iran_used).replace('%share%', bypass.iran_share) : '');

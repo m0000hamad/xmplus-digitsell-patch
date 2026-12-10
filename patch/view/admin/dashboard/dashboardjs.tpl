@@ -68,20 +68,18 @@ var dxText = {
 	var charts = {};
 	var range = { revenue: 30, registrations: 30, traffic: 30 };
 	var loc = dxConf.locale === 'fa_IR' ? 'fa-IR' : (dxConf.locale === 'zh_CN' ? 'zh-CN' : 'en-US');
-	var jalali = loc === 'fa-IR';
 
 	// ------------------------------------------------------------ formatting
 	var nf = new Intl.NumberFormat(loc, { maximumFractionDigits: dxConf.decimals });
 	var nf1 = new Intl.NumberFormat(loc, { maximumFractionDigits: 1 });
 	var cf;
 	try { cf = new Intl.NumberFormat(loc, { notation: 'compact', maximumFractionDigits: 1 }); } catch (e) { cf = nf1; }
-	var dayFmt = new Intl.DateTimeFormat(jalali ? 'fa-IR-u-ca-persian' : loc, { month: 'short', day: 'numeric' });
+	var dayFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext', { timeZone: 'Asia/Tehran', hourCycle: 'h23', month: 'short', day: 'numeric' });
 	// axis ticks are numeric (6/31): a month name next to a digit gets
 	// reordered by the bidi algorithm inside the left-to-right chart
-	var tickFmt = new Intl.DateTimeFormat(jalali ? 'fa-IR-u-ca-persian' : loc, { month: 'numeric', day: 'numeric' });
-	var dayLong = new Intl.DateTimeFormat(jalali ? 'fa-IR-u-ca-persian' : loc, { weekday: 'long', month: 'long', day: 'numeric' });
-	var monthFmt = new Intl.DateTimeFormat(jalali ? 'fa-IR-u-ca-persian' : loc, { month: 'short', year: '2-digit' });
-	var timeFmt = new Intl.DateTimeFormat(jalali ? 'fa-IR-u-ca-persian' : loc, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+	var tickFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext', { timeZone: 'Asia/Tehran', hourCycle: 'h23', month: 'numeric', day: 'numeric' });
+	var dayLong = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext', { timeZone: 'Asia/Tehran', hourCycle: 'h23', weekday: 'long', month: 'long', day: 'numeric' });
+	var timeFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext', { timeZone: 'Asia/Tehran', hourCycle: 'h23', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 	var persianMonths = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 
 	function num(v) { return nf.format(v || 0); }
@@ -89,24 +87,21 @@ var dxText = {
 	function money(v) { return (dxConf.currencyLeft ? dxConf.currencyLeft + ' ' : '') + num(v) + (dxConf.currencyRight ? ' ' + dxConf.currencyRight : ''); }
 	function moneyShort(v) { return compact(v) + (dxConf.currencyRight ? ' ' + dxConf.currencyRight : ''); }
 	function gb(v) { return v >= 1024 ? nf1.format(v / 1024) + ' TB' : nf1.format(v) + ' GB'; }
-	function day(d) { return dayFmt.format(new Date(d + 'T12:00:00')); }
+	function day(d) { return dayFmt.format(new Date(d + 'T12:00:00Z')); }
 	/* Category labels for a daily axis: every few days only, so they never
 	   overlap. The tooltip reads the full date from the rows, not from here. */
 	function ticks(rows, every) {
 		var step = every || Math.max(1, Math.ceil(rows.length / 8));
 		return rows.map(function (r, i) {
-			return (rows.length - 1 - i) % step === 0 ? tickFmt.format(new Date(r.d + 'T12:00:00')) : '';
+			return (rows.length - 1 - i) % step === 0 ? tickFmt.format(new Date(r.d + 'T12:00:00Z')) : '';
 		});
 	}
 	function fullDay(rows) {
-		return function (v, opt) { var r = opt && rows[opt.dataPointIndex]; return r ? dayLong.format(new Date(r.d + 'T12:00:00')) : v; };
+		return function (v, opt) { var r = opt && rows[opt.dataPointIndex]; return r ? dayLong.format(new Date(r.d + 'T12:00:00Z')) : v; };
 	}
 	function month(m, withYear) {
-		if (jalali) {
-			var p = m.split('-');
-			return persianMonths[Number(p[1]) - 1] + (withYear ? ' ' + new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(Number(p[0])) : '');
-		}
-		return monthFmt.format(new Date(m + '-15T12:00:00'));
+		var p = m.split('-');
+		return persianMonths[Number(p[1]) - 1] + (withYear ? ' ' + DigitsellDate.digits(p[0]) : '');
 	}
 	function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 	function delta(now, before) {
@@ -238,7 +233,7 @@ var dxText = {
 		o.yaxis = { tickAmount: 4, labels: { formatter: compact } };
 		o.tooltip.shared = true;
 		o.tooltip.intersect = false;
-		o.tooltip.x = { formatter: function (v, opt) { var r = rows[opt.dataPointIndex]; return r ? dayLong.format(new Date(r.d + 'T12:00:00')) + ' · ' + num(r.orders) + ' ' + dxText.orders : v; } };
+		o.tooltip.x = { formatter: function (v, opt) { var r = rows[opt.dataPointIndex]; return r ? dayLong.format(new Date(r.d + 'T12:00:00Z')) + ' · ' + num(r.orders) + ' ' + dxText.orders : v; } };
 		o.tooltip.y = { formatter: money };
 		draw('revenue', 'cRevenue', o);
 	}
@@ -308,12 +303,12 @@ var dxText = {
 			{ from: step * 3 + 1, to: step * 4, color: '#2a78d6' },
 			{ from: step * 4 + 1, to: Math.max(max, step * 5), color: '#1c5cab' }
 		] } } };
-		o.xaxis = { labels: { formatter: function (v) { return Number(v) % 3 === 0 ? num(Number(v)) : ''; } }, axisBorder: { show: false }, axisTicks: { show: false }, tooltip: { enabled: false } };
+		o.xaxis = { labels: { formatter: function (v) { return Number(v) % 3 === 0 ? DigitsellDate.digits(v) : ''; } }, axisBorder: { show: false }, axisTicks: { show: false }, tooltip: { enabled: false } };
 		o.tooltip.y = { formatter: function (v) { return num(v) + ' ' + dxText.orders; } };
 		o.tooltip.x = { show: true, formatter: function (v, opt) { return ''; } };
 		o.tooltip.custom = function (opt) {
 			var s = opt.w.config.series[opt.seriesIndex], p = s.data[opt.dataPointIndex];
-			return '<div class="px-3 py-2" style="font-size:.8rem"><b>' + esc(s.name) + ' · ' + num(Number(p.x)) + ':00</b><br>' + num(p.y) + ' ' + dxText.orders + '</div>';
+			return '<div class="px-3 py-2" style="font-size:.8rem"><b>' + esc(s.name) + ' · ' + DigitsellDate.digits(p.x) + ':۰۰</b><br>' + num(p.y) + ' ' + dxText.orders + '</div>';
 		};
 		draw('heat', 'cHeat', o);
 	}
@@ -443,7 +438,7 @@ var dxText = {
 		document.getElementById('dxError').classList.add('d-none');
 		$.ajax({
 			type: 'GET',
-			url: '/xmplus-patch.php?do=dashboard.overview' + (jalali ? '&cal=jalali' : ''),
+			url: '/xmplus-patch.php?do=dashboard.overview&cal=jalali',
 			dataType: 'json',
 			success: function (res) {
 				root.classList.remove('dx-loading');

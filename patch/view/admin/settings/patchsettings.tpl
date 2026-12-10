@@ -257,6 +257,14 @@ html[data-hs-theme="dark"] .pt-btn-ghost { color: #cfd8ea; background: rgba(255,
 				<div class="pt-row-label">{$translate->get('PatchSource')}</div>
 				<div class="pt-row-value" id="ptRepo">—</div>
 			</div>
+			<div class="pt-row">
+				<div class="pt-row-label">ساعت پنل هنگام بررسی</div>
+				<div class="pt-row-value" style="direction:rtl" id="ptTehran">—</div>
+			</div>
+			<div class="pt-row">
+				<div class="pt-row-label">منطقهٔ زمانی سرور</div>
+				<div class="pt-row-value" style="direction:rtl" id="ptHostZone">—</div>
+			</div>
 		</div>
 
 		<div class="pt-state pt-busy" id="ptState">
@@ -491,6 +499,9 @@ html[data-hs-theme="dark"] .pt-btn-ghost { color: #cfd8ea; background: rgba(255,
 
 			el('ptInstalled').textContent = data.installed || window.PatchWords.never;
 			el('ptLatest').textContent = data.latest;
+			el('ptTehran').textContent = data.tehran ? data.tehran + ' به وقت تهران' : '—';
+			el('ptHostZone').textContent = data.host_zone === 'verified' ? 'تهران (Asia/Tehran) تأیید شد'
+				: data.host_zone === 'unconfirmed' ? 'تأیید نشد، تنظیم ساعت سیستم‌عامل را بررسی کنید' : 'در انتظار بررسی سرور';
 			el('ptRepo').textContent = data.repo + ' @ ' + data.branch
 				+ (data.commit ? ' (' + data.commit + ')' : '');
 

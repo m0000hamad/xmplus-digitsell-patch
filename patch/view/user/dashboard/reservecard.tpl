@@ -110,9 +110,9 @@ html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgb
 
 		<div class="sub-reserve-note">
 			{if $reserveRow.mode == 'date'}
-				🚀 {$translate->get('ReserveStartsOnDate')} <b>{date("Y-m-d",$reserveRow.activate_at)}</b>
+				🚀 {$translate->get('ReserveStartsOnDate')} <b>{$reserveRow.activate_at|tehran:'date'}</b>
 			{else}
-				🚀 {$translate->get('ReserveStartsAfter')}{if $user->planIsActive() && !$user->planNeverExpires()} ({$translate->get('Until')} {date("Y-m-d",strtotime($user->expire_in))}){/if}
+				🚀 {$translate->get('ReserveStartsAfter')}{if $user->planIsActive() && !$user->planNeverExpires()} ({$translate->get('Until')} {$user->expire_in|tehran:'date'}){/if}
 			{/if}
 			<br>{$translate->get('ReserveNotifyHint')}
 		</div>

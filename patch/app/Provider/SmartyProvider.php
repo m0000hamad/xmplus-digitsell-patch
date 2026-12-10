@@ -2,6 +2,8 @@
 namespace App\Provider;
 
 use Smarty;
+use App\Patch\Tehran;
+require_once dirname(__DIR__) . '/Patch/Tehran.php';
 use App\Http\Models\Currency;
 use App\Services\AuthService;
 use App\Library\Localization\Localization;
@@ -11,7 +13,9 @@ final class SmartyProvider
 {
 	public static function render()
     {
-		$smarty 	= new Smarty(); 
+		Tehran::apply();
+		$smarty = new Smarty();
+		$smarty->registerPlugin('modifier', 'tehran', [Tehran::class, 'display']);
 		
 		if(!isset($_SESSION['locale'])){
 			$_SESSION['locale'] = $_ENV['language'];

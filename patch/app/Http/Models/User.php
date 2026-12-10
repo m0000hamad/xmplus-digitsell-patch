@@ -3,6 +3,8 @@ namespace App\Http\Models;
 
 use App\Helpers\Helpers;
 use App\Patch\TrafficUsage;
+use App\Patch\Tehran;
+require_once dirname(__DIR__, 2) . '/Patch/Tehran.php';
 use App\Services\MailService;
 use Illuminate\Database\Capsule\Manager as DB;
 
@@ -474,16 +476,9 @@ final class User extends Model
 		$stats['ranges']['month'] = $byDays(30);
 
 		$year = ['labels' => [], 'up' => [], 'down' => [], 'total' => []];
-		for ($i = 11; $i >= 0; $i--) {
-			$month = date('Y-m', strtotime('first day of -' . $i . ' month'));
-			$up = $down = 0.0;
-			foreach ($history as $date => $bucket) {
-				if (strpos($date, $month) === 0) {
-					$up   += $bucket['u'];
-					$down += $bucket['d'];
-				}
-			}
-			$mb = $this->toMB($up, $down);
+		[$yearStart, $months] = Tehran::yearUsage($history, time());
+		foreach ($months as $month => $bucket) {
+			$mb = $this->toMB($bucket['u'], $bucket['d']);
 			$year['labels'][] = $month;
 			$year['up'][]     = $mb['up'];
 			$year['down'][]   = $mb['down'];
@@ -496,7 +491,7 @@ final class User extends Model
 			'day'   => date('Y-m-d'),
 			'week'  => date('Y-m-d', strtotime('-6 days')),
 			'month' => date('Y-m-d', strtotime('-29 days')),
-			'year'  => date('Y-m-d', strtotime('-364 days')),
+			'year'  => $yearStart,
 		];
 
 		$onlineSince = time() - 120;

@@ -2,6 +2,9 @@
 
 namespace App\Http\Models;
 
+use App\Patch\Tehran;
+require_once dirname(__DIR__, 2) . '/Patch/Tehran.php';
+
 final class Package extends Model
 {
     protected $connection = 'default';
@@ -303,49 +306,17 @@ final class Package extends Model
 	];
 
 	/** Promotion dates are written in the Solar Hijri calendar, on Tehran time. */
-	const PROMO_ZONE = 'Asia/Tehran';
+	const PROMO_ZONE = Tehran::ZONE;
+	const JALALI_MONTHS = Tehran::MONTHS;
 
-	const JALALI_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-		'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
-
-	/** [jy, jm, jd, hour, minute] of an epoch, on Tehran time. */
 	public static function jalaliParts($stamp)
 	{
-		$at = (new \DateTime('@' . (int) $stamp))->setTimezone(new \DateTimeZone(self::PROMO_ZONE));
-		$gy = (int) $at->format('Y');
-		$gm = (int) $at->format('n');
-		$gd = (int) $at->format('j');
-
-		$days = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-		$gy2 = $gm > 2 ? $gy + 1 : $gy;
-		$total = 355666 + 365 * $gy + intdiv($gy2 + 3, 4) - intdiv($gy2 + 99, 100)
-			+ intdiv($gy2 + 399, 400) + $gd + $days[$gm - 1];
-
-		$jy = -1595 + 33 * intdiv($total, 12053);
-		$total %= 12053;
-		$jy += 4 * intdiv($total, 1461);
-		$total %= 1461;
-		if ($total > 365) {
-			$jy += intdiv($total - 1, 365);
-			$total = ($total - 1) % 365;
-		}
-		$jm = $total < 186 ? 1 + intdiv($total, 31) : 7 + intdiv($total - 186, 30);
-		$jd = 1 + ($total < 186 ? $total % 31 : ($total - 186) % 30);
-
-		return [$jy, $jm, $jd, (int) $at->format('G'), (int) $at->format('i')];
+		return Tehran::parts((int) $stamp);
 	}
 
-	/** "۱۰ مهر ۱۴۰۵ ساعت ۲۳:۵۹" (Tehran time) for messages and pages. */
 	public static function jalaliText($stamp, $withTime = true)
 	{
-		[$jy, $jm, $jd, $h, $i] = self::jalaliParts($stamp);
-		$text = $jd . ' ' . self::JALALI_MONTHS[$jm - 1] . ' ' . $jy;
-		if ($withTime) {
-			$text .= ' ساعت ' . sprintf('%02d:%02d', $h, $i);
-		}
-
-		return strtr($text, ['0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
-			'5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹']);
+		return Tehran::display($stamp, $withTime ? 'datetime' : 'date');
 	}
 
 	/** "1405/07/10 23:59" (Tehran time), the value the admin form's end-date field holds. */

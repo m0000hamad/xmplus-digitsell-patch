@@ -500,29 +500,14 @@ html[data-hs-theme="dark"] .wd-amount.is-minus { color: #fb7185; }
 	}
 
 	function time(stamp) {
-		try {
-			return new Date(stamp * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-		} catch (e) {
-			return '';
-		}
+		return DigitsellDate.format(Number(stamp), 'time');
 	}
 
 	function dayLabel(stamp) {
-		var d = new Date(stamp * 1000);
-		var today = new Date();
-		var yesterday = new Date();
-		yesterday.setDate(today.getDate() - 1);
-		if (d.toDateString() === today.toDateString()) {
-			return W.today;
-		}
-		if (d.toDateString() === yesterday.toDateString()) {
-			return W.yesterday;
-		}
-		try {
-			return d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
-		} catch (e) {
-			return d.toDateString();
-		}
+		var day = DigitsellDate.local(Number(stamp) * 1000).slice(0, 10);
+		if (day === DigitsellDate.today()) return W.today;
+		if (day === DigitsellDate.today(-1)) return W.yesterday;
+		return DigitsellDate.format(day);
 	}
 
 	/* the CDN in front of the panel must never hand back an old answer */

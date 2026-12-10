@@ -21,6 +21,22 @@ final class TaskCommand extends Command
     {		
 		ini_set('memory_limit', '-1');
 		
+        require_once dirname(__DIR__, 2) . '/Patch/TehranHost.php';
+        \App\Patch\Tehran::apply();
+        // A full site restore can skip install.php and all recorded migrations.
+        try {
+            $ok = \App\Patch\TehranHost::sync();
+            if (!$ok && date('H:i') === '00:00') {
+                error_log('Panel uses Asia/Tehran. Host timezone unconfirmed. Check timedatectl as root.');
+            }
+            // An expiring check for the admin only, independent of the web worker's open_basedir.
+            \Illuminate\Database\Capsule\Manager::table('settings')->updateOrInsert(
+                ['name' => 'patch_tehran_check'], ['value' => time() . ':' . ($ok ? 'verified' : 'unconfirmed')]
+            );
+        } catch (\Throwable $e) {
+            error_log('Host timezone check unavailable. Continuing with the Tehran panel schedule.');
+        }
+
 		$scheduler = new \Jobby\Jobby();
 
 		$scheduler->add('ServerCommand', array(

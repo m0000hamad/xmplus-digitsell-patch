@@ -321,7 +321,7 @@
       <span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping" aria-hidden="true"></span>
       سرورها آنلاین
     </span>
-    <span class="font-latin" dir="ltr">© {$smarty.now|date_format:"%Y"} Digitsell Shop</span>
+    <span class="font-latin" dir="ltr">© {$smarty.now|tehran:'year'} Digitsell Shop</span>
   </footer>
 
 {if $Config['hcaptcha_secrete'] != null && $Config['hcaptcha_key'] != null && $Config['enable_captcha'] == "1"}

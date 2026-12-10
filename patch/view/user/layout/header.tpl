@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no shrink-to-fit=no'>
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <link rel="stylesheet" href="/assets/css/tehran.css?v=1.39.0">
+<script src="/assets/js/tehran.js?v=1.39.0"></script>
   <title>{$Config['appName']}</title>
   <link rel="shortcut icon" type="image/x-icon" href="{$Config['logo_path']}">
   <link rel="stylesheet" href="/assets/css/theme6.css?v=1.0">
@@ -110,7 +112,7 @@
 
     function display_expt()
     {
-		var countDownDate = new Date("{date("M d, Y H:i:s",strtotime($user->expire_in))} {$gmt}").getTime();
+		var countDownDate = Number("{strtotime($user->expire_in)}") * 1000;
 		var now = new Date().getTime();
 		var distance = countDownDate - now;
 		var days = Math.floor(distance / (1000 * 60 * 60 * 24));

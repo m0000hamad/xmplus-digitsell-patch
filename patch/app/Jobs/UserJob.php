@@ -58,6 +58,8 @@ class UserJob
 
 	public function dispatch()
 	{
+		require_once dirname(__DIR__) . '/Patch/Tehran.php';
+		\App\Patch\Tehran::apply();
 		ini_set('memory_limit', '-1');
 	
 		$orders =  Manager::table(Order::getTableName())->where('status', 0)->where("gateway_expire", "<", time())->get();

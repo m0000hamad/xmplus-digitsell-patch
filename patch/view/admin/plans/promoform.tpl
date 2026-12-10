@@ -173,7 +173,7 @@
 			<div class="col-sm-9" style="max-width: 60rem">
 				<div class="promo-ends-wrap">
 					<div class="input-group">
-						<input type="text" inputmode="numeric" maxlength="16" class="form-control shadow-lg" id="promo_ends_at" value="{$pends}" placeholder="1405/07/30 23:59" dir="ltr" autocomplete="off">
+						<input type="text" inputmode="numeric" maxlength="16" class="form-control shadow-lg" id="promo_ends_at" value="{$pends}" placeholder="۱۴۰۵/۰۷/۳۰ ۲۳:۵۹" dir="ltr" autocomplete="off">
 						<button type="button" class="btn btn-soft-primary" id="promo_cal_open" onclick="promoCalToggle()" title="{$translate->get('PromoCalOpen')}">📅</button>
 					</div>
 					{* the Solar Hijri calendar (promojs.tpl draws it) *}

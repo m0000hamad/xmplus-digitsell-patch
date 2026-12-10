@@ -29,6 +29,8 @@ const DEFAULT_BRANCH = 'main';
 const ALLOWED_PREFIXES = ['app/', 'bin/', 'localization/', 'view/', 'public/xmplus-patch.php', 'public/assets/'];
 
 const ROOT = __DIR__ . '/..';
+require_once ROOT . '/app/Patch/Tehran.php';
+\App\Patch\Tehran::apply();
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -69,6 +71,7 @@ function db(): PDO
     }
 
     require $config;
+    \App\Patch\Tehran::apply();
     if (!isset($DB) || !is_array($DB)) {
         fail('database configuration not readable');
     }
@@ -86,6 +89,7 @@ function db(): PDO
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
+        \App\Patch\Tehran::database($pdo);
     } catch (Throwable $error) {
         fail('cannot reach the database');
     }
@@ -544,6 +548,7 @@ if (strpos($action, 'promo.') === 0) {
 }
 
 if ($action === 'status') {
+    require_once ROOT . '/app/Patch/TehranHost.php';
     $commit = headCommit();
     $manifest = remoteManifest($commit);
     $installed = (string) setting('patch_version', '');
@@ -557,6 +562,8 @@ if ($action === 'status') {
     done([
         'token' => $_SESSION['patch_csrf'],
         'installed' => $installed,
+        'tehran' => \App\Patch\Tehran::display(time(), 'precise'),
+        'host_zone' => \App\Patch\TehranHost::report((string) setting('patch_tehran_check', ''), time()),
         'latest' => (string) $manifest['version'],
         'files' => count($manifest['files']),
         'notes' => (string) ($manifest['notes'] ?? ''),

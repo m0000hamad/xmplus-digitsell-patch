@@ -26,7 +26,7 @@
 								<div class="tk-msg {if $ticket->isStaff()}tk-theirs{else}tk-mine{/if}">
 									<div class="tk-meta">
 										<span class="tk-who">{if $ticket->isStaff()}{$translate->get('Support')}{else}{$translate->get('You')}{/if}</span>
-										<time>{date('Y-m-d H:i',$ticket->datetime)}</time>
+										<time>{$ticket->datetime|tehran:'datetime'}</time>
 									</div>
 									<div class="tk-bubble{if $ticket->isSticker()} tk-sticker{/if}">{$ticket->html() nofilter}</div>
 {include file='common/ticketattachment.tpl'}

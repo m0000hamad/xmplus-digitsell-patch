@@ -94,7 +94,7 @@
                 if (data.ret) {
 					$('#order_id').html(data.orderid);
 					$('#order_status').html(data.status);
-					$('#order_date').html(data.pay_time);
+					$('#order_date').attr('dir','rtl').text(DigitsellDate.format(data.pay_time));
 					$('#order_method').html(data.pay_method);
 					$('#order_fee').html(data.gateway_fee);
 					$('#order_price').html(data.subtotal);

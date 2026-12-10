@@ -7,6 +7,6 @@
  * be registered as an `xmplus` subcommand; TaskCommand schedules this file
  * directly, the same way it does bin/commissions.php.
  */
-require __DIR__ . '/console.php';
+require __DIR__ . '/tehran-console.php';
 
 (new \App\Jobs\PaygJob)->dispatch();

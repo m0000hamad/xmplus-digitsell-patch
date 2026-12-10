@@ -2,6 +2,8 @@
 namespace App\Provider;
 
 use App\Http\Models\Settings;
+use App\Patch\Tehran;
+require_once dirname(__DIR__) . '/Patch/Tehran.php';
 
 class ConfigProvider
 {
@@ -9,8 +11,11 @@ class ConfigProvider
 
     public function __construct()
     {
+        Tehran::apply();
+        Tehran::database((new Settings())->getConnection()->getPdo());
         $data = [];
         foreach (Settings::get() as $item) $data[$item->name] = $item->value;
+        $data['timeZone'] = Tehran::ZONE;
         $this->config = $data;
         require_once dirname(__DIR__) . '/Patch/SubscriptionProfiles.php';
         \SubscriptionProfiles::scope($data);

@@ -22,9 +22,7 @@
 declare(strict_types=1);
 
 const SUBINFO_GB = 1073741824;
-const SUBINFO_ZONE = 'Asia/Tehran';
-const SUBINFO_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-    'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+require_once __DIR__ . '/Tehran.php';
 
 /** Response headers of the panel's link that are passed on unchanged. */
 const SUBINFO_PASS = ['subscription-userinfo', 'profile-title', 'profile-update-interval',
@@ -105,41 +103,14 @@ function subinfoFa(string $text): string
         '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹', ',' => '٬', '.' => '٫']);
 }
 
-/** "۱۲ آبان ۱۴۰۵" on Tehran time; same arithmetic as Package::jalaliParts(). */
 function subinfoJalali(int $stamp, bool $withTime = false): string
 {
-    $at = (new DateTime('@' . $stamp))->setTimezone(new DateTimeZone(SUBINFO_ZONE));
-    $gy = (int) $at->format('Y');
-    $gm = (int) $at->format('n');
-    $gd = (int) $at->format('j');
-
-    $days = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-    $gy2 = $gm > 2 ? $gy + 1 : $gy;
-    $total = 355666 + 365 * $gy + intdiv($gy2 + 3, 4) - intdiv($gy2 + 99, 100)
-        + intdiv($gy2 + 399, 400) + $gd + $days[$gm - 1];
-
-    $jy = -1595 + 33 * intdiv($total, 12053);
-    $total %= 12053;
-    $jy += 4 * intdiv($total, 1461);
-    $total %= 1461;
-    if ($total > 365) {
-        $jy += intdiv($total - 1, 365);
-        $total = ($total - 1) % 365;
-    }
-    $jm = $total < 186 ? 1 + intdiv($total, 31) : 7 + intdiv($total - 186, 30);
-    $jd = 1 + ($total < 186 ? $total % 31 : ($total - 186) % 30);
-
-    $text = $jd . ' ' . SUBINFO_MONTHS[$jm - 1] . ' ' . $jy;
-    if ($withTime) {
-        $text .= ' ' . $at->format('H:i');
-    }
-
-    return subinfoFa($text);
+    return \App\Patch\Tehran::display($stamp, $withTime ? 'datetime' : 'date');
 }
 
 function subinfoTime(int $stamp): string
 {
-    return subinfoFa((new DateTime('@' . $stamp))->setTimezone(new DateTimeZone(SUBINFO_ZONE))->format('H:i'));
+    return \App\Patch\Tehran::display($stamp, 'time');
 }
 
 function subinfoGb(float $bytes): string

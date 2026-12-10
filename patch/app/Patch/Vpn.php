@@ -74,11 +74,9 @@ function vpnSetting(string $name, string $fallback): string
 /** expire_in is written in the panel's local time, so compare it there. */
 function vpnTimezone(): void
 {
-    db(); // loads config/config.php, which fills $_ENV['timeZone']
-    $zone = (string) ($_ENV['timeZone'] ?? '');
-    if ($zone !== '' && in_array($zone, timezone_identifiers_list(), true)) {
-        date_default_timezone_set($zone);
-    }
+    require_once __DIR__ . '/Tehran.php';
+    \App\Patch\Tehran::apply();
+    \App\Patch\Tehran::database(db());
 }
 
 function vpnLogin(int $userId): string

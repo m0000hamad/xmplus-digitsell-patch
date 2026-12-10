@@ -38,7 +38,7 @@
 	</style>
     <div class="footer text-center" dir='ltr'>
 		<div class="col">
-          <p class="fs-6 mb-0"><script type="text/javascript">document.write(new Date().getFullYear());</script> &copy; {$Config['appName']}</p>
+          <p class="fs-6 mb-0">{$smarty.now|tehran:'year'} &copy; {$Config['appName']}</p>
         </div>
 		<ul class="list-inline list-separator">
 			<li class="list-inline-item">

@@ -15,7 +15,7 @@ context.$ = Object.assign(selector => ({val(value) {
     return selector === '#promo_theme' ? theme : text;
 }}), {trim: value => value.trim()});
 vm.runInContext(picker, context);
-const keys = ['attar','saadi','ferdowsi','khayyam','avicenna','razi','rumi','hafez','cyrus','rainy','autumn_rain','walking','winter_snow','rainbow'];
+const keys = ['attar','saadi','ferdowsi','khayyam','avicenna','razi','rumi','hafez','cyrus','spring_rain','winter_rain','autumn_rain','walking','winter_snow','rainbow'];
 for (const key of keys) {
     theme = key; text = '';
     context.promoThemePicked();
@@ -31,11 +31,15 @@ for (const key of keys) {
 text = context.promoThemeText.attar; theme = 'autumn';
 context.promoThemePicked(); assert.equal(text, '');
 const form = fs.readFileSync(path.join(root, 'view/admin/plans/promoform.tpl'), 'utf8');
+const options = fs.readFileSync(path.join(root, 'view/admin/plans/promothemeoptions.tpl'), 'utf8');
+assert.ok(form.includes("promothemeoptions.tpl' selectedtheme=$ptheme"));
+assert.ok(form.includes("promothemeoptions.tpl' selectedtheme=$pspecialtheme"));
+assert.ok(form.includes("$ptheme == 'rainy'") && form.includes("$ptheme = 'spring_rain'"));
 const css = fs.readFileSync(path.join(root, 'view/user/plan/promostyle.tpl'), 'utf8');
 for (const key of keys) {
-    assert.ok(form.includes('value="'+key+'"'), key+' option');
-    assert.ok(form.includes("$ptheme == '"+key+"'"), key+' restored on edit');
-    for (const selector of [' .promo-sticker-slot1', ' .promo-sticker-slot2', ' {'])
+    assert.ok(options.includes('value="'+key+'"'), key+' option');
+    assert.ok(options.includes("$selectedtheme == '"+key+"'"), key+' restored on edit');
+    for (const selector of [' .promo-sticker-slot1', ' .promo-sticker-slot2', ', .promo-sticker-special.promo-special-theme-'+key+' {'])
         assert.ok(css.includes('.promo-theme-'+key+selector), key+' style');
     assert.ok(css.includes('.promo-banner.promo-theme-'+key), key+' banner');
     const suffix = context.promoThemeText[key].match(/PromoOccasion(\w+)/)[1];
@@ -44,4 +48,4 @@ for (const key of keys) {
         for (const prefix of ['PromoTheme','PromoOccasion']) assert.ok(locale.includes("'"+prefix+suffix+"'"));
     }
 }
-console.log('PASS all 14 picker options, text switching, custom text preservation, edit restoration, palettes and both languages');
+console.log('PASS all 15 picker options, text switching, custom text preservation, edit restoration, palettes and both languages');

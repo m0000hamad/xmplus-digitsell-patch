@@ -42,6 +42,8 @@ class UserController extends Controller
 		
 		$server_group = explode(',', $server->server_group);
 		
+		require_once dirname(__DIR__, 4) . '/Patch/Tehran.php';
+		\App\Patch\Tehran::apply();
 		$users_raw = DB::table(User::getTableName())
 			->select(['id','uuid','speedlimit','iplimit','u','d','transfer_enable','server_group','verify'])
 			->where('status', 1)->where('expire_in', '>', date('Y-m-d H:i:s', time()))->whereRaw('transfer_enable > u + d')

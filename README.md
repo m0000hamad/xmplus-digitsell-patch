@@ -64,6 +64,12 @@ Two things it does not do, on purpose:
   historical is paid out. If the setting already exists it is left alone.
   **Never lower it** — every referral below it would be paid a second time.
 
+## Tehran time after a restore
+
+Keep the patch files with a full site backup. After a database-only restore, run the current installer against the restored panel even if the settings table already lists the current version. Keep the existing once-per-minute `php xmplus job:run` schedule. Do not run a second scheduler. Neither a database dump nor a web process can set the host's timezone by itself.
+
+Panel PHP and database sessions select Asia/Tehran independently of the OS. On systemd Linux the installer and scheduler check /etc/localtime and apply `timedatectl set-timezone Asia/Tehran` when already running as root with the command available. No privilege change is required for web workers. If both jobs run unprivileged, provision Asia/Tehran on the host as part of the restore. Check the clock and host verification under Settings > Patch updates after the next scheduled run. The host check does not test NTP synchronization.
+
 ## Updating afterwards
 
 Admin panel → **Settings → Patch updates** → *Download and apply*.

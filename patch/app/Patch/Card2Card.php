@@ -686,14 +686,14 @@ function c2cAdminText(array $row, array $order, ?array $card): string
     }
 
     if ((string) $row['paid_at'] !== '') {
-        $lines[] = '🕒 زمان واریز: ' . (string) $row['paid_at'];
+        $lines[] = '🕒 زمان واریز: ' . \App\Patch\Tehran::paymentTime((string) $row['paid_at']);
     }
 
     if ((string) $row['ref'] !== '') {
         $lines[] = '🔖 پیگیری: ' . (string) $row['ref'];
     }
 
-    $lines[] = '📥 ثبت در سایت: ' . date('Y-m-d H:i', (int) $row['created']);
+    $lines[] = '📥 ثبت در سایت: ' . \App\Patch\Tehran::display($row['created']);
     $lines[] = '🆔 درخواست: #' . (int) $row['id'];
     $lines[] = '';
     $lines[] = 'با دکمه‌های زیر تایید یا رد کنید؛ تایید، بسته را خودکار اعمال می‌کند.';

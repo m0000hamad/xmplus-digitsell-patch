@@ -146,7 +146,7 @@
 						<div class="row mb-2">
 							<label class="col-sm-3 col-form-label form-label" for="expire_in">{$translate->get('DataExp')}</label>
 							<div class="col-sm-9"  style="max-width: 60rem">
-								<input type="text" class="form-control shadow-lg" {if $user->role != 1}disabled{/if} id="expire_in" name="expire_in" placeholder="{$translate->get('DataExp')}" value="{$user_edit->expire_in}">
+								<input type="text" class="form-control shadow-lg" {if $user->role != 1}disabled{/if} id="expire_in" data-tehran="second" name="expire_in" placeholder="{$translate->get('DataExp')}" value="{$user_edit->expire_in|escape:'html'}">
 							</div>
 						</div>						
 					
@@ -260,6 +260,7 @@
 	}
 	
 	function updateUser(){
+        if (!DigitsellDate.bind(document.getElementById('expire_in')).valid()) return;
         if (!window.AdminUserBalances || !window.AdminUserBalances.ready) { layer.msg('ابتدا منتظر بارگذاری موجودی‌ها بمانید.'); return; }
 		layer.load(2);
 		$.ajax({

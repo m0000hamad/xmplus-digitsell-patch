@@ -470,7 +470,7 @@
 				+ '<td>' + row.email + ' <small class="text-muted">u' + Number(row.userid) + '</small></td>'
 				+ '<td dir="ltr">' + esc(row.ip) + '</td>'
 				+ '<td dir="ltr">' + gb(row.bytes) + '</td>'
-				+ '<td dir="ltr">' + esc(new Date(row.started * 1000).toLocaleString()) + '</td>'
+				+ '<td dir="ltr">' + esc(DigitsellDate.format(Number(row.started))) + '</td>'
 				+ '</tr>';
 		}).join('') : '<tr><td colspan="5" class="text-muted">' + esc(words.none) + '</td></tr>';
 	}
@@ -528,7 +528,7 @@
 		$('ovBypassIran').checked = !!bypass.iran;
 		$('ovBypassXray').checked = !!bypass.xray;
 		$('ovBypassCustom').value = bypass.custom || '';
-		$('ovIranInfo').textContent = words.iranInfo.replace('%count%', bypass.iran_ranges).replace('%date%', bypass.iran_date || '—')
+		$('ovIranInfo').textContent = words.iranInfo.replace('%count%', bypass.iran_ranges).replace('%date%', DigitsellDate.format(bypass.iran_date))
 			+ ' · ' + words.routes.replace('%count%', bypass.routes)
 			// the file has room for part of the list only (OpenVPN Connect's size limit)
 			+ (bypass.iran && bypass.iran_used < bypass.iran_ranges

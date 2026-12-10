@@ -156,7 +156,7 @@ html[data-hs-theme="dark"] .ntc-empty { color: #b9c2d4; }
 	{foreach $anns as $ann}
 		<div class="ntc-card">
 			<div class="ntc-top">
-				<span class="ntc-date">🕒 {date('Y-m-d H:i', $ann->updated_at)}</span>
+				<span class="ntc-date">🕒 {$ann->updated_at|tehran:'datetime'}</span>
 				{if ($smarty.now - $ann->updated_at) < 259200}
 					<span class="ntc-new">● {$translate->get('NoticeNew')}</span>
 				{/if}

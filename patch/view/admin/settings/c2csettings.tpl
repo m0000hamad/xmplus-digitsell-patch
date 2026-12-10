@@ -269,11 +269,7 @@ html[data-hs-theme="dark"] .cc-pend { background: linear-gradient(135deg, rgba(1
 	}
 
 	function stamp(value) {
-		if (!value) { return '—'; }
-		var d = new Date(Number(value) * 1000);
-		var pad = function (n) { return String(n).padStart(2, '0'); };
-		return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
-			+ ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+		return DigitsellDate.format(Number(value), 'datetime');
 	}
 
 	function statusBadge(status) {
@@ -539,7 +535,7 @@ html[data-hs-theme="dark"] .cc-pend { background: linear-gradient(135deg, rgba(1
 				+ (Number(row.plan_days) > 0 ? ' · ' + row.plan_days + ' روز' : '') + '</div>'
 				+ '<div class="cc-pend-meta">🏦 ' + esc(row.card_bank || '') + ' · <b>' + esc(row.card_last4 || '') + '</b></div>'
 				+ (row.payer ? '<div class="cc-pend-meta">✍️ ' + esc(row.payer) + '</div>' : '')
-				+ (row.paid_at ? '<div class="cc-pend-meta">🕒 ' + esc(row.paid_at) + '</div>' : '')
+				+ (row.paid_at ? '<div class="cc-pend-meta">🕒 ' + esc(DigitsellDate.format(row.paid_at)) + '</div>' : '')
 				+ (row.ref ? '<div class="cc-pend-meta">🔖 ' + esc(row.ref) + '</div>' : '')
 				+ '<div class="cc-pend-meta">📥 ' + stamp(row.created) + '</div>'
 				+ '</div>'

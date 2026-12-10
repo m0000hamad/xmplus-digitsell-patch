@@ -25,6 +25,7 @@ if (!is_array($manifest) || empty($manifest['files'])) {
     exit("manifest.json is missing or malformed\n");
 }
 
+date_default_timezone_set('Asia/Tehran');
 echo "installing patch {$manifest['version']} into {$target}\n\n";
 
 // ------------------------------------------------------------- the files
@@ -103,6 +104,8 @@ if (is_dir($backup)) {
 
 // -------------------------------------------------------- the database
 require $target . '/config/config.php';
+require_once $source . '/patch/app/Patch/TehranHost.php';
+\App\Patch\Tehran::apply();
 
 $dsn = sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4',
     $DB['db_host'] ?? 'localhost', $DB['db_database'] ?? '');
@@ -115,6 +118,8 @@ $db = new PDO($dsn, $DB['db_username'] ?? '', $DB['db_password'] ?? '', [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
 ]);
+
+\App\Patch\Tehran::database($db);
 
 function put(PDO $db, string $name, string $value): void
 {
@@ -173,6 +178,13 @@ if (is_dir($compile)) {
         wipe($item);
     }
     echo "\ncleared storage/smarty/compile\n";
+}
+
+// Run on every install, including a restore whose migration list is already complete.
+if (\App\Patch\TehranHost::sync()) {
+    echo "\nHost and panel timezone: Asia/Tehran\n";
+} else {
+    echo "\nWARNING: panel uses Asia/Tehran. Host timezone unconfirmed. On a systemd host run as root: timedatectl set-timezone Asia/Tehran\n";
 }
 
 echo "\ndone. open Settings -> Patch updates in the admin panel.\n";

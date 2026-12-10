@@ -5,7 +5,7 @@
  * The console command list lives in the encoded bootstrap, so this job cannot be
  * registered as an `xmplus` subcommand; TaskCommand schedules this file directly.
  */
-require __DIR__ . '/console.php';
+require __DIR__ . '/tehran-console.php';
 
 $paid = (new \App\Jobs\CommissionJob)->dispatch();
 

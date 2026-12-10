@@ -347,7 +347,7 @@ var groups = [];
 
 	function when(stamp) {
 		stamp = Number(stamp) || 0;
-		return stamp > 0 ? new Date(stamp * 1000).toLocaleString('fa-IR') : '—';
+		return stamp > 0 ? DigitsellDate.format(stamp) : '—';
 	}
 
 	function kpi(label, value, tone) {

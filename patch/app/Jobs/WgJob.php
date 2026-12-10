@@ -137,7 +137,7 @@ class WgJob
 
 		return "🔴 سرور WireGuard آفلاین شد\n" . $this->head($node) . "\n"
 			. ($silent
-				? "⚠️ ارتباط عامل سرور با پنل قطع است\n🕒 آخرین ارتباط: \u{200E}" . date('H:i', $last) . "\u{200E} (" . $this->duration($now - $last) . ' پیش)'
+				? "⚠️ ارتباط عامل سرور با پنل قطع است\n🕒 آخرین ارتباط: \u{200E}" . \App\Patch\Tehran::display($last, 'time') . "\u{200E} (" . $this->duration($now - $last) . ' پیش)'
 				: '⚠️ عامل سرور زنده است ولی WireGuard اجرا نیست');
 	}
 
@@ -145,7 +145,7 @@ class WgJob
 	{
 		return "🟢 سرور WireGuard برگشت\n" . $this->head($node) . "\n"
 			. '📶 اتصال‌های فعال: ' . (int) $node->online . "\n"
-			. '🕒 ' . date('H:i', $now) . ' · ' . $this->duration((int) $node->heartbeat > 0 ? $now - (int) $node->heartbeat : 0) . ' از قطعی';
+			. '🕒 ' . \App\Patch\Tehran::display($now, 'time') . ' · ' . $this->duration((int) $node->heartbeat > 0 ? $now - (int) $node->heartbeat : 0) . ' از قطعی';
 	}
 
 	private function duration($seconds)

@@ -3,7 +3,7 @@
     <div class="footer text-center"> 
       <div class="row justify-content-between align-items-center">
         <div class="col">
-          <p class="fs-6 mb-0"><script type="text/javascript">document.write(new Date().getFullYear());</script> &copy; {$Config['appName']} <br>XMPlus 1.0 - {$Config['version']}</p>
+          <p class="fs-6 mb-0">{$smarty.now|tehran:'year'} &copy; {$Config['appName']} <br>XMPlus 1.0 - {$Config['version']}</p>
         </div>
         <!-- End Col -->
 
@@ -36,6 +36,8 @@
   
   {include file='common/nightstyle.tpl'}
   {include file='common/thememirror.tpl'}
+  <link rel="stylesheet" href="/assets/css/tehran.css?v=1.39.0">
+<script src="/assets/js/tehran.js?v=1.39.0"></script>
   <script src="/assets/js/vendor.min.js"></script>
   <script src="/assets/js/theme.min.js"></script>
   <script src="/assets/js/clipboard.js"></script>

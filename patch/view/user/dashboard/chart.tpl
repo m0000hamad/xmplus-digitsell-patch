@@ -334,8 +334,8 @@ html[data-hs-theme="dark"] .usage-live { color: #151a2b; }
 		</div>
 
         <form method="get" class="px-3 py-2 d-flex flex-wrap align-items-end gap-2">
-            <label>از تاریخ <input required class="form-control" name="usage_from" type="date" min="{date('Y-m-d',strtotime('-729 days'))}" max="{date('Y-m-d')}"></label>
-            <label>تا تاریخ <input required class="form-control" name="usage_to" type="date" min="{date('Y-m-d',strtotime('-729 days'))}" max="{date('Y-m-d')}"></label>
+            <label>از تاریخ <input required class="form-control" name="usage_from" type="date" data-tehran="date" min="{date('Y-m-d',strtotime('-729 days'))}" max="{date('Y-m-d')}"></label>
+            <label>تا تاریخ <input required class="form-control" name="usage_to" type="date" data-tehran="date" min="{date('Y-m-d',strtotime('-729 days'))}" max="{date('Y-m-d')}"></label>
             <button class="btn btn-primary" type="submit">نمایش بازه دلخواه</button>
         </form>
 

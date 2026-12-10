@@ -4,6 +4,9 @@
  */
 declare(strict_types=1);
 
+use App\Patch\Tehran;
+require_once __DIR__ . '/Tehran.php';
+
 class InvoiceException extends RuntimeException {}
 
 function invoiceSession(): int
@@ -45,7 +48,7 @@ function invoicePrice(array $package, string $plan): string
 function invoiceRows(int $uid, bool $admin): array
 {
     $q = db()->prepare('SELECT i.*, o.status AS order_status, o.order_id AS order_number,
-        o.total_amount AS payable, u.username FROM patch_invoice i
+        o.pay_date AS paid_epoch, o.total_amount AS payable, u.username FROM patch_invoice i
         LEFT JOIN orders o ON o.id = i.orderid LEFT JOIN user u ON u.id = i.userid '
         . ($admin ? '' : 'WHERE i.userid = ? ') . 'ORDER BY i.id DESC LIMIT 100');
     $q->execute($admin ? [] : [$uid]);
@@ -56,7 +59,10 @@ function invoiceRows(int $uid, bool $admin): array
                 : ((int) ($r['order_status'] ?? 0) < 0 ? 'closed' : 'pending'));
         // The URL opens the authenticated invoice list; the ID confers no access.
         $r['url'] = '/portal/orders#invoice-' . $r['id'];
-        unset($r['request_key']);
+        $r['issued_text'] = Tehran::display($r['created'], 'precise');
+        $r['paid_text'] = $r['status'] === 'paid' && (int) $r['paid_epoch'] > 0
+            ? Tehran::display($r['paid_epoch'], 'precise') : '';
+        unset($r['request_key'], $r['paid_epoch']);
     }
     return $rows;
 }
@@ -71,10 +77,12 @@ function invoiceNotify(int $id): void
     $base = rtrim((string) setting('baseUrl', setting('appUrl', '')), '/');
     if ($base === '') {
         require ROOT . '/config/config.php';
+        Tehran::apply();
         $base = rtrim((string) ($_ENV['appUrl'] ?? $_ENV['baseUrl'] ?? ''), '/');
     }
     $link = $base . '/portal/orders#invoice-' . $id;
     $text = 'فاکتور #' . $id . ': ' . $i['title'] . "\n"
+        . 'تاریخ صدور به وقت تهران ' . Tehran::display($i['created'], 'precise') . "\n"
         . number_format((float) $i['amount']) . ' ریال' . "\n" . $i['description']
         . "\nمشاهده و پرداخت: " . $link;
     $mail = 'off';
@@ -181,6 +189,7 @@ function invoiceBootstrap(): void
             // console's require_once would skip it, leaving bootstrap's DB
             // settings undefined in this cold web request.
             require ROOT . '/config/config.php';
+            Tehran::apply();
             require ROOT . '/bin/console.php';
             foreach (get_defined_vars() as $nativeValue) {
                 if ($nativeValue instanceof \Slim\App) { $invoiceNativeApp = $nativeValue; break; }
@@ -191,6 +200,7 @@ function invoiceBootstrap(): void
         // console.php enables display_errors in debug mode; JSON endpoints
         // must keep notices in the PHP log instead of the response body.
         ini_set('display_errors', '0');
+        Tehran::apply();
         $_SESSION = $held;
     }
     \Illuminate\Database\Capsule\Manager::connection('default')->setPdo(db());

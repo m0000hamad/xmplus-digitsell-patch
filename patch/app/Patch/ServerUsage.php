@@ -18,11 +18,9 @@ const SERVERUSAGE_GB = 1073741824;
 
 function serverUsageTimezone(): void
 {
-    db(); // loads config/config.php, which fills $_ENV['timeZone']
-    $zone = (string) ($_ENV['timeZone'] ?? '');
-    if ($zone !== '' && in_array($zone, timezone_identifiers_list(), true)) {
-        date_default_timezone_set($zone);
-    }
+    require_once __DIR__ . '/Tehran.php';
+    \App\Patch\Tehran::apply();
+    \App\Patch\Tehran::database(db());
 }
 
 function serverUsageGb(float $bytes): float

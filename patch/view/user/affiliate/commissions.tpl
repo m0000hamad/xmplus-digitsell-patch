@@ -111,7 +111,7 @@ html[data-hs-theme="dark"] .cm-when { color: #8b9ab5; }
 										{str_replace(['%user%'],[$entry->buyer_username],$translate->get('CommissionFrom'))}
 									{/if}
 								</div>
-								<span class="cm-when">{date('Y-m-d H:i', $entry->datetime)}</span>
+								<span class="cm-when">{$entry->datetime|tehran:'datetime'}</span>
 								<span class="cm-dest">{if $entry->destination == 'payout'}{$translate->get('WentToPayout')}{else}{$translate->get('WentToWallet')}{/if}</span>
 							</div>
 							<span class="cm-amount">+ {number_format((float)$entry->amount, (int)$currency->decimals)}</span>

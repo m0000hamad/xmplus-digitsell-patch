@@ -74,11 +74,7 @@
 	}
 
 	function stamp(value) {
-		if (!value) {
-			return '—';
-		}
-		var d = new Date(Number(value) * 1000);
-		return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+		return DigitsellDate.format(Number(value), 'date');
 	}
 
 	function load() {

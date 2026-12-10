@@ -17,6 +17,8 @@ class TrafficStatsJob
 {
 	public function dispatch()
 	{
+		require_once dirname(__DIR__) . '/Patch/Tehran.php';
+		\App\Patch\Tehran::apply();
 		ini_set('memory_limit', '-1');
 
 		$this->createTable();

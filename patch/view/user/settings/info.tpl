@@ -13,6 +13,6 @@
 					<i class="bi-patch-check-fill fs-5 text-primary" data-bs-toggle="tooltip" data-bs-placement="top" title="{$translate->get('Verified')}"></i>
 				</h2>
 				<p class="set-profile-meta">
-					<span>📅</span> {$translate->get('MemberSince')} {date("M Y", strtotime($user->reg_date))}
+					<span>📅</span> {$translate->get('MemberSince')} {$user->reg_date|tehran:'month'}
 				</p>
 			</div>

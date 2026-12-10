@@ -21,8 +21,8 @@
       <section class="coupon-editor-section" aria-labelledby="coupon-schedule-heading">
         <h3 id="coupon-schedule-heading">{$translate->get('CouponCampaignDuration')}</h3>
         <div class="coupon-editor-grid">
-          <label>{$translate->get('CouponCampaignStarts')}<input type="datetime-local" step="1" class="form-control" data-start-calendar></label>
-          <label>{$translate->get('CouponCampaignEnds')}<input type="datetime-local" step="1" class="form-control" data-end-calendar></label>
+          <label>{$translate->get('CouponCampaignStarts')}<input type="datetime-local" data-tehran="second" step="1" class="form-control" data-start-calendar></label>
+          <label>{$translate->get('CouponCampaignEnds')}<input type="datetime-local" data-tehran="second" step="1" class="form-control" data-end-calendar></label>
           <label>{$translate->get('CouponEditorDays')}<input type="number" min="1" step="1" class="form-control" data-days></label>
         </div>
         <p class="coupon-editor-help mb-0">{$translate->get('CouponEditorDaysHint')}</p>
@@ -80,5 +80,5 @@
 </fieldset>
 {/if}
 <link rel="stylesheet" href="/assets/css/coupon-editor.css?v=1.38.53">
-<script defer src="/assets/js/coupon-editor.js?v=1.38.53"></script>
+<script defer src="/assets/js/coupon-editor.js?v=1.39.0"></script>
 {/if}

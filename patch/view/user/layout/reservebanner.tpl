@@ -17,7 +17,7 @@
 				{if $rsvNote.kind == 'started'}
 					{$translate->get('ReserveNoticeStartedText')|replace:'%plan%':$rsvNote.name|replace:'%days%':$rsvNote.days}
 				{else}
-					{capture assign=rsvWhen}{if $rsvNote.mode == 'date'}{$translate->get('ReserveStartsOnDate')} {date("Y-m-d",$rsvNote.activate_at)}{else}{$translate->get('ReserveStartsAfter')}{/if}{/capture}
+					{capture assign=rsvWhen}{if $rsvNote.mode == 'date'}{$translate->get('ReserveStartsOnDate')} {$rsvNote.activate_at|tehran:'date'}{else}{$translate->get('ReserveStartsAfter')}{/if}{/capture}
 					{$translate->get('ReserveNoticeReservedText')|replace:'%plan%':$rsvNote.name|replace:'%when%':$rsvWhen}
 				{/if}
 			</span>

@@ -110,8 +110,8 @@ document.addEventListener('DOMContentLoaded', function () {
   const status = form.querySelector('[role="status"]');
   const url = '/xmplus-patch.php?do=couponcampaign.';
   const locale = (panel.dataset.locale || document.documentElement.lang || 'en').replace('_', '-');
-  const date = new Intl.DateTimeFormat(locale, {
-    timeZone: 'Asia/Tehran', calendar: 'gregory', dateStyle: 'medium', timeStyle: 'short',
+  const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext', {
+    timeZone: 'Asia/Tehran', hourCycle: 'h23', dateStyle: 'medium', timeStyle: 'short',
   });
   const number = new Intl.NumberFormat(locale);
   const percent = new Intl.NumberFormat(locale, {style: 'percent', maximumFractionDigits: 2});

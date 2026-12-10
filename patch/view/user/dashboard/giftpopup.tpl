@@ -232,7 +232,7 @@ html[data-hs-theme="dark"] .gfp-hint b { color: #7dd3fc; }
 		<div class="gfp-body">
 			{$gLeftMb = $user->giftTrafficLeftMb()}
 			{if $gLeftMb < 1024}{$gLeft = str_replace(['%n%'],[$gLeftMb],$translate->get('SizeMB'))}{else}{$gLeft = str_replace(['%n%'],[$user->giftTrafficLeft()],$translate->get('SizeGB'))}{/if}
-			<p class="gfp-total">{str_replace(['%left%','%until%','%days%'],[$gLeft,"<bdi dir=\"ltr\">{date('Y-m-d', $gfUntil)}</bdi>",$gfDays],$translate->get('GiftPopTotal'))}</p>
+			<p class="gfp-total">{str_replace(['%left%','%until%','%days%'],[$gLeft,"<bdi dir=\"ltr\">{$gfUntil|tehran:'short'}</bdi>",$gfDays],$translate->get('GiftPopTotal'))}</p>
 			{if $gfJoin['state'] == 'join'}
 				<div class="gfp-hint">
 					<span>{$translate->get('GiftPopChannelHint')}</span>

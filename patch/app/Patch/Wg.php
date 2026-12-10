@@ -65,6 +65,8 @@ if (!function_exists('db')) {
         }
 
         require $config;
+        require_once __DIR__ . '/Tehran.php';
+        \App\Patch\Tehran::apply();
         if (!isset($DB) || !is_array($DB)) {
             throw new RuntimeException('database configuration not readable');
         }
@@ -81,6 +83,7 @@ if (!function_exists('db')) {
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
+        \App\Patch\Tehran::database($pdo);
 
         return $pdo;
     }

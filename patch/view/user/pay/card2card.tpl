@@ -374,10 +374,7 @@ html[data-hs-theme="dark"] .c2c-label { color: #b9c2d4; }
 	}
 
 	function nowLocal() {
-		var d = new Date();
-		var pad = function (n) { return String(n).padStart(2, '0'); };
-		return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
-			+ 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+		return DigitsellDate.local().slice(0, 16);
 	}
 
 	function showError(text) {
@@ -454,7 +451,7 @@ html[data-hs-theme="dark"] .c2c-label { color: #b9c2d4; }
 			+ '  <div class="c2c-grid">'
 			+ '    <div class="c2c-field">'
 			+ '      <label class="c2c-label" for="c2cPaidAt">' + esc(words.paidAt) + '</label>'
-			+ '      <input class="c2c-input" id="c2cPaidAt" type="datetime-local" value="' + nowLocal() + '">'
+			+ '      <input class="c2c-input" id="c2cPaidAt" data-tehran="minute" type="datetime-local" value="' + nowLocal() + '">'
 			+ '    </div>'
 			+ '    <div class="c2c-field">'
 			+ '      <label class="c2c-label" for="c2cRef">' + esc(words.ref) + '</label>'
@@ -468,6 +465,7 @@ html[data-hs-theme="dark"] .c2c-label { color: #b9c2d4; }
 		var copy = document.getElementById('c2cCopy');
 		if (copy) { copy.addEventListener('click', copyNumber); }
 
+		DigitsellDate.bind(document.getElementById('c2cPaidAt'));
 		var submit = document.getElementById('c2cSubmit');
 		if (submit) { submit.addEventListener('click', submitForm); }
 
@@ -488,7 +486,9 @@ html[data-hs-theme="dark"] .c2c-label { color: #b9c2d4; }
 
 		var last4 = (document.getElementById('c2cLast4') || {}).value || '';
 		var payer = (document.getElementById('c2cPayer') || {}).value || '';
-		var paidAt = (document.getElementById('c2cPaidAt') || {}).value || '';
+		var paidField = document.getElementById('c2cPaidAt');
+		if (paidField && !DigitsellDate.bind(paidField).valid()) return;
+		var paidAt = paidField ? paidField.value : '';
 		var reference = (document.getElementById('c2cRef') || {}).value || '';
 
 		last4 = last4.replace(/\D+/g, '');

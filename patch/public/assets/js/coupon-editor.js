@@ -123,6 +123,7 @@
         picker.type = 'text';
         picker.value = field.value;
       }
+      DigitsellDate.bind(picker);
     }
     function writeValue(picker, field) {
       changed = true;
@@ -139,23 +140,14 @@
 
     function writeCalendar(picker, value) {
       picker.value = picker.type === 'datetime-local' ? value : value.replace('T', ' ');
-    }
-
-    function tehranNow() {
-      const options = {
-        timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-      };
-      const items = new Intl.DateTimeFormat('en', options).formatToParts(new Date());
-      const value = Object.fromEntries(items.map(part => [part.type, part.value]));
-      return value.year + '-' + value.month + '-' + value.day + 'T' + value.hour + ':' + value.minute + ':' + value.second;
+      DigitsellDate.bind(picker).refresh();
     }
 
     function calculateEnd() {
       const count = days.valueAsNumber;
       if (!Number.isInteger(count) || count < 1) return;
       if (!startPicker.value) {
-        writeCalendar(startPicker, tehranNow());
+        writeCalendar(startPicker, DigitsellDate.local());
         writeValue(startPicker, start);
       }
       const day = civilTime(startPicker);
@@ -176,12 +168,17 @@
     });
     days.addEventListener('input', calculateEnd);
     save.addEventListener('click', event => {
+      if (!DigitsellDate.bind(startPicker).valid() || !DigitsellDate.bind(endPicker).valid()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       if (!changed || civilTime(endPicker) > civilTime(startPicker)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       error.textContent = error.dataset.message;
       error.hidden = false;
-      endPicker.focus();
+      DigitsellDate.bind(endPicker).input.focus();
     }, true);
   }
 

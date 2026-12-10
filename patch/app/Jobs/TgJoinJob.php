@@ -603,13 +603,13 @@ class TgJoinJob
 
 		if ($forAdmin) {
 			return $until > time()
-				? "📦 حجم باقی‌مانده: {$left} · تا " . "\u{200E}" . date('Y-m-d', $until) . "\u{200E}" . " ({$days} روز)"
+				? "📦 حجم باقی‌مانده: {$left} · تا " . "\u{200E}" . \App\Patch\Tehran::display($until, 'short') . "\u{200E}" . " ({$days} روز)"
 				: '📦 اشتراک فعال ندارد';
 		}
 
 		return "📦 حالا مجموعاً {$left} حجم داری که تا پایان اشتراکت، "
 			// LRM marks keep the date reading left to right inside the Persian sentence
-			. "\u{200E}" . date('Y-m-d', $until) . "\u{200E}" . " ({$days} روز دیگر)، قابل استفاده است.";
+			. "\u{200E}" . \App\Patch\Tehran::display($until, 'short') . "\u{200E}" . " ({$days} روز دیگر)، قابل استفاده است.";
 	}
 
 	private function api($token, $method, array $params)

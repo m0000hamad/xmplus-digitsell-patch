@@ -116,7 +116,7 @@
 	margin-inline-end: 3px;
 }
 .sub-until { font-size: 10.5px; color: #8c98ab; font-weight: 600; }
-.sub-until time { direction: ltr; unicode-bidi: isolate; }
+.sub-until time { direction: rtl; unicode-bidi: isolate; }
 .sub-bar {
 	height: 8px;
 	border-radius: 999px;
@@ -648,7 +648,7 @@ html[data-hs-theme="dark"] .sub-secondary > summary { color: #b6c4dc; }
 					<div class="sub-clock">
 						<div class="sub-clock-top">
 							<span class="sub-days"><b>{$user->daysLeft()}</b> {$translate->get('DaysLeft')}</span>
-							<span class="sub-until">{$translate->get('Until')} <time>{date("Y-m-d H:i",strtotime($user->expire_in))}</time></span>
+							<span class="sub-until">{$translate->get('Until')} <time>{$user->expire_in|tehran:'datetime'}</time></span>
 						</div>
 						<div class="sub-bar sub-bar-fuse"><span style="width:{$user->planTimePercent()}%"><i class="sub-fuse" aria-hidden="true"></i></span></div>
 						<div class="sub-mood"><span>{$moodEmoji}</span> {$moodText}</div>

@@ -7,6 +7,6 @@
  * Scheduled directly from TaskCommand, like bin/timeplans.php - the console
  * command list lives in the encoded bootstrap.
  */
-require __DIR__ . '/console.php';
+require __DIR__ . '/tehran-console.php';
 
 (new \App\Jobs\PromoJob)->dispatch();

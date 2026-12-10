@@ -8,7 +8,7 @@
  * be registered as an `xmplus` subcommand; TaskCommand schedules this file
  * directly, the same way it does bin/reserve.php.
  */
-require __DIR__ . '/console.php';
+require __DIR__ . '/tehran-console.php';
 
 $report = (new \App\Jobs\Card2CardJob)->dispatch();
 

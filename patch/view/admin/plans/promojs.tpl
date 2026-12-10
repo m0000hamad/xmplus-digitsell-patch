@@ -276,7 +276,7 @@
 	}
 
 	function promoSetEnds(y, m, d, h, mi) {
-		$("#promo_ends_at").val(y + "/" + promoPad(m) + "/" + promoPad(d) + " " + promoPad(h) + ":" + promoPad(mi));
+		$("#promo_ends_at").val(promoFa(y + "/" + promoPad(m) + "/" + promoPad(d) + " " + promoPad(h) + ":" + promoPad(mi)));
 		promoEndsCheck();
 	}
 
@@ -348,7 +348,7 @@
 		var foot = $('<div class="promo-cal-foot"></div>');
 		var hour = $('<select class="form-select form-select-sm" data-cal="h" dir="ltr"></select>');
 		for (var h = 0; h < 24; h++) {
-			hour.append($("<option></option>").val(h).text(promoPad(h)).prop("selected", h === c.h));
+			hour.append($("<option></option>").val(h).text(promoFa(promoPad(h))).prop("selected", h === c.h));
 		}
 		var minute = $('<select class="form-select form-select-sm" data-cal="mi" dir="ltr"></select>');
 		var minutes = [0, 15, 30, 45, 59];
@@ -357,7 +357,7 @@
 			minutes.sort(function (a, b) { return a - b; });
 		}
 		$.each(minutes, function (i, mi) {
-			minute.append($("<option></option>").val(mi).text(promoPad(mi)).prop("selected", mi === c.mi));
+			minute.append($("<option></option>").val(mi).text(promoFa(promoPad(mi))).prop("selected", mi === c.mi));
 		});
 		var clock = $('<span dir="ltr" class="d-inline-flex align-items-center gap-1"></span>').append(hour, $("<b>:</b>"), minute);
 		foot.append($("<span></span>").text("🕒 " + promoText.calTime), clock);
@@ -533,6 +533,6 @@
 
 	$(document).on("input", "input[name$='[price]']", promoPreview);
 	$(document).on("input change", "#promo_ends_at", promoEndsCheck);
-	$(function () { promoEndsCheck(); });
+	$(function () { $("#promo_ends_at").val(promoFa($("#promo_ends_at").val() || "")); promoEndsCheck(); });
 </script>
 {/literal}

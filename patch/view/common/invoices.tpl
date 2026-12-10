@@ -41,6 +41,8 @@
    var card=node('article','','border rounded p-3 mb-3');card.id='invoice-'+i.id;
    card.appendChild(node('h3','#'+i.id+' — '+i.title,'h5'));
    card.appendChild(node('p',(admin?i.username+' · ':'')+money(i.amount)+' · '+states[i.status]));
+   var dates=node('p','صدور '+i.issued_text+(i.paid_text?'  ·  پرداخت '+i.paid_text:'')+'  (به وقت تهران)','small text-muted mb-2');
+   card.appendChild(dates);
    card.appendChild(node('p',i.description));
    if(i.kind==='plan'){card.appendChild(node('p',Number(i.renew)?'تمدید طبق قوانین پلن فعلی انجام می‌شود.':'پس از پرداخت، پلن خریداری‌شده جایگزین سرویس فعلی می‌شود.','text-muted'));}
    if(admin){

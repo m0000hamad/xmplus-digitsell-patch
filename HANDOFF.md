@@ -1,3 +1,11 @@
+## 1.39.0 - Tehran clock and Persian calendar
+
+The panel now sets Asia/Tehran in the runtime, patch endpoint, SQL sessions, scheduled jobs and installer. Display and input use Solar Hijri dates and Persian digits. Invoice emails and Telegram include issue time. Issued invoice lists show payment time from a settled order. ISO data, Unix timestamps, money and expiry records remain unmodified. Annual traffic groups whole Persian months with the same boundary in per-server totals.
+
+The CLI installer and job:run check the host independently of migration history. On Linux with systemd and an existing root CLI, the fixed timedatectl operation sets Asia/Tehran when needed. The web updater never elevates privileges. Settings shows the panel time and host check, with a short-lived CLI report when FPM cannot see /etc/localtime. A database-only backup still requires a current patch install and normal scheduling on the replacement server.
+
+Local checks include all 141 Smarty templates, PHP lint, SQLite invoice visibility and payment dates, JS date round trips, DOM input and dynamic-table checks, and existing checkout and promotion regressions. Prepared for publication to main. Live deployment and version/clock checks are pending.
+
 ## 1.38.71 - choose a Gemini and Antigravity exit
 
 The Gemini switch can pick the local IPv4 connection or a compatible Xray server's direct IPv4 exit. Agent 1.5.8 reuses a native VLESS over TLS listener on the destination. The panel gives the dedicated credential only to the selected pair, and hands the source the endpoint after the exit has acknowledged it. The receiving credential can reach the same exact Gemini and Antigravity domains and associated API hosts, on ports 80 or 443. Removing or changing the route revokes the previous credential.

@@ -316,7 +316,7 @@
 
 	function drawChart() {
 		var r = data.ranges[range];
-		var labels = r.labels.map(function (l) { return range === 'day' ? l : l.slice(5); });
+		var labels = r.labels.map(function (l) { return range === 'day' ? DigitsellDate.digits(l) : DigitsellDate.format(l, 'tick'); });
 		var datasets = data.servers.map(function (s) {
 			return {
 				label: s.name,
@@ -451,7 +451,7 @@
 				return;
 			}
 			data = res;
-			document.getElementById('serverUsageFoot').textContent = serverUsageText.since + ' ' + res.since + ' · ' + res.generated;
+			document.getElementById('serverUsageFoot').textContent = serverUsageText.since + ' ' + DigitsellDate.format(res.since) + ' · ' + DigitsellDate.format(res.generated);
 			render();
 			badges();
 		},

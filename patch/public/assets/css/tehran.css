@@ -1,0 +1,13 @@
+/* In-flow calendar stays usable in narrow cards, scroll areas and dialogs. */
+.ds-date { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.35rem; align-items:center; direction:ltr; min-width:0 }
+.ds-date>input { width:100%; min-width:0; font-variant-numeric:tabular-nums }
+.ds-date button { border:1px solid rgba(127,127,127,.25); border-radius:.55rem; background:transparent; color:inherit; padding:.35rem; line-height:1.5; cursor:pointer }
+.ds-date button:disabled { opacity:.35; cursor:default }
+.ds-date button:enabled:hover,.ds-date button:focus-visible { background:rgba(13,148,136,.15); outline:2px solid #0d9488 }
+.ds-date .ds-calendar:not([hidden]) { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.15rem; grid-column:1/-1; background:var(--bs-body-bg,transparent); border:1px solid rgba(127,127,127,.3); padding:.4rem; border-radius:.85rem; text-align:center; align-items:center; min-width:0 }
+.ds-date .ds-calendar[hidden] { display:none }
+.ds-date .ds-calendar strong { grid-column:span 5; font-size:.9rem }
+.ds-date .ds-calendar button { padding:.28rem 0; border-color:transparent; font:inherit }
+.ds-date .ds-calendar button[aria-current] { border-color:#0d9488 }
+.ds-date .ds-calendar button[aria-pressed] { background:#0f766e; color:white }
+.ds-date .ds-calendar small { font-size:.75rem; padding-block:.25rem }
