@@ -4,7 +4,7 @@ The panel now sets Asia/Tehran in the runtime, patch endpoint, SQL sessions, sch
 
 The CLI installer and job:run check the host independently of migration history. On Linux with systemd and an existing root CLI, the fixed timedatectl operation sets Asia/Tehran when needed. The web updater never elevates privileges. Settings shows the panel time and host check, with a short-lived CLI report when FPM cannot see /etc/localtime. A database-only backup still requires a current patch install and normal scheduling on the replacement server.
 
-Local checks include all 141 Smarty templates, PHP lint, SQLite invoice visibility and payment dates, JS date round trips, DOM input and dynamic-table checks, and existing checkout and promotion regressions. Prepared for publication to main. Live deployment and version/clock checks are pending.
+Local checks include all 141 Smarty templates, PHP lint, SQLite invoice visibility and payment dates, JS date round trips, DOM input and dynamic-table checks, and existing checkout and promotion regressions. Published e0a38fa5d442c823141c615bf71ad0816585451f to main. Matched the exact Git tree and immutable manifest with all 236 checksums. The admin updater confirmed the prior 1.38.71 before publication. A fresh visit redirected to login before installation. SSH access via the configured alias was blocked at connect time. Installation, version equality, host time and production invoice checks remain pending.
 
 ## 1.38.71 - choose a Gemini and Antigravity exit
 
