@@ -530,6 +530,21 @@ if (strpos($action, 'c2c.') === 0) {
 
 requireAdmin();
 
+if ($action === 'migration.token') {
+    if (empty($_SESSION['patch_csrf'])) {
+        $_SESSION['patch_csrf'] = bin2hex(random_bytes(24));
+    }
+    done(['token' => $_SESSION['patch_csrf']]);
+}
+
+if ($action === 'migration.run') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('POST required', 405);
+    requireToken();
+    session_write_close();
+    require ROOT . '/app/Patch/NodeTransfer.php';
+    exit;
+}
+
 // Read-only reports for admin pages; each file ends in done() or fail().
 if (strpos($action, 'servers.') === 0) {
     require ROOT . '/app/Patch/ServerUsage.php';

@@ -1,3 +1,9 @@
+## 1.40.0 - Multi-protocol node backup and staged migration
+
+The admin server list now supports inspection, encrypted downloads, direct SSH transfer, file staging and explicit cutover. The standalone bin/digitsell.py uses the same engine. See NODE_TRANSFER.fa.md for prerequisites, key handling, activation and rollback. Source inspection reads standard Digitsell agents. No existing agent, node installer, billing, subscription or customer configuration is modified by this release. No migration runs automatically.
+
+All seven synthetic combinations passed on Windows and Linux including mixed Xray IDs, both OpenVPN instances, WG key retention, wrong-password and tamper rejection and occupied destination refusal. Systemd operations were mocked. PHP lint, Smarty rendering, JS row and mode checks, VPN address, online snapshot and profile card regressions passed. Real destination cutover requires an empty host and a maintenance window. Publication and authenticated live checks pending at build time.
+
 ## 1.39.0 - Tehran clock and Persian calendar
 
 The panel now sets Asia/Tehran in the runtime, patch endpoint, SQL sessions, scheduled jobs and installer. Display and input use Solar Hijri dates and Persian digits. Invoice emails and Telegram include issue time. Issued invoice lists show payment time from a settled order. ISO data, Unix timestamps, money and expiry records remain unmodified. Annual traffic groups whole Persian months with the same boundary in per-server totals.

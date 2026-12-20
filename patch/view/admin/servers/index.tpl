@@ -89,6 +89,7 @@
 		</div>
 	</div>
 	{include file='admin/servers/subinforows.tpl'}
+	{include file='admin/servers/transfer.tpl'}
 	<style>
 		{literal}
 		.su-chart-wrap { position: relative; height: 320px; }

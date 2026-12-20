@@ -1,0 +1,131 @@
+"""Admin-only bridge. No shell interpolation of browser inputs, no stored SSH credentials."""
+import base64
+import hashlib
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+from digitsell import check, Invalid, LIMIT, MAGIC, KINDS
+
+
+def host(info):
+    ip = ipaddress.IPv4Address(info["ip"])
+    port = int(info["port"])
+    check(ip.is_global and not ip.is_multicast and 0 < port <= 65535, "public SSH address required")
+    return str(ip), str(port)
+
+
+def lookup(info):
+    ip, port = host(info)
+    result = subprocess.run(["ssh-keyscan", "-T", "6", "-p", port, "-t", "ed25519", ip],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=12)
+    check(result.returncode == 0 and result.stdout, "SSH unavailable or missing Ed25519 host key")
+    line = result.stdout.decode("ascii").strip()
+    name, kind, value = line.split()
+    check(name == (ip if port == "22" else "[" + ip + "]:" + port) and kind == "ssh-ed25519", "invalid host key")
+    digest = hashlib.sha256(base64.b64decode(value, validate=True)).digest()
+    return line, "SHA256:" + base64.b64encode(digest).decode().rstrip("=")
+
+
+def connect(info, action, request, src=None, output=None):
+    line, fingerprint = lookup(info)
+    check(info["fingerprint"] == fingerprint, "SSH fingerprint changed")
+    ip, port = host(info)
+    user = info["user"]
+    check(re.fullmatch(r"[a-z_][a-z0-9_-]{0,30}", user), "invalid SSH user")
+    with tempfile.TemporaryDirectory() as d:
+        folder = Path(d)
+        known = folder / "known"
+        known.write_text(line + "\n")
+        secret = folder / "credential"
+        check(info["secret"] and "\0" not in info["secret"], "SSH credential required")
+        secret.write_text(info["secret"].rstrip("\r\n") + "\n")
+        env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+        cmd = ["ssh", "-F", "/dev/null", "-T", "-p", port, "-o", "ConnectTimeout=12",
+               "-o", "IdentityAgent=none", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes",
+               "-o", "GlobalKnownHostsFile=/dev/null", "-o", "UserKnownHostsFile=" + str(known),
+               "-o", "HostKeyAlgorithms=ssh-ed25519", "-o", "NumberOfPasswordPrompts=1"]
+        if info["method"] == "key":
+            cmd += ["-o", "BatchMode=yes", "-i", str(secret)]
+        else:
+            ask = folder / "ask"
+            ask.write_text("#!/bin/sh\nexec /bin/cat " + shlex.quote(str(secret)) + "\n")
+            ask.chmod(0o700)
+            env.update(DISPLAY=":0", SSH_ASKPASS_REQUIRE="force", SSH_ASKPASS=str(ask))
+            cmd += ["-o", "PreferredAuthentications=password"]
+        program = Path(__file__).with_name("digitsell.py").read_text()
+        remote = ("sudo -n " if user != "root" else "") + "python3 -I -c " + shlex.quote(program)
+        cmd += [user + "@" + ip, remote + " " + action + " --remote"]
+        with tempfile.TemporaryFile() as stream:
+            stream.write(json.dumps(request).encode() + b"\n")
+            if src:
+                src.seek(0)
+                data = src.read(LIMIT + 1)
+                check(data.startswith(MAGIC) and len(data) <= LIMIT, "invalid backup")
+                stream.write(data)
+                del data
+            stream.seek(0)
+            result = subprocess.run(cmd, env=env, stdin=stream, stdout=output or subprocess.PIPE,
+                                    stderr=subprocess.PIPE, timeout=900)
+            if result.returncode:
+                # The SSH peer cannot inject keys, log output or HTML into the panel.
+                reason = result.stderr.decode(errors="replace").strip().splitlines()
+                last = reason[-1] if reason else ""
+                messages = ("selected node not on source", "wrong destination archive", "destination is not empty",
+                            "destination path occupied", "CPU architecture mismatch", "VPN already active",
+                            "a migration is already staged", "wrong password or damaged backup", "no Digitsell agents found",
+                            "activation failed, check destination journal before retry", "TUN missing",
+                            "requires clean Debian/Ubuntu with systemd", "WireGuard already active",
+                            "OpenVPN port busy", "WireGuard port busy", "Xray port busy", "OpenVPN already configured",
+                            "operation failed: CalledProcessError", "operation failed: FileNotFoundError")
+                raise Invalid(last if last in messages else "SSH or remote operation failed")
+            if output is None:
+                return json.loads(result.stdout)
+
+
+def main():
+    os.umask(0o077)
+    payload = json.loads(sys.stdin.buffer.readline(65537))
+    action = payload["action"]
+    if action == "fingerprint":
+        return lookup(payload["host"])[1]
+    check(action in ("inspect", "backup", "transfer", "stage", "activate"), "invalid operation")
+    request = {key: payload.get(key) for key in ("password", "kind", "id", "offline")}
+    check(request["kind"] in KINDS and int(request["id"]) > 0, "invalid node")
+    if action == "inspect":
+        return connect(payload["source"], action, request)
+    check(len(request["password"]) >= 16, "use at least 16 characters")
+    if action == "activate":
+        request["address"] = host(payload["target"])[0]
+        return connect(payload["target"], action, request)
+    with tempfile.TemporaryFile() as archive:
+        if action == "stage":
+            archive.write(sys.stdin.buffer.read(LIMIT+1))
+        else:
+            if action == "transfer":
+                check(host(payload["source"])[0] != host(payload["target"])[0], "same source and destination")
+            connect(payload["source"], "backup", request, output=archive)
+        check(68 < archive.tell() <= LIMIT, "invalid backup size")
+        archive.seek(0)
+        check(archive.read(4) == MAGIC, "backup failed")
+        if action == "backup":
+            archive.seek(0)
+            import shutil
+            shutil.copyfileobj(archive, sys.stdout.buffer)
+            return
+        return connect(payload["target"], "stage", request, src=archive)
+
+
+if __name__ == "__main__":
+    try:
+        result = main()
+        if result is not None:
+            print(json.dumps({"ok": True, "result": result}))
+    except Exception as error:
+        print(json.dumps({"ok": False, "error": str(error) if isinstance(error, Invalid) else "check SSH details and prerequisites"}))
