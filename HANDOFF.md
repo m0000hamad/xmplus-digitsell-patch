@@ -1,3 +1,7 @@
+## 1.41.1 - Two-hour observation window
+
+Published 1.41.0 at 10fdb0318066a75db7971a726ae9a30cd887d763 and superseded before deployment at the owner's request. Set the minimum quiet and observed period after route confirmation to two hours. Longer DNS TTLs, remaining sessions, missing usage and stale reports still block shutdown. Boundary tests passed. Publication and live validation pending at build time.
+
 ## 1.41.0 - Staged dual-host monitoring and panel SSH identity
 
 Verified 1.40.0 in the authenticated updater. Fixed PHP open_basedir failure on /dev/null, added optional host-managed SSH identity outside web root, tested as the web user. The live panel's outbound SSH attempts to the two machines timed out. Used the standalone tool via the owner's workstation for a real encrypted stage. Verified target hash, Xray offline configuration and both OpenVPN certificate/key pairs. No DNS or tunnel changes.

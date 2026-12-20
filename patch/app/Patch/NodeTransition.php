@@ -99,7 +99,7 @@ function transitionOpenVpn(PDO $pdo, int $id, int $now, array $body, int $live, 
 function transitionReady(array $state, string $kind, int $now): bool
 {
     $confirmed = (int)($state['confirmed'] ?? 0);
-    $cutoff = $now - max(86400,(int)($state['ttl'] ?? 0) * 2);
+    $cutoff = $now - max(7200,(int)($state['ttl'] ?? 0) * 2);
     if (empty($state['boot']) || !$confirmed || $confirmed > $cutoff || ($state['unknown'] ?? 0) >= $confirmed ||
         empty($state['quiet']) || $state['quiet'] > $cutoff || ($state['old']['count'] ?? 1) !== 0 ||
         ($state['new']['used'] ?? 0) < $confirmed) return false;

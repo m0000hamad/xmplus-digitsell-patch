@@ -162,7 +162,7 @@ function transitionAdmin(array $request): void
             $report[]=['node'=>$k.' #'.$row['node_id'],'old'=>$fresh($old)?$old['count']:null,
                 'new'=>$fresh($new)?$new['count']:null,'tested'=>!empty($new['used']),
                 'quiet'=>empty($state['quiet'])?0:max(0,$now-$state['quiet']),
-                'remaining'=>max(0,max(86400,2*$state['ttl'])-($now-max($state['confirmed']??$now,($state['quiet']??0)?:$now,$new['since']??$now)))];
+                'remaining'=>max(0,max(7200,2*$state['ttl'])-($now-max($state['confirmed']??$now,($state['quiet']??0)?:$now,$new['since']??$now)))];
         }
         if ($op==='endWatch') {
             if (!$retired || !$confirmed || !$dns['ok'] || ($request['signature']??'')!==$signature) throw new RuntimeException('not retired');
