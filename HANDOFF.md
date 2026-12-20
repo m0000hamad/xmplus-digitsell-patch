@@ -2,6 +2,8 @@
 
 WireGuard traffic is logged under virtual ids `950000 + wg_node.id` (`app/Patch/Wg.php`) with the node's single rate. `User::serverList()` now loads `wg_node` rows whenever a usage row carries a `950000+` id and attaches `rate` to those rows, so the dashboard shows `×N` for WireGuard beside Xray, split-profile and OpenVPN rows. Release 1.41.18 had covered Xray and split links only.
 
+PHP lint, the focused `serverList` rate fixture (Xray server rate, split link rates, WireGuard node rates including `0`, unknown and virtual VPN ids) passed, and all 248 manifest checksums were verified locally. Published `113e94ac87db5f2e5aac5e7ee22a79d4badfd2f4` to main and verified the immutable commit manifest (version 1.41.19, `User.php` hash matches). Installed 1.41.19 over SSH via the `xmplus` host into `/www/wwwroot/p.digitsell-shop.ir`; the installer wrote `app/Http/Models/User.php` with backup `storage/patch/backup-20261220-171815`, skipped all 48 recorded migrations and recorded `patch_version` 1.41.19. All 248 live hashes match the manifest, `wg_node` has node 7 with rate 1.00 enabled, and the panel homepage returns HTTP 200; the authenticated updater page and authenticated dashboard were not opened.
+
 ## 1.41.18 - Traffic multiplier on every server in usage breakdown
 
 The dashboard "Usage by server" list now shows the Xray server multiplier (`servers.server_rate`) next to each Xray server, matching OpenVPN. Split-profile servers show each link's own rate from `server_profile_billing_<id>` and fall back to the server rate; virtual VPN server ids (`900000+`) stay out of the Xray lookup. `User::serverList()` adds `rate` to each server row when available, and the dashboard renders `×N` for either the VPN route rate or the Xray row rate.
