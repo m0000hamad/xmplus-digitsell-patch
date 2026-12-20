@@ -117,7 +117,7 @@ class PromoJob
 				continue;
 			}
 			$coupon = CouponCampaigns::schedule($entry);
-			if (!CouponCampaigns::announcement($entry,$coupon,time())) {
+			if (!CouponCampaigns::announcement($entry, $coupon, time())) {
 				continue;
 			}
 			CouponCampaigns::change(DB::connection()->getPdo(), function (array $current) use ($id, $chat, $site) {
@@ -126,44 +126,113 @@ class PromoJob
 					return $current;
 				}
 				$coupon = CouponCampaigns::schedule($entry);
-				$event = CouponCampaigns::announcement($entry,$coupon,time());
-                if (!$event) {
+				$event = CouponCampaigns::announcement($entry, $coupon, time());
+				if (!$event) {
 					return $current;
 				}
-				$title = htmlspecialchars($entry['title'], ENT_QUOTES, 'UTF-8');
-				if ($event==='end') {
-                    $reply=$this->api('sendMessage',['chat_id'=>$chat,'parse_mode'=>'HTML',
-                        'text'=>"🏁 <b>{$title}</b>\nمهلت تخفیف و پورسانت ویژه دعوت دیجیتسل به پایان رسید. از این لحظه پورسانت خریدهای جدید طبق روال عادی محاسبه می‌شود."]);
-                    if (!empty($reply['ok']) && !empty($reply['result']['message_id'])) {
-                        $current[$id]['ended']=$entry['sent'];
-                    }
-                    return $current;
-                }
-                $end = \App\Patch\Tehran::display($coupon['end']);
-                $rate=$entry['referral']??0;
-                $invite=$rate>0 ? "\n👥 از لینک دعوت شخصی پنل استفاده کنید. اگر دوست جدیدتان در مهلت طرح ثبت‌نام کند و اولین خرید اشتراک را با این کد تا پایان طرح پرداخت کند، کل پورسانت شما {$rate}٪ مبلغ پرداختی بدون کارمزد درگاه است. این نرخ جایگزین پورسانت عادی همان خرید است. پس از پایان، نرخ عادی برقرار است.\n{$site}/portal/affiliate#invite" : '';
-                $code=htmlspecialchars($coupon['code'],ENT_QUOTES,'UTF-8');
-				$discount = $coupon['percentage'] && $coupon['credit'] > 0 ? "\n🎁 {$coupon['credit']}٪ تخفیف" : '';
+				if ($event === 'end') {
+					$reply = $this->api('sendMessage', [
+						'chat_id' => $chat,
+						'parse_mode' => 'HTML',
+						'text' => self::couponCampaignEnd((string) $entry['title']),
+					]);
+					if (!empty($reply['ok']) && !empty($reply['result']['message_id'])) {
+						$current[$id]['ended'] = $entry['sent'];
+					}
+					return $current;
+				}
+				$rate = (float) ($entry['referral'] ?? 0);
+				$fresh = (bool) DB::table('patch_coupon_rules')->where('coupon_id', $coupon['id'])->value('fresh');
+				$newuser = (bool) DB::table('coupon')->where('id', $coupon['id'])->value('newuser');
+				$post = self::couponCampaignPost((string) $id, $site, $entry, $coupon, $fresh, $newuser, $this->currencyUnit());
 				$reply = $this->api('sendMessage', [
 					'chat_id' => $chat,
-					'text' => "🎟 <b>{$title}</b>\n\nتخفیف دیجیتسل فعال شد.{$discount}\nکد <code>{$code}</code>{$invite}\n⏳ پایان به وقت تهران {$end}",
+					'text' => $post['text'],
 					'parse_mode' => 'HTML',
-					'reply_markup' => json_encode(['inline_keyboard' => [[[
-						'text' => '🛒 خرید با تخفیف',
-						'url' => "{$site}/portal/plans?offer={$id}",
-					]]]], JSON_UNESCAPED_UNICODE),
+					'reply_markup' => json_encode(['inline_keyboard' => $post['keyboard']], JSON_UNESCAPED_UNICODE),
 				]);
 				if (!empty($reply['ok']) && !empty($reply['result']['message_id'])) {
 					$current[$id]['sent'] = $coupon['start'];
-                    $current[$id]['announced_rate']=$rate;
-                    $current[$id]['announced_end']=$coupon['end'];
-                    $current[$id]['ended']=null;
+					$current[$id]['announced_rate'] = $rate;
+					$current[$id]['announced_end'] = $coupon['end'];
+					$current[$id]['ended'] = null;
 				} else {
 					error_log('Coupon campaign channel announcement was not confirmed: ' . $id);
 				}
 				return $current;
 			});
 		}
+	}
+
+	/** Channel post for a running coupon campaign; also used by tools/coupon-announcement-test.php. */
+	public static function couponCampaignPost(string $campaignId, string $site, array $entry, array $coupon, bool $fresh, bool $newuser, string $unit = ''): array
+	{
+		$e = static function ($text): string {
+			return htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		};
+		$n = static function ($value): string {
+			$text = number_format((float) $value, 2, '.', '٬');
+			if (strpos($text, '.') !== false) {
+				$text = rtrim(rtrim($text, '0'), '.');
+			}
+			return \App\Patch\Tehran::digits($text);
+		};
+
+		$credit = $coupon['credit'] ?? null;
+		$hasCredit = is_numeric($credit) && (float) $credit > 0;
+		$percent = $hasCredit && !empty($coupon['percentage']);
+		if ($percent) {
+			$headline = '🔥 <b>' . $n($credit) . '٪ تخفیف ویژه</b>';
+		} elseif ($hasCredit && trim($unit) !== '') {
+			$headline = '🔥 <b>' . $n($credit) . ' ' . $e(trim($unit)) . ' تخفیف ویژه</b>';
+		} else {
+			$headline = '🔥 <b>تخفیف ویژه</b>';
+		}
+
+		$lines = ['🎉 <b>' . $e($entry['title'] ?? '') . '</b>', '━━━━━━━━━━━━━━━━━', '', $headline];
+		if ($fresh && $newuser) {
+			$lines[] = '🎯 ویژه‌ی کاربران جدید — فقط روی اولین خرید اشتراک';
+		} elseif ($newuser) {
+			$lines[] = '🎯 فقط روی اولین خرید اشتراک';
+		} elseif ($fresh) {
+			$lines[] = '🎯 ویژه‌ی کاربران تازه‌ثبت‌نام';
+		}
+		$lines[] = '';
+		$lines[] = '🎟 کد تخفیف: <code>' . $e($coupon['code'] ?? '') . '</code>';
+		$lines[] = '⏳ مهلت استفاده: تا ' . \App\Patch\Tehran::display($coupon['end'] ?? 0) . ' به وقت تهران';
+
+		$site = rtrim($site, '/');
+		$keyboard = [[[
+			'text' => $percent ? '🛒 خرید با ' . $n($credit) . '٪ تخفیف' : '🛒 خرید با تخفیف',
+			'url' => $site . '/portal/plans?offer=' . rawurlencode($campaignId),
+		]]];
+		$rate = (float) ($entry['referral'] ?? 0);
+		if ($rate > 0) {
+			$lines[] = '';
+			$lines[] = '━━━━━━━━━━━━━━━━━';
+			$lines[] = '👥 <b>دوستان خود را دعوت کنید و پورسانت ویژه بگیرید!</b>';
+			$lines[] = '';
+			$lines[] = '1️⃣ لینک دعوت شخصی خود را برای دوستانتان بفرستید';
+			$lines[] = '2️⃣ دوستتان در مهلت طرح ثبت‌نام کند و اولین خریدش را با کد تخفیف بالا انجام دهد';
+			$lines[] = '3️⃣ پورسانت شما: <b>' . $n($rate) . '٪</b> کل مبلغ پرداختی (بدون کارمزد درگاه)';
+			$lines[] = '';
+			$lines[] = '⚠️ این نرخ جایگزین پورسانت عادی همین خرید است و فقط تا پایان طرح اعتبار دارد.';
+			$keyboard[] = [[
+				'text' => '👥 دریافت لینک دعوت',
+				'url' => $site . '/portal/affiliate#invite',
+			]];
+		}
+
+		return ['text' => implode("\n", $lines), 'keyboard' => $keyboard];
+	}
+
+	/** Channel post once the referral window of a campaign has ended. */
+	public static function couponCampaignEnd(string $title): string
+	{
+		return '🏁 <b>' . htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</b>\n"
+			. "━━━━━━━━━━━━━━━━━\n"
+			. "⏰ مهلت تخفیف و پورسانت ویژه‌ی این طرح به پایان رسید.\n"
+			. '💳 از این پس پورسانت خریدهای جدید طبق روال عادی محاسبه می‌شود.';
 	}
 
 	private function setting($name)

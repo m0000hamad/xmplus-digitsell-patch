@@ -1,0 +1,62 @@
+<?php
+declare(strict_types=1);
+
+use App\Jobs\PromoJob;
+
+require __DIR__ . '/../patch/app/Patch/Tehran.php';
+require __DIR__ . '/../patch/app/Jobs/PromoJob.php';
+
+function verify_post(bool $ok, string $label): void
+{
+    if (!$ok) {
+        throw new RuntimeException($label);
+    }
+}
+
+$coupon = [
+    'id' => 37,
+    'code' => '40<leh',
+    'enabled' => true,
+    'start' => 1797758724,
+    'end' => 1797931524,
+    'credit' => 60,
+    'percentage' => true,
+];
+$entry = ['coupon_id' => 37, 'title' => 'دعوت دوستان <دیجیتسل>', 'referral' => 30];
+
+$post = PromoJob::couponCampaignPost('abc123', 'https://p.example/', $entry, $coupon, true, true, 'تومان');
+$text = $post['text'];
+
+verify_post(str_contains($text, '<b>دعوت دوستان &lt;دیجیتسل&gt;</b>'), 'escaped title');
+verify_post(str_contains($text, '🔥 <b>۶۰٪ تخفیف ویژه</b>'), 'percentage headline');
+verify_post(str_contains($text, 'ویژه‌ی کاربران جدید — فقط روی اولین خرید اشتراک'), 'new user first purchase');
+verify_post(str_contains($text, '🎟 کد تخفیف: <code>40&lt;leh</code>'), 'code escaped and labelled');
+verify_post(str_contains($text, '⏳ مهلت استفاده: تا ' . App\Patch\Tehran::display($coupon['end']) . ' به وقت تهران'), 'deadline');
+verify_post(str_contains($text, '👥 <b>دوستان خود را دعوت کنید و پورسانت ویژه بگیرید!</b>'), 'referral heading');
+verify_post(str_contains($text, '3️⃣ پورسانت شما: <b>۳۰٪</b> کل مبلغ پرداختی (بدون کارمزد درگاه)'), 'referral rate');
+verify_post(str_contains($text, 'اولین خریدش را با کد تخفیف بالا انجام دهد'), 'referral step');
+verify_post(count($post['keyboard']) === 2, 'two button rows');
+verify_post($post['keyboard'][0][0]['text'] === '🛒 خرید با ۶۰٪ تخفیف', 'buy label');
+verify_post($post['keyboard'][0][0]['url'] === 'https://p.example/portal/plans?offer=abc123', 'buy url');
+verify_post($post['keyboard'][1][0]['url'] === 'https://p.example/portal/affiliate#invite', 'invite url');
+
+$plain = PromoJob::couponCampaignPost('abc123', 'https://p.example', ['coupon_id' => 37, 'title' => 'طرح ویژه', 'referral' => 0], $coupon, false, true);
+verify_post(!str_contains($plain['text'], 'دعوت کنید'), 'no referral section');
+verify_post(str_contains($plain['text'], '🎯 فقط روی اولین خرید اشتراک'), 'first purchase only');
+verify_post(count($plain['keyboard']) === 1, 'single button');
+verify_post($plain['keyboard'][0][0]['url'] === 'https://p.example/portal/plans?offer=abc123', 'trimmed site url');
+
+$freshOnly = PromoJob::couponCampaignPost('x', 'https://p.example', ['title' => 'طرح', 'referral' => 12.5], ['code' => 'X1', 'credit' => 12.5, 'percentage' => true, 'end' => 1797931524], true, false);
+verify_post(str_contains($freshOnly['text'], '🎯 ویژه‌ی کاربران تازه‌ثبت‌نام'), 'fresh only');
+verify_post(str_contains($freshOnly['text'], '۱۲.۵٪ تخفیف ویژه'), 'decimal percent');
+verify_post(str_contains($freshOnly['text'], '<b>۱۲.۵٪</b>'), 'decimal referral rate');
+
+$amount = PromoJob::couponCampaignPost('x', 'https://p.example', ['title' => 'طرح', 'referral' => 0], ['code' => 'X2', 'credit' => 150000, 'percentage' => false, 'end' => 1797931524], false, false, 'تومان');
+verify_post(str_contains($amount['text'], '۱۵۰٬۰۰۰ تومان تخفیف ویژه'), 'fixed amount with currency');
+verify_post(!str_contains($amount['text'], 'اولین خرید'), 'no eligibility line');
+
+$end = PromoJob::couponCampaignEnd('دعوت <ویژه>');
+verify_post(str_contains($end, '<b>دعوت &lt;ویژه&gt;</b>'), 'end title escaped');
+verify_post(str_contains($end, 'پایان رسید'), 'end notice');
+
+echo "Coupon announcement checks passed\n";

@@ -1,3 +1,9 @@
+## 1.41.8 - Clearer coupon campaign Telegram announcement
+
+The channel post for a running coupon campaign now separates the headline, discount, eligibility and deadline, states the new-account and first-purchase condition when the coupon's fresh or first-order rules are active, numbers the inviter steps, highlights the temporary commission rate and adds a separate invite-link button. The closing post uses the campaign title instead of a fixed name. Message text and buttons live in PromoJob::couponCampaignPost and couponCampaignEnd. No schema, campaign or earlier channel post is changed.
+
+Announcement tests, PHP lint, coupon guard/announcement and Tehran checks passed. Publication and live verification pending at packaging.
+
 ## 1.41.7 - Inline referral rate on coupon creation and edit
 
 The schedule now includes the inviter's total temporary percentage and notification choice. The native successful save is followed by a campaign write before redirect, with the fresh rule and rate in the same transaction. An existing campaign keeps its theme and title. Four simulated browser cases passed. Published 0779d57 on main and verified immutable manifest, 248 hashes and authenticated installed/latest 1.41.7. Backup-20261220-125138. Live add/edit controls loaded and 12.5 enabled the announcement option. No live write to coupon settings.

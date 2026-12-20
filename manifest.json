@@ -1,7 +1,7 @@
 {
-    "version": "1.41.7",
+    "version": "1.41.8",
     "released": "2026-12-20",
-    "notes": "نمایش و تنظیم درصد پورسانت دعوت‌کننده در فرم ساخت و ویرایش کد تخفیف، کنار بازه زمانی",
+    "notes": "پیام تلگرام کمپین تخفیف: نمایش شرط اولین خرید، بخش دعوت مرحله‌به‌مرحله و دکمه دریافت لینک دعوت",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -68,7 +68,7 @@
         "app/Jobs/LogsJob.php": "ea55efd648c79a219dc7f67e62ffa066a4c5932432a57d889e8e2836900bc9b3",
         "app/Jobs/OvpnJob.php": "783a7184e2c3a496190114b282cc2a78a24934c54d7999dec80abce227100168",
         "app/Jobs/PaygJob.php": "ad069d4200bb06f40d2a97f86ea44e7b04b318cc94168d1a7460eecfde0726d8",
-        "app/Jobs/PromoJob.php": "3512dd74b7c71b77c637736a911ca7c8977b9cc2523f3f4875f5eefb6ccf6c31",
+        "app/Jobs/PromoJob.php": "b81d2d7d095533db679209900ea67b620b15cd4f5c489e3bcb1cfcea1a49deb4",
         "app/Jobs/PurchaseBreakdownJob.php": "54ff1717e5b439ac4e7014d9f60aaa16a185a64a1705a4fed208f52d2da06ff5",
         "app/Jobs/ReserveJob.php": "c2c5330ca58cffcf1eb8c99fb066ebcde491bba693c81fb61776a1de401f590e",
         "app/Jobs/TgJoinJob.php": "591438cb0c724003f91e8be4307fdeb654dd6962e39833c373904638ccaca80a",
