@@ -1,3 +1,9 @@
+## 1.41.12 - Buy-with-code label on every campaign offer
+
+The shared `CouponCampaignUse` label now reads `خرید با کد تخفیف` in Persian (English `Buy with discount code`, Chinese `使用优惠码购买`). Every active offer and all future campaigns render this key in the campaign ticket button, so no stored campaign data or code path needs editing.
+
+PHP lint, the updated DOM test, the guard and announcement tests passed. `manifest.json` 1.41.12 contains 248 verified checksums. Published `7e9ec428edc0f56ad30152e5cf46c47385e895c4` to main and verified the published manifest. Installed 1.41.12 over SSH; the installer wrote the three localization files with backup `storage/patch/backup-20261220-142055`, skipped all 48 recorded migrations and recorded `patch_version` 1.41.12. All 248 live file hashes match the published manifest and the panel root and login return HTTP 200. The authenticated updater status page was not opened because this session has no browser session.
+
 ## 1.41.11 - Vibrant coupon campaign theme
 
 The coupon campaign corner button and offer tickets now use rich gradients instead of the flat navy card: the classic theme blends indigo, violet and pink with a gold accent, border and glow, plus a gold count pill, icon chip, pulsing urgency dot and hover lift. Black Friday, Nowruz, Yalda and Christmas received matching gradient palettes. The offer dialog, ticket actions and referral button were polished to match; no markup behavior or data changed.
