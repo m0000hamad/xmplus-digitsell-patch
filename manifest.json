@@ -1,7 +1,7 @@
 {
-    "version": "1.41.10",
+    "version": "1.41.11",
     "released": "2026-12-20",
-    "notes": "تبلیغ کمپین‌های تخفیف در سایت جذاب‌تر شد: عنوان ترکیبی «درصد تخفیف ویژه»، نشان «فرصت محدود» و پیوند دعوت محلی‌شده در گوشه صفحه و پنجره پیشنهادها.",
+    "notes": "تم رنگی کمپین‌های تخفیف جذاب‌تر شد: گرادیان بنفش تا صورتی با لهجه طلایی، نشان شمارنده رنگی، آیکون برجسته و پنجره پیشنهادها با ظاهر مدرن.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -150,7 +150,7 @@
         "localization/en_US.php": "ba9c0f8e1b148156887bc16ce7cfeff1903e17cce4c28c8c50d8e348635125ff",
         "localization/fa_IR.php": "b1ed5abe9ec076c753a89ead22519940aba09212ec9ed769f76ee33d6edf6185",
         "localization/zh_CN.php": "2888f3e12931d3d081d64f071596c282e5ffff55671701615ebe5ebb28ef9fd1",
-        "public/assets/css/coupon-campaign.css": "6d8d60c80c3d354f762695ba3b9f72c3debbae4e366cff30f8ab8fdd68c138a8",
+        "public/assets/css/coupon-campaign.css": "3d8043525e99bb71cab0a1fb5290368634f424e7e0476c7d7866b401cfd2cc99",
         "public/assets/css/coupon-editor.css": "057c884e5c11dbb1894f903cfe37f05b6e81751e6b5b044f27ddb9c54dd181e0",
         "public/assets/css/tehran.css": "bfedd5322c01cb43662bb68581d523aae3db3f6bbff027cc80d99e982215dc64",
         "public/assets/js/coupon-campaign.js": "2628876e46cddf6b8604d85bc9d2c7e5dc513608c78b63cca5970ece5de58732",
@@ -266,7 +266,7 @@
         "view/user/knowledgebase/index.tpl": "2e4223233ab97f8cb9f862bba42fbb02a60732ab9ab9199bba7125e337a82c34",
         "view/user/knowledgebase/show.tpl": "1df56fecdbb747cbcbbf7746049ed82c337a7d3a2539d66ea21c100b6ce0d196",
         "view/user/layout/c2cbanner.tpl": "66ad901e1cedbfce5ace0ec48cff04c4ba8d0fa10e03bfff4bdc16814327e88c",
-        "view/user/layout/couponcampaign.tpl": "3c32c0b2b59c820a8e3d6be93fbc11f0d540bb2ea6aba3fac6bc652944889608",
+        "view/user/layout/couponcampaign.tpl": "c0afa9cb3181f1b7f34f2f0f907d2b64c6e71fcdbdd387cd1ae1dc8932aee804",
         "view/user/layout/footer.tpl": "51a6e2ececae8dcb488a31fea9231c00987dca7109e526bc746ae3f9a4b32d70",
         "view/user/layout/header.tpl": "4dff54eace21ec76bd5c0c63c4c0660d1b33056f1a500ceedf6c816c43333898",
         "view/user/layout/invoicenotice.tpl": "80b6de61ec859d83a393bf72ef94275e1282de47cab9dc064b7fa38ee9e22818",
