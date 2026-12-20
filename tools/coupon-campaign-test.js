@@ -86,7 +86,7 @@ function buildPage(locale) {
   root.dataset = {
     locale,
     applied: 'انتخاب شد',
-    use: 'دریافت تخفیف',
+    use: 'خرید با کد تخفیف',
     headline: locale === 'fa_IR' ? '{percent} تخفیف ویژه' : '{percent} OFF',
     urgent: locale === 'fa_IR' ? 'فرصت محدود' : 'Limited time',
     referral: locale === 'fa_IR'
@@ -210,7 +210,7 @@ async function run(offers, locale = 'fa_IR') {
   assert.equal(referral.tagName, 'a');
   assert.ok(referral.textContent.includes('۳۰٪'));
   assert.ok(!referral.textContent.includes('{rate}'));
-  assert.equal(ticket.querySelector('.offer-use').textContent, 'دریافت تخفیف');
+  assert.equal(ticket.querySelector('.offer-use').textContent, 'خرید با کد تخفیف');
 
   const plain = await run([{
     id: 'b'.repeat(24),

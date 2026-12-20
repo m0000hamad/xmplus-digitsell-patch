@@ -1,7 +1,7 @@
 {
-    "version": "1.41.11",
+    "version": "1.41.12",
     "released": "2026-12-20",
-    "notes": "تم رنگی کمپین‌های تخفیف جذاب‌تر شد: گرادیان بنفش تا صورتی با لهجه طلایی، نشان شمارنده رنگی، آیکون برجسته و پنجره پیشنهادها با ظاهر مدرن.",
+    "notes": "متن دکمه کمپین‌های تخفیف برای همه طرح‌ها و کمپین‌های آینده به «خرید با کد تخفیف» تغییر کرد.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -147,9 +147,9 @@
         "bin/timeplans.php": "9c05f8869479c72f2b9b39e71d2ee4c844cd6523dfc8b3ff7eb0054d627a9989",
         "bin/transition-notify.php": "2f398d8bffd52023d8a939779d9ea1f82240f4b53d0daaf92300a22590d8599d",
         "bin/wg.php": "41044997853d16d4c80399243fd69214bde30127efb54d03095a6f1e1aa890bb",
-        "localization/en_US.php": "ba9c0f8e1b148156887bc16ce7cfeff1903e17cce4c28c8c50d8e348635125ff",
-        "localization/fa_IR.php": "b1ed5abe9ec076c753a89ead22519940aba09212ec9ed769f76ee33d6edf6185",
-        "localization/zh_CN.php": "2888f3e12931d3d081d64f071596c282e5ffff55671701615ebe5ebb28ef9fd1",
+        "localization/en_US.php": "3c042a28b1e585ed85f21e076510ba2123cc30d1c97bd8e8704a93f9b02ee924",
+        "localization/fa_IR.php": "f1de8227fc77d8f2bfc10b240a5468562a0e555fc4cd8f22efaa515342227148",
+        "localization/zh_CN.php": "715ba1438a68b22b0f8a0d6ecb3c5aae510d800f3b6ec7f825f4d54e462b87e1",
         "public/assets/css/coupon-campaign.css": "3d8043525e99bb71cab0a1fb5290368634f424e7e0476c7d7866b401cfd2cc99",
         "public/assets/css/coupon-editor.css": "057c884e5c11dbb1894f903cfe37f05b6e81751e6b5b044f27ddb9c54dd181e0",
         "public/assets/css/tehran.css": "bfedd5322c01cb43662bb68581d523aae3db3f6bbff027cc80d99e982215dc64",
