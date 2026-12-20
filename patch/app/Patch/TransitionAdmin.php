@@ -128,7 +128,7 @@ function transitionReport(array $request): array
     $first=$pairs[0]; $domains=[];
     foreach ($pairs as $row) $domains=array_merge($domains,transitionDomains($row['protocol'],(int)$row['node_id']));
     $dns=transitionDns(array_unique($domains),$first['source_ip'],$first['target_ip']);
-    $now=time(); $report=[]; $ready=$dns['ok']; $both=true; $retired=true; $confirmed=true;
+    $now=time(); $report=[]; $ready=$dns['ok']; $both=true; $retired=true; $confirmed=true; $deletedEligible=true;
     $signature=hash('sha256',json_encode([$first['group_id'],$dns['routes']]));
     $pdo->beginTransaction();
     try {
@@ -157,6 +157,10 @@ function transitionReport(array $request): array
                 $state['signature']=$signature;
             }
             $confirmed=$confirmed && !empty($state['confirmed']);
+            $deletedEligible=$deletedEligible && $fresh($new) && !empty($state['boot']) &&
+                $new['at'] >= $state['boot'] && !empty($state['confirmed']) &&
+                ($new['used']??0) >= $state['confirmed'] && ($state['unknown']??0) < $state['confirmed'] &&
+                !empty($old['at']) && $now-$old['at']>300;
             $safe=$dns['ok'] && transitionReady($state,$k,$now);
             $ready=$ready && $safe;
             if ($safe) $state['approved']=$now;
@@ -166,6 +170,11 @@ function transitionReport(array $request): array
                 'new'=>$fresh($new)?$new['count']:null,'tested'=>!empty($new['used']),
                 'quiet'=>empty($state['quiet'])?0:max(0,$now-$state['quiet']),
                 'remaining'=>max(0,max(7200,2*$state['ttl'])-($now-max($state['confirmed']??$now,($state['quiet']??0)?:$now,$new['since']??$now)))];
+        }
+        $deletedEligible=$deletedEligible && $dns['ok'];
+        if ($op==='endDeletedWatch') {
+            if (!$deletedEligible || ($request['signature']??'')!==$signature) throw new RuntimeException('destination or source status changed');
+            $pdo->prepare('DELETE FROM node_transition WHERE group_id=?')->execute([$first['group_id']]);
         }
         if ($op==='endWatch') {
             if (!$retired || !$confirmed || !$dns['ok'] || ($request['signature']??'')!==$signature) throw new RuntimeException('not retired');
@@ -183,5 +192,6 @@ function transitionReport(array $request): array
         fail('شرایط انتقال تأیید نشد. وضعیت را دوباره بررسی کنید.');
     }
     return ['old'=>$first['source_ip'],'new'=>$first['target_ip'],'nodes'=>$report,'dns'=>$dns,
-        'signature'=>$signature,'confirmed'=>$confirmed,'both'=>$both,'ready'=>$ready,'retired'=>$retired && $confirmed && $dns['ok']];
+        'signature'=>$signature,'confirmed'=>$confirmed,'both'=>$both,'ready'=>$ready,'retired'=>$retired && $confirmed && $dns['ok'],
+        'deletedEligible'=>$deletedEligible];
 }

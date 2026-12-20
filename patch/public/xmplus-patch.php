@@ -584,7 +584,7 @@ if ($action === 'migration.run') {
     requireToken();
     session_write_close();
     $migration = json_decode((string)($_POST['request'] ?? ''), true);
-    if (in_array($migration['action'] ?? '', ['watch','progress','confirmRoutes','endWatch'],true)) {
+    if (in_array($migration['action'] ?? '', ['watch','progress','confirmRoutes','endWatch','endDeletedWatch'],true)) {
         require_once ROOT . '/app/Patch/TransitionAdmin.php';
         transitionAdmin($migration);
         exit;

@@ -1,3 +1,7 @@
+## 1.41.3 - Close watches after operator-confirmed source deletion
+
+The new admin action checks fresh destination reports and observed connections for all group members, prior route confirmation, DNS and source silence. It removes only the monitoring records.
+
 ## 1.41.2 - Migration shutdown notices
 
 Minute job checks all nodes together using the same two-hour, health, traffic and DNS conditions as the operator screen. A per-group notice is delivered to the configured private Telegram chat only when linked to an admin. Failed sends retry while eligible. Successful acknowledgments are recorded by quiet period. The admin footer refreshes current notices and withdraws unsafe ones. No automatic shutdown. The operator confirmed route testing and the panel accepted confirmation. The original host still had active sessions during testing.

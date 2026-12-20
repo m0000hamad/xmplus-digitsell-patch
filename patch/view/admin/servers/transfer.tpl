@@ -43,6 +43,7 @@
 <div id="dsReport" class="alert alert-secondary" style="white-space:pre-line" aria-live="polite"></div>
 <button type="button" class="btn btn-primary mb-2" id="dsConfirm" hidden>تغییر IP و آزمون همهٔ مسیرها را تأیید می‌کنم</button>
 <button type="button" class="btn btn-outline-success mb-2" id="dsEnd" hidden>مبدأ را خاموش کرده‌ام، پایان پایش</button>
+<button type="button" class="btn btn-outline-secondary mb-2" id="dsEndDeleted" hidden>مبدأ حذف شده، پایان پایش</button>
 </div>
 <p class="alert alert-info" id="dsParallel" hidden>فقط مقصد آماده را راه‌اندازی می‌کند. مبدأ روشن می‌ماند. قبل از تغییر IP پیام قسمت پایش را ببینید.</p>
 <div id="dsHosts"></div>
@@ -159,12 +160,13 @@ async function monitor(action){
  const msg=byId('dsReport');
  msg.className='alert alert-secondary';
  msg.textContent='در حال بررسی؛ تا دریافت نتیجه، مبدأ روشن بماند.';
- byId('dsConfirm').hidden=byId('dsEnd').hidden=true;
+ byId('dsConfirm').hidden=byId('dsEnd').hidden=byId('dsEndDeleted').hidden=true;
  const s=await api(payload);
  out.textContent='';
  byId('dsRegister').hidden=!s.empty;
- if(s.empty||action==='endWatch'){msg.textContent=s.empty?'پایشی ثبت نشده است.':'پایش پایان یافت.';return;}
+ if(s.empty||['endWatch','endDeletedWatch'].includes(action)){msg.textContent=s.empty?'پایشی ثبت نشده است.':'پایش پایان یافت.';return;}
  signature=s.signature;
+ byId('dsEndDeleted').hidden=!s.deletedEligible || s.retired;
  const lines=[s.old+' → '+s.new];
  for(const r of s.nodes){
    lines.push(r.node+' | مبدأ '+(r.old??'گزارش ندارد')+' | مقصد '+(r.new??'گزارش ندارد')+(r.tested?' • اتصال واقعی دیده شد':' • منتظر اتصال واقعی'));
@@ -192,6 +194,9 @@ async function monitor(action){
 byId('dsWatch').onclick=()=>task(()=>monitor('watch'));
 byId('dsConfirm').onclick=()=>task(()=>monitor('confirmRoutes'));
 byId('dsEnd').onclick=()=>task(()=>monitor('endWatch'));
+byId('dsEndDeleted').onclick=()=>{
+ if(confirm('تأیید می‌کنید مبدأ را حذف کرده‌اید و می‌خواهید پایش این انتقال پایان یابد؟'))task(()=>monitor('endDeletedWatch'));
+};
 form.onsubmit=e=>{
  e.preventDefault();
  task(async()=>{
