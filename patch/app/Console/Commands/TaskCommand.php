@@ -172,6 +172,14 @@ final class TaskCommand extends Command
 			'enabled' => true,
 		));
 
+		$scheduler->add('TransitionNotifyJob', array(
+			'command' => 'php '.BASE_PATH.'/bin/transition-notify.php',
+			'schedule' => "* * * * *",
+			'output' => BASE_PATH.'/storage/logs/transition-notify.log',
+			'lock_dir' => BASE_PATH.'/storage/cron/',
+			'enabled' => true,
+		));
+
 		// OpenVPN servers: online / offline messages to the admin on Telegram
 		$scheduler->add('OvpnJob', array(
 			'command' => 'php '.BASE_PATH.'/bin/ovpn.php',

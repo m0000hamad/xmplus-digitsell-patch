@@ -566,6 +566,12 @@ if (strpos($action, 'c2c.') === 0) {
 
 requireAdmin();
 
+if ($action === 'migration.notices') {
+    session_write_close();
+    require_once ROOT . '/app/Patch/TransitionNotice.php';
+    done(['notices'=>transitionNotices(db(), time())]);
+}
+
 if ($action === 'migration.token') {
     if (empty($_SESSION['patch_csrf'])) {
         $_SESSION['patch_csrf'] = bin2hex(random_bytes(24));

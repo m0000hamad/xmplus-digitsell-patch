@@ -134,6 +134,7 @@
         setActiveLang()
       })()
     </script>	
+{include file='admin/servers/transitionnotice.tpl'}
 </body>
 </html>
 {include file='common/copy.tpl'}

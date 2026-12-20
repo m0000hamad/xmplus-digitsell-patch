@@ -86,6 +86,11 @@ function transitionGroup(string $kind, int $id, bool $lock=false): array
 
 function transitionAdmin(array $request): void
 {
+    done(['result'=>transitionReport($request)]);
+}
+
+function transitionReport(array $request): array
+{
     $kind = $request['kind'] ?? '';
     $id = (int)($request['id'] ?? 0);
     $op = $request['action'] ?? '';
@@ -119,7 +124,7 @@ function transitionAdmin(array $request): void
         }
     }
     $pairs=transitionGroup($kind,$id);
-    if (!$pairs) done(['result'=>['empty'=>true]]);
+    if (!$pairs) return ['empty'=>true];
     $first=$pairs[0]; $domains=[];
     foreach ($pairs as $row) $domains=array_merge($domains,transitionDomains($row['protocol'],(int)$row['node_id']));
     $dns=transitionDns(array_unique($domains),$first['source_ip'],$first['target_ip']);
@@ -144,10 +149,8 @@ function transitionAdmin(array $request): void
                 $state['approved']>=$old['at']-transitionAge($k) && !empty($state['quiet']);
             $state['ttl']=max($dns['ttl'],(int)($state['ttl']??0));
             if (($state['signature']??'')!==$signature && $dns['ok']) unset($state['confirmed'],$state['approved']);
-            if (!$dns['ok'] && !empty($state['confirmed']) && $fresh($old)) {
-                unset($state['approved']);
-                $state['confirmed']=$now;
-            }
+            // A resolver timeout blocks approval without inventing a new operator confirmation.
+            if (!$dns['ok'] && $fresh($old)) unset($state['approved']);
             if ($op==='confirmRoutes') {
                 if (!$dns['ok'] || !$both || ($request['signature']??'')!==$signature) throw new RuntimeException('routes unverified');
                 $state['confirmed']=$now;
@@ -179,6 +182,6 @@ function transitionAdmin(array $request): void
         $pdo->rollBack();
         fail('شرایط انتقال تأیید نشد. وضعیت را دوباره بررسی کنید.');
     }
-    done(['result'=>['old'=>$first['source_ip'],'new'=>$first['target_ip'],'nodes'=>$report,'dns'=>$dns,
-        'signature'=>$signature,'confirmed'=>$confirmed,'both'=>$both,'ready'=>$ready,'retired'=>$retired && $confirmed && $dns['ok']]]);
+    return ['old'=>$first['source_ip'],'new'=>$first['target_ip'],'nodes'=>$report,'dns'=>$dns,
+        'signature'=>$signature,'confirmed'=>$confirmed,'both'=>$both,'ready'=>$ready,'retired'=>$retired && $confirmed && $dns['ok']];
 }

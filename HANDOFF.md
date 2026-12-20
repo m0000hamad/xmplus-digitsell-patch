@@ -1,3 +1,9 @@
+## 1.41.2 - Migration shutdown notices
+
+Minute job checks all nodes together using the same two-hour, health, traffic and DNS conditions as the operator screen. A per-group notice is delivered to the configured private Telegram chat only when linked to an admin. Failed sends retry while eligible. Successful acknowledgments are recorded by quiet period. The admin footer refreshes current notices and withdraws unsafe ones. No automatic shutdown. The operator confirmed route testing and the panel accepted confirmation. The original host still had active sessions during testing.
+
+Tested simulated handover and notice delivery, retry, deduplication, withdrawal, browser rendering, PHP and JS syntax. No test message sent to the live chat. Publication and live validation pending at build time.
+
 ## 1.41.1 - Two-hour observation window
 
 Published 1.41.0 at 10fdb0318066a75db7971a726ae9a30cd887d763 and superseded before deployment at the owner's request. Set the minimum quiet and observed period after route confirmation to two hours. Longer DNS TTLs, remaining sessions, missing usage and stale reports still block shutdown. Boundary tests passed. Published ccf38ba69bb316bfcc12ba354ed9100ada13121a on main. Verified immutable manifest, all 242 published and installed hashes, migration 042, and authenticated updater installed/latest 1.41.1. The admin monitor registered both protocols. A real destination passed preflight, started in parallel via CLI, and reported alongside the unchanged source. Matched TLS and OpenVPN identities and unchanged source PIDs. Confirmed the live change-IP prompt. TCP 1194 timed out from the panel network on both hosts and succeeded through a separate path to the replacement. Other tested TCP ingress ports answered. Outbound SSH from the panel to these hosts timed out. The operator owns the relay/DNS cutover and subsequent real-client confirmation. No old host was stopped, reconfigured or deleted.
