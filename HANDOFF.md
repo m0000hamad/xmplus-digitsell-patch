@@ -4,7 +4,7 @@ Admin coupons review uses a 180-day first-party browser identifier and current T
 
 Set a percentage coupon with fresh registration required, then save the campaign rate and notification preference. Zero leaves native rates alone. The first eligible subscription payment within the Tehran window records the net payment excluding gateway fee. Rate overrides native commission. Native affiliate matching requires a unique same-buyer/package paid order within 120 seconds. Ambiguous or missing native records need reconciliation via patch_referral_payment where settled is null. Direct card approvals have their own settlement path. No campaign enabled automatically.
 
-Guard/announcement tests and disposable MySQL fixture passed. Publication and authenticated live synchronization pending at packaging. SSH alias was blocked before authentication. No real customer or Telegram tests.
+Guard/announcement tests and disposable MySQL fixture passed. Published 3230024 to main and verified immutable manifest and 248 hashes. Authenticated updater applied 17 files and both migrations with backup-20261220-124212 and confirmed installed/latest 1.41.6. Live coupon review list loaded and campaign percentage control displayed. SSH alias was blocked before authentication so installation used the web updater. No real customer or Telegram tests.
 
 ## 1.41.5 - Temporary admin-only migration test notice
 
