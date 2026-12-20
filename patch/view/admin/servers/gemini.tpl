@@ -62,17 +62,18 @@
                 exit.className = 'form-select form-select-sm';
                 exit.setAttribute('aria-label', card.dataset.exit + ' â€” ' + name);
                 exit.append(new Option(card.dataset.direct, '0'));
-                if (server.kind === 'xray') {
-                    for (const candidate of data.servers) {
-                        if (candidate.kind !== 'xray') continue;
-                        if (candidate.key === server.key || (!candidate.egress && candidate.id !== server.target)) continue;
-                        exit.append(new Option(candidate.label || (candidate.name + ' #' + candidate.id), candidate.id));
-                    }
+                for (const candidate of data.servers) {
+                    if (candidate.kind !== 'xray' || candidate.key === server.key) continue;
+                    const usable = server.kind === 'xray'
+                        ? (candidate.egress || candidate.id === server.target)
+                        : (candidate.vpn_egress || candidate.id === server.target);
+                    if (!usable) continue;
+                    exit.append(new Option(candidate.label || (candidate.name + ' #' + candidate.id), candidate.id));
                 }
-                exit.value = String(server.kind === 'xray' ? server.target : 0);
+                exit.value = String(server.target);
                 exit.dataset.saved = exit.value;
-                exit.disabled = server.kind === 'xray' ? !server.capable : true;
-                if (server.kind === 'xray' && !server.capable) exit.title = card.dataset.upgrade;
+                exit.disabled = !server.capable;
+                if (!server.capable) exit.title = card.dataset.upgrade;
                 row.insertCell().append(exit);
                 row.insertCell().textContent = card.dataset[server.state];
                 return row;

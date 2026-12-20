@@ -40,6 +40,7 @@ function expect(bool $ok, string $message): void
 }
 function reportGemini(int $id, array $report, int $age = 0): void
 {
+    $report['relay_tokens'] = $report['relay_tokens'] ?? true;
     db()->prepare('INSERT OR REPLACE INTO torexit_node VALUES (?, ?, ?)')
         ->execute([$id, json_encode(['gemini' => $report]), time() - $age]);
 }
@@ -74,8 +75,8 @@ expect(callGemini('geminiSave', ['enabled' => '0'] + $save)['ok'], 'disable the 
 [$unused, $routes] = geminiSyncRoutes([58]);
 expect(!(array) $routes->{'58'}['clients'], 'disabling revokes the relay client');
 
-// OpenVPN and WireGuard servers are listed next to the Xray ones and apply
-// their own IPv4 exit.
+// OpenVPN and WireGuard servers are listed next to the Xray ones; they use
+// their own IPv4 exit or relay through an Xray server with the o<id>/w<id> token.
 $now = time();
 $pdo->exec("CREATE TABLE ovpn_node (id INTEGER PRIMARY KEY, name TEXT, heartbeat INTEGER);
     INSERT INTO ovpn_node VALUES (5, 'Germany', $now), (9, 'Usa', $now);
@@ -88,29 +89,57 @@ expect(isset($byKey['ovpn-5'], $byKey['ovpn-9'], $byKey['wg-7']), 'VPN servers a
 expect($get['servers'][$byKey['ovpn-5'] - 1]['state'] === 'upgrade'
     && $get['servers'][$byKey['ovpn-5'] - 1]['kind'] === 'ovpn'
     && $get['servers'][$byKey['wg-7'] - 1]['kind'] === 'wg', 'VPN rows identify their service and wait for the new agent');
-$heartbeat = callGemini(function () { geminiVpnHeartbeat('ovpn', 5, ['active' => false, 'relay' => false]); });
+$heartbeat = callGemini(function () { geminiVpnHeartbeat('ovpn', 5, ['active' => false, 'relay' => false, 'target' => 0]); });
 expect($heartbeat['ok'] && $heartbeat['gemini']['enabled'] === false
     && in_array('gemini.google.com', $heartbeat['gemini']['domains'], true), 'VPN heartbeat reports state and reads the switch');
 $get = callGemini('geminiAdmin');
 expect($get['servers'][$byKey['ovpn-5'] - 1]['state'] === 'off', 'VPN row turns off after the agent reports');
+$heartbeat = callGemini(function () { geminiVpnHeartbeat('ovpn', 5, ['active' => false, 'relay' => true, 'target' => 0]); });
+$get = callGemini('geminiAdmin');
+expect($get['servers'][$byKey['ovpn-5'] - 1]['capable'] === true, 'updated OpenVPN agent can choose an exit server');
 $vpnSave = ['id' => 'ovpn-5', 'target' => '0', 'enabled' => '1', 'token' => $get['token']];
-expect(!callGemini('geminiSave', ['target' => '58'] + $vpnSave)['ok'], 'VPN servers cannot relay through another server');
+expect(!callGemini('geminiSave', ['target' => '7'] + $vpnSave)['ok'], 'VPN servers only use Xray servers as exits');
 expect(callGemini('geminiSave', $vpnSave)['ok'], 'enable Gemini IPv4 on an OpenVPN server');
-$heartbeat = callGemini(function () { geminiVpnHeartbeat('ovpn', 5, ['active' => false, 'relay' => false]); });
-expect($heartbeat['gemini']['enabled'] === true, 'OpenVPN agent receives the enabled switch');
+$heartbeat = callGemini(function () { geminiVpnHeartbeat('ovpn', 5, ['active' => false, 'relay' => true, 'target' => 0]); });
+expect($heartbeat['gemini']['enabled'] === true && $heartbeat['gemini']['direct'] === true
+    && $heartbeat['gemini']['peer'] === null, 'OpenVPN agent receives the direct switch');
 expect(callGemini('geminiAdmin')['servers'][$byKey['ovpn-5'] - 1]['state'] === 'pending', 'OpenVPN row is pending until applied');
-callGemini(function () { geminiVpnHeartbeat('ovpn', 5, ['active' => true, 'relay' => false]); });
+callGemini(function () { geminiVpnHeartbeat('ovpn', 5, ['active' => true, 'relay' => true, 'target' => 0]); });
 $get = callGemini('geminiAdmin');
 expect($get['servers'][$byKey['ovpn-5'] - 1]['state'] === 'active', 'OpenVPN row reports active');
+
+// Relay OpenVPN Germany through the USA Xray server.
+reportGemini(58, ['active' => false, 'relay' => true, 'endpoint' => $endpoint]);
+$relaySave = ['id' => 'ovpn-5', 'target' => '58', 'enabled' => '1', 'token' => $get['token']];
+expect(callGemini('geminiSave', $relaySave)['target'] === 58, 'save a relay for an OpenVPN server through an Xray exit');
+$key = geminiPreference(geminiSetting('gemini_ipv4_ovpn_5'))['key'];
+expect(strlen($key) === 36, 'VPN relay gets its own dedicated credential');
+[$unused, $routes] = geminiSyncRoutes([58]);
+expect($routes->{'58'}['clients']->{'o5'} === $key, 'Xray exit receives the OpenVPN relay client as o5');
+$heartbeat = callGemini(function () { geminiVpnHeartbeat('ovpn', 5, ['active' => false, 'relay' => true, 'target' => 0]); });
+expect($heartbeat['gemini']['target'] === 58 && $heartbeat['gemini']['peer'] === null, 'VPN relay waits for the exit acknowledgement');
+reportGemini(58, ['active' => false, 'relay' => true, 'endpoint' => $endpoint, 'accepted' => ['o5' => hash('sha256', $key)]]);
+$heartbeat = callGemini(function () { geminiVpnHeartbeat('ovpn', 5, ['active' => false, 'relay' => true, 'target' => 0]); });
+expect($heartbeat['gemini']['peer']['key'] === $key && $heartbeat['gemini']['peer']['address'] === '8.8.8.8',
+    'OpenVPN agent receives the Xray exit peer only after acknowledgement');
+expect(callGemini('geminiAdmin')['servers'][$byKey['ovpn-5'] - 1]['state'] === 'pending', 'VPN relay row is pending until the agent applies it');
+callGemini(function () { geminiVpnHeartbeat('ovpn', 5, ['active' => true, 'relay' => true, 'target' => 58]); });
+$get = callGemini('geminiAdmin');
+expect($get['servers'][$byKey['ovpn-5'] - 1]['state'] === 'active', 'VPN relay row reports active');
+
 expect(callGemini('geminiSave', ['id' => 'wg-7', 'target' => '0', 'enabled' => '1', 'token' => $get['token']])['ok'],
     'enable Gemini IPv4 on a WireGuard server');
-expect(callGemini(function () { geminiVpnHeartbeat('wg', 7, ['active' => false, 'relay' => false]); })['gemini']['enabled'] === true,
+expect(callGemini(function () { geminiVpnHeartbeat('wg', 7, ['active' => false, 'relay' => true, 'target' => 0]); })['gemini']['enabled'] === true,
     'WireGuard agent receives the enabled switch');
-callGemini(function () { geminiVpnHeartbeat('wg', 7, ['active' => true, 'relay' => false]); });
+callGemini(function () { geminiVpnHeartbeat('wg', 7, ['active' => true, 'relay' => true, 'target' => 0]); });
 $get = callGemini('geminiAdmin');
 expect($get['servers'][$byKey['wg-7'] - 1]['state'] === 'active', 'WireGuard row reports active');
+
+expect(callGemini('geminiSave', ['id' => 'ovpn-5', 'target' => '58', 'enabled' => '0', 'token' => $get['token']])['ok'],
+    'disable the OpenVPN relay');
+[$unused, $routes] = geminiSyncRoutes([58]);
+expect(!isset($routes->{'58'}['clients']->{'o5'}), 'disabling the OpenVPN relay revokes its Xray client');
+reportGemini(58, ['active' => false, 'relay' => true, 'endpoint' => $endpoint]);
 db()->prepare('UPDATE ovpn_node SET heartbeat = ? WHERE id = 5')->execute([$now - 400]);
 $get = callGemini('geminiAdmin');
 expect($get['servers'][$byKey['ovpn-5'] - 1]['state'] === 'offline', 'stale VPN node is reported offline');
-[$legacy, $routes] = geminiSyncRoutes([59]);
-expect($legacy->{'59'} === false && !(array) $routes->{'59'}['clients'], 'VPN switches never enter the Xray relay handshake');

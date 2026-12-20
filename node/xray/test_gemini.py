@@ -210,6 +210,14 @@ class GeminiTests(unittest.TestCase):
         self.assertFalse(restart)
         instance.add_relay_client.assert_not_called()
 
+    def test_relay_accepts_vpn_source_tokens(self):
+        instance = agent.Agent.__new__(agent.Agent)
+        key = '2aa63d84-056d-40c3-8db7-053011b4d081'
+        instance.gemini_routes = {58: {'clients': {'o5': key, 'w7': key, 'BAD': key, '59': key}}}
+        clients = instance.gemini_clients(58)
+        emails = [item['email'] for item in clients]
+        self.assertEqual(emails, ['gemini-egress-58-59', 'gemini-egress-58-o5', 'gemini-egress-58-w7'])
+
     def test_egress_does_not_count_relay_bytes_as_customer_traffic(self):
         instance = agent.Agent.__new__(agent.Agent)
         instance.state = {'pending': {}}

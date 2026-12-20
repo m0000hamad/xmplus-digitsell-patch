@@ -101,7 +101,7 @@ done
 echo "==> installing packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq openvpn easy-rsa python3 curl iptables iproute2 conntrack ca-certificates openssl >/dev/null
+apt-get install -y -qq openvpn easy-rsa python3 curl iptables iproute2 ipset conntrack ca-certificates openssl unzip >/dev/null
 
 netmask() { python3 -c "import ipaddress,sys; print(ipaddress.ip_network(sys.argv[1], strict=False).netmask)" "$1"; }
 
@@ -346,12 +346,28 @@ fi
 echo "==> agent"
 fetch ovpn-agent.py "$AGENT_DIR/ovpn-agent.py"
 chmod 755 "$AGENT_DIR/ovpn-agent.py"
-if [ -f "$SELF_DIR/../gemini_dns.py" ]; then
-    cp "$SELF_DIR/../gemini_dns.py" "$AGENT_DIR/gemini_dns.py"
-else
-    curl -fsSL "$REPO_RAW/node/gemini_dns.py" -o "$AGENT_DIR/gemini_dns.py"
+for shared in gemini_dns.py gemini_relay.py; do
+    if [ -f "$SELF_DIR/../$shared" ]; then
+        cp "$SELF_DIR/../$shared" "$AGENT_DIR/$shared"
+    else
+        curl -fsSL "$REPO_RAW/node/$shared" -o "$AGENT_DIR/$shared"
+    fi
+    chmod 644 "$AGENT_DIR/$shared"
+done
+if [ ! -x "$AGENT_DIR/xray" ]; then
+    XRAY_RELEASE="${DIGITSELL_XRAY_VERSION:-v26.11.9}"
+    XRAY_ARCH=64
+    case "$(uname -m)" in aarch64|arm64) XRAY_ARCH=arm64-v8a ;; esac
+    TMP_XRAY=$(mktemp -d)
+    if curl -fsSL --retry 3 -o "$TMP_XRAY/xray.zip" "https://github.com/XTLS/Xray-core/releases/download/$XRAY_RELEASE/Xray-linux-$XRAY_ARCH.zip" \
+        && unzip -o -q "$TMP_XRAY/xray.zip" xray -d "$TMP_XRAY" \
+        && install -m 755 "$TMP_XRAY/xray" "$AGENT_DIR/xray"; then
+        :
+    else
+        echo "warning: Xray was not downloaded; Gemini relay to another server will not work until it is" >&2
+    fi
+    rm -rf "$TMP_XRAY"
 fi
-chmod 644 "$AGENT_DIR/gemini_dns.py"
 
 if [ -z "$HOST" ]; then
     HOST=$(curl -4 -fsS --max-time 10 https://api.ipify.org 2>/dev/null || true)

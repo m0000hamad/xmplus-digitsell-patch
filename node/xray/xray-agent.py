@@ -63,7 +63,7 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.10"
+VERSION = "1.5.11"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
 GEMINI_RELAY_USER = "gemini-egress-"
@@ -1762,7 +1762,7 @@ class Agent:
             relay_users.update("%s%d-%s" % (GEMINI_RELAY_USER, node_id, source) for source in accepted)
         rules = []
         if relay_users:
-            guarded = sorted(relay_users) + ["regexp:^gemini-egress-[0-9]+-[0-9]+$"]
+            guarded = sorted(relay_users) + ["regexp:^gemini-egress-[0-9]+-[a-z0-9]+$"]
             rules.extend([
                 {"ruleTag": "gemini-egress-allow", "user": guarded, "domain": GEMINI_DOMAIN_RULE,
                  "port": "80,443", "outboundTag": GEMINI_OUTBOUND},
@@ -1827,7 +1827,7 @@ class Agent:
         routes = getattr(self, "gemini_routes", {})
         return [{"id": key, "level": 1, "email": "%s%d-%s" % (GEMINI_RELAY_USER, node_id, source)}
                 for source, key in sorted(as_obj(routes.get(node_id, {}).get("clients")).items())
-                if source.isdigit() and isinstance(key, str)
+                if re.fullmatch(r"[a-z][0-9]{1,9}|[0-9]+", source) and isinstance(key, str)
                 and re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", key)]
 
     def gemini_report(self, node_id):
@@ -1837,7 +1837,7 @@ class Agent:
         active = online and node_id in self.gemini_applied
         if target and gemini_relay_tag(node_id, target) not in self.gemini_outbounds:
             active = False
-        report = {"active": active, "relay": True, "target": target}
+        report = {"active": active, "relay": True, "relay_tokens": True, "target": target}
         spec = self.specs.get(node_id)
         listener = gemini_listener(spec) if spec else None
         address = self.torexit.server_ip

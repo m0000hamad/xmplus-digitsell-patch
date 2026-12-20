@@ -46,8 +46,9 @@ import urllib.error
 import urllib.request
 
 import gemini_dns
+import gemini_relay
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 WG_BIN = "awg" if shutil.which("awg") else "wg"
 
 DEFAULT_CONFIG = "/etc/digitsell-wg/agent.json"
@@ -422,7 +423,12 @@ class Agent:
         self.gemini_filter = gemini_dns.GeminiFilter(gemini_upstreams(config), log=log)
         self.gemini_dns = gemini_dns.TunnelDns(self.gemini_filter, log=log)
         self.gemini_rules = gemini_dns.DnsRedirect(log=log)
+        self.gemini_relay = gemini_relay.GeminiRelay(
+            config.get("gemini_xray", os.path.join(os.path.dirname(os.path.abspath(__file__)), "xray")),
+            config.get("work_dir", "/etc/digitsell-wg"),
+            [], 12346, "0x4752", "47602", "ds-gemini-w", log=log)
         self.gemini_active = False
+        self.gemini_target = 0
 
     def hello(self):
         payload = {
@@ -443,29 +449,51 @@ class Agent:
         gateways = self.gemini_gateways()
         self.gemini_dns.sync(gateways)
         self.gemini_dns.wait_ready(gateways, timeout=0.5)
-        reported = bool(self.gemini_active)
+        reported = (bool(self.gemini_active), int(self.gemini_target))
         try:
             answer = self.panel.call("wg.gemini", {
-                "active": self.gemini_active, "relay": False, "version": VERSION,
+                "active": reported[0], "relay": True, "target": reported[1], "version": VERSION,
             }, timeout=10)
         except Exception as error:
             log("gemini sync failed:", error)
             return
         payload = answer.get("gemini") or {}
         desired = payload.get("enabled") is True
+        target = int(payload.get("target") or 0) if desired else 0
+        peer = payload.get("peer") if isinstance(payload.get("peer"), dict) else None
         if isinstance(payload.get("domains"), list):
             self.gemini_filter.set_domains(payload.get("domains"))
         self.gemini_filter.enabled = desired
         names = [name for name, _ in gateways]
-        rules_active = self.gemini_rules.apply(names, desired)
-        self.gemini_active = bool(desired and rules_active and self.gemini_dns.bound(gateways))
-        if desired != getattr(self, "_gemini_desired", None):
-            self._gemini_desired = desired
-            log("Gemini IPv4", "enabled" if desired else "disabled", "for", names or "no tunnel interface")
-        if self.gemini_active != reported:
+        filter_active = self.gemini_rules.apply(names, desired)
+        relay_active = False
+        if desired and target and peer and names:
+            relay_active = self.gemini_relay.sync(True, peer, self.gemini_filter.domains, names,
+                                                  self.gemini_filter.upstreams)
+        else:
+            self.gemini_relay.stop()
+        if desired and target:
+            active = bool(filter_active and relay_active)
+            applied_target = target if active else 0
+        else:
+            active = bool(desired and filter_active and self.gemini_dns.bound(gateways))
+            applied_target = 0
+        self.gemini_active = active
+        self.gemini_target = applied_target
+        state = (desired, target, active, applied_target)
+        if state != getattr(self, "_gemini_state", None):
+            self._gemini_state = state
+            if not desired:
+                log("Gemini IPv4 disabled for", names or "no tunnel interface")
+            elif target:
+                log("Gemini relay", "active" if active else "waiting", "to Xray node", target,
+                    "for", names or "no tunnel interface")
+            else:
+                log("Gemini IPv4", "enabled" if active else "waiting", "for", names or "no tunnel interface")
+        if (self.gemini_active, self.gemini_target) != reported:
             try:
                 self.panel.call("wg.gemini", {
-                    "active": self.gemini_active, "relay": False, "version": VERSION,
+                    "active": self.gemini_active, "relay": True, "target": self.gemini_target, "version": VERSION,
                 }, timeout=10)
             except Exception as error:
                 log("gemini report failed:", error)
@@ -519,6 +547,7 @@ class Agent:
 
                 time.sleep(1)
         finally:
+            self.gemini_relay.stop()
             self.gemini_dns.stop()
             self.gemini_rules.clear()
 

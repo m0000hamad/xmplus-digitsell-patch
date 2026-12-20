@@ -28,6 +28,11 @@ function geminiSetting(string $name): ?string
     return $row === false ? null : (string) $row['value'];
 }
 
+function geminiVpnToken(string $kind, int $id): string
+{
+    return ($kind === 'ovpn' ? 'o' : 'w') . $id;
+}
+
 function geminiVpnRows(string $kind): array
 {
     $table = $kind === 'ovpn' ? 'ovpn_node' : ($kind === 'wg' ? 'wg_node' : '');
@@ -46,10 +51,6 @@ function geminiVpnRows(string $kind): array
             $report = [];
         }
         $preference = geminiPreference(geminiSetting('gemini_ipv4_' . $kind . '_' . $id));
-        // OpenVPN and WireGuard tunnels carry IPv4 only: these nodes use their
-        // own IPv4 exit and never take part in the Xray relay handshake.
-        $preference['target'] = 0;
-        $preference['key'] = '';
         $nodes[$key] = [
             'kind' => $kind, 'id' => $id, 'name' => (string) $row['name'],
             'preference' => $preference,
@@ -120,25 +121,26 @@ function geminiSyncRoutes(array $ids): array
         $routes->{(string) $id} = ['enabled' => $preference['enabled'], 'target' => $target,
             'peer' => null, 'clients' => new stdClass()];
         if ($target && isset($nodes['xray-' . $target]) && $preference['key'] !== '') {
-            $routes->{(string) $id}['peer'] = geminiReadyPeer($id, $preference['key'], $nodes['xray-' . $target]);
+            $routes->{(string) $id}['peer'] = geminiReadyPeer((string) $id, $preference['key'], $nodes['xray-' . $target]);
         }
     }
     foreach ($nodes as $node) {
-        if (($node['kind'] ?? '') !== 'xray') continue;
-        $source = (int) $node['id'];
+        $kind = (string) ($node['kind'] ?? '');
+        if (!in_array($kind, ['xray', 'ovpn', 'wg'], true)) continue;
+        $source = $kind === 'xray' ? (string) $node['id'] : geminiVpnToken($kind, (int) $node['id']);
         $pref = $node['preference'];
         if ($pref['enabled'] && $pref['target'] && $pref['key'] !== ''
             && isset($routes->{(string) $pref['target']})) {
-            $routes->{(string) $pref['target']}['clients']->{(string) $source} = $pref['key'];
+            $routes->{(string) $pref['target']}['clients']->{$source} = $pref['key'];
         }
     }
     return [$enabled, $routes];
 }
 
-function geminiReadyPeer(int $source, string $key, array $node): ?array
+function geminiReadyPeer(string $source, string $key, array $node): ?array
 {
     $peer = geminiEndpoint($node);
-    $accepted = $node['report']['accepted'][(string) $source] ?? '';
+    $accepted = $node['report']['accepted'][$source] ?? '';
     return $peer && $key !== '' && $accepted === hash('sha256', $key) ? $peer + ['key' => $key] : null;
 }
 
@@ -151,33 +153,48 @@ function geminiAdmin(): void
         $kind = (string) $row['kind'];
         $id = (int) $row['id'];
         $enabled = $row['preference']['enabled'];
-        $target = $kind === 'xray' ? $row['preference']['target'] : 0;
+        $target = $row['preference']['target'];
         $active = $row['report']['active'] ?? null;
         $capable = ($row['report']['relay'] ?? false) === true;
         if (!$row['live']) {
             $state = 'offline';
         } elseif (!is_bool($active) || ($target && !$capable)) {
             $state = 'upgrade';
-        } elseif ($kind === 'xray') {
+        } else {
             $reportedTarget = (int) ($row['report']['target'] ?? 0);
             $targetNode = $target ? ($nodes['xray-' . $target] ?? null) : null;
-            $ready = !$target || ($targetNode !== null && geminiReadyPeer($id, $row['preference']['key'], $targetNode));
+            $sourceToken = $kind === 'xray' ? (string) $id : geminiVpnToken($kind, $id);
+            $ready = !$target || ($targetNode !== null
+                && ($kind === 'xray' || ($targetNode['report']['relay_tokens'] ?? false) === true)
+                && geminiReadyPeer($sourceToken, $row['preference']['key'], $targetNode));
             $state = $enabled ? ($active && $ready && $target === $reportedTarget ? 'active' : 'pending')
                 : ($active ? 'pending' : 'off');
-        } else {
-            $state = $enabled ? ($active ? 'active' : 'pending') : ($active ? 'pending' : 'off');
         }
         $service = $kind === 'xray' ? 'Xray' : ($kind === 'ovpn' ? 'OpenVPN' : 'WireGuard');
         $label = $row['name'] . ' #' . $id . ($kind === 'xray' ? '' : ' · ' . $service);
+        $egress = $kind === 'xray' && geminiEndpoint($row) !== null;
         $servers[] = ['key' => $key, 'kind' => $kind, 'id' => $id, 'name' => $row['name'],
             'label' => $label, 'service' => $service, 'enabled' => $enabled, 'state' => $state,
             'target' => $target, 'capable' => $capable,
-            'egress' => $kind === 'xray' && geminiEndpoint($row) !== null];
+            'egress' => $egress,
+            'vpn_egress' => $egress && ($row['report']['relay_tokens'] ?? false) === true];
     }
     if (empty($_SESSION['patch_csrf'])) {
         $_SESSION['patch_csrf'] = bin2hex(random_bytes(24));
     }
     done(['servers' => $servers, 'token' => $_SESSION['patch_csrf']]);
+}
+
+function geminiRelayKey(array $previous, int $target): string
+{
+    $key = $target === $previous['target'] ? $previous['key'] : '';
+    if ($key !== '') {
+        return $key;
+    }
+    $bytes = random_bytes(16);
+    $bytes[6] = chr((ord($bytes[6]) & 15) | 64);
+    $bytes[8] = chr((ord($bytes[8]) & 63) | 128);
+    return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
 }
 
 function geminiSave(): void
@@ -202,41 +219,29 @@ function geminiSave(): void
         fail('unknown server');
     }
     $enabled = $enabled === '1';
-    if ($kind !== 'xray') {
-        $target = filter_var($_POST['target'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
-        if ($target === false || $target !== 0) {
-            fail('VPN servers use their own IPv4 exit; relay is only available for Xray servers');
-        }
-        putSetting('gemini_ipv4_' . $kind . '_' . $id, $enabled ? '1' : '0');
-        done(['id' => $key, 'enabled' => $enabled, 'target' => 0]);
-    }
     $previous = $nodes[$key]['preference'];
     $target = filter_var($_POST['target'] ?? $previous['target'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
-    if ($target === false || $target === $id || ($target && !isset($nodes['xray-' . $target]))) {
+    if ($target === false || ($kind === 'xray' && $target === $id)
+        || ($target && !isset($nodes['xray-' . $target]))) {
         fail('invalid Gemini exit');
     }
-    if ($target && $enabled && (($nodes[$key]['report']['relay'] ?? false) !== true
-        || ((!$previous['enabled'] || $previous['target'] !== $target)
-            && !geminiEndpoint($nodes['xray-' . $target])))) {
-        fail('Gemini relay requires compatible agents and an available exit');
-    }
-    $relayKey = '';
     if ($target && $enabled) {
-        $relayKey = $target === $previous['target'] ? $previous['key'] : '';
-        if ($relayKey === '') {
-            $bytes = random_bytes(16);
-            $bytes[6] = chr((ord($bytes[6]) & 15) | 64);
-            $bytes[8] = chr((ord($bytes[8]) & 63) | 128);
-            $relayKey = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+        $targetNode = $nodes['xray-' . $target];
+        $usableTarget = geminiEndpoint($targetNode) !== null
+            && ($kind === 'xray' || ($targetNode['report']['relay_tokens'] ?? false) === true);
+        if (($nodes[$key]['report']['relay'] ?? false) !== true || !$usableTarget) {
+            fail('Gemini relay requires compatible agents and an available exit');
         }
     }
-    putSetting('gemini_ipv4_' . $id,
-        $target ? json_encode(['enabled' => $enabled, 'target' => $target, 'key' => $relayKey]) : ($enabled ? '1' : '0'));
+    $relayKey = ($target && $enabled) ? geminiRelayKey($previous, $target) : '';
+    $setting = $kind === 'xray' ? 'gemini_ipv4_' . $id : 'gemini_ipv4_' . $kind . '_' . $id;
+    putSetting($setting, $target ? json_encode(['enabled' => $enabled, 'target' => $target, 'key' => $relayKey])
+        : ($enabled ? '1' : '0'));
     done(['id' => $key, 'enabled' => $enabled, 'target' => $target]);
 }
 
 /** OpenVPN/WireGuard node heartbeat: stores what the agent has applied and
- * answers whether Gemini IPv4 filtering should be on. */
+ * answers whether Gemini IPv4 filtering or an Xray relay should be used. */
 function geminiVpnHeartbeat(string $kind, int $nodeId, array $body): void
 {
     if (!in_array($kind, ['ovpn', 'wg'], true)) {
@@ -244,20 +249,36 @@ function geminiVpnHeartbeat(string $kind, int $nodeId, array $body): void
     }
     $active = ($body['active'] ?? false) === true;
     $relay = ($body['relay'] ?? false) === true;
+    $appliedTarget = filter_var($body['target'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    $appliedTarget = $appliedTarget === false ? 0 : (int) $appliedTarget;
     $name = 'gemini_report_' . $kind . '_' . $nodeId;
     $current = json_decode((string) geminiSetting($name), true);
     if (!is_array($current) || ($current['active'] ?? null) !== $active
-        || ($current['relay'] ?? null) !== $relay || time() - (int) ($current['at'] ?? 0) > 120) {
+        || ($current['relay'] ?? null) !== $relay || (int) ($current['target'] ?? 0) !== $appliedTarget
+        || time() - (int) ($current['at'] ?? 0) > 120) {
         putSetting($name, json_encode([
             'active' => $active,
             'relay' => $relay,
-            'target' => 0,
+            'target' => $appliedTarget,
             'at' => time(),
         ]));
     }
     $preference = geminiPreference(geminiSetting('gemini_ipv4_' . $kind . '_' . $nodeId));
+    $enabled = $preference['enabled'];
+    $target = $enabled ? $preference['target'] : 0;
+    $peer = null;
+    if ($enabled && $target) {
+        $nodes = geminiNodes();
+        $targetNode = $nodes['xray-' . $target] ?? null;
+        if ($targetNode) {
+            $peer = geminiReadyPeer(geminiVpnToken($kind, $nodeId), $preference['key'], $targetNode);
+        }
+    }
     done(['gemini' => [
-        'enabled' => $preference['enabled'] && $preference['target'] === 0 && $preference['key'] === '',
+        'enabled' => $enabled,
+        'target' => $target,
+        'direct' => $enabled && !$target,
         'domains' => geminiDomains(),
+        'peer' => $peer,
     ]]);
 }
