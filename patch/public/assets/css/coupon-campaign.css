@@ -77,10 +77,11 @@
   height: 2.2rem;
   border-radius: .7rem;
   background: #ffffff29;
-  font-size: 1.15rem;
+  color: var(--offer-accent);
   line-height: 1;
   box-shadow: inset 0 1px 0 #ffffff45;
 }
+.offer-icon svg { display: block; width: 64%; height: 64%; filter: drop-shadow(0 1px 1px #0003); }
 .offer-corner-copy { min-width: 0; }
 .offer-corner strong {
   display: block;

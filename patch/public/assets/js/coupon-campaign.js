@@ -8,7 +8,14 @@
   const close = dialog.querySelector('.offer-close');
   const template = root.querySelector('template');
   const list = dialog.querySelector('.offer-list');
-  const icons = {classic: '🎟️', black_friday: '🛍️', nowruz: '🌱', yalda: '🍉', christmas: '🎄'};
+  const svg = inner => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + inner + '</svg>';
+  const icons = {
+    classic: svg('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><path d="m9.5 15.5 5-7"/><circle cx="10.2" cy="10.2" r="1" fill="currentColor" stroke="none"/><circle cx="13.8" cy="13.8" r="1" fill="currentColor" stroke="none"/>'),
+    black_friday: svg('<path d="M5.5 8h13l1.1 12H4.4L5.5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/><path d="M12 11.4 12.8 13l1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2.8-1.6Z" fill="currentColor" stroke="none"/>'),
+    nowruz: svg('<path d="M12 21v-8.5"/><path d="M12 13.5c.2-3.6 2.8-6.2 6.5-6.3.1 3.7-2.5 6.3-6.5 6.3Z"/><path d="M12 16.5c-.1-2.9-2.2-5-5.2-5.1-.1 2.9 2 5 5.2 5.1Z"/>'),
+    yalda: svg('<path d="M19.5 14.8A8.5 8.5 0 0 1 9.2 4.5a7.5 7.5 0 1 0 10.3 10.3Z"/><path d="M17.5 4.2v2.6M16.2 5.5h2.6"/><path d="M21 8.5V10M20.2 9.3h1.6"/>'),
+    christmas: svg('<path d="M12 3 7.5 9.5h2.4L6 14.5h3.4L5.5 19h13l-3.9-4.5H18l-3.9-5h2.4L12 3Z"/><path d="M12 19v2"/>'),
+  };
   const page = location.pathname.replace(/\/$/, '');
   const url = new URL(location.href);
   let linked = url.searchParams.get('offer');
@@ -93,7 +100,7 @@
 
   function theme(element, offer) {
     element.dataset.offerTheme = offer.theme;
-    element.querySelector('.offer-icon').textContent = icons[offer.theme] || icons.classic;
+    element.querySelector('.offer-icon').innerHTML = icons[offer.theme] || icons.classic;
   }
 
   function render() {

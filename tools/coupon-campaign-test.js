@@ -198,6 +198,7 @@ async function run(offers, locale = 'fa_IR') {
   };
   const fa = await run([offer], 'fa_IR');
   assert.equal(fa.root.hidden, false);
+  assert.ok(fa.corner.querySelector('.offer-icon').innerHTML.includes('<svg viewBox="0 0 24 24"'));
   assert.equal(fa.title.textContent, '۶۰٪ تخفیف ویژه');
   assert.equal(fa.urgent.textContent, 'فرصت محدود');
   assert.match(fa.cornerClock.textContent, /^[۰-۹]+:[۰-۹]{2}:[۰-۹]{2}$/);
