@@ -63,7 +63,7 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.8"
+VERSION = "1.5.9"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
 GEMINI_RELAY_USER = "gemini-egress-"
@@ -170,6 +170,8 @@ CERT_CHECK = 12 * 3600
 CERT_RETRY = 600
 # Xray restarts caused by API failures, at most one per this many seconds
 RESTART_BACKOFF = 60
+# how often the exit and Gemini handshake is polled, even inside a long sync interval
+EXIT_POLL = 10
 
 TRANSPORTS = {
     "ws": "ws", "websocket": "ws",
@@ -1430,6 +1432,8 @@ class Agent:
         self.gemini_routes = {as_int(k): as_obj(v) for k, v in as_obj(self.state.get("gemini_routes")).items()}
         self.gemini_accepted = {}
         self.gemini_outbounds = set()
+        self.gemini_peers = {}
+        self.gemini_relay_clients = {}
         self.warp = WarpWorker(self.conf.get("warp_blocked_ips"))
         self.warp_wants = {as_int(k): bool(v) for k, v in (self.state.get("warp_wants") or {}).items()}
         self.warp.wanted = any(self.warp_wants.values())
@@ -1810,7 +1814,11 @@ class Agent:
             outbound = GEMINI_OUTBOUND
             if target:
                 tag = gemini_relay_tag(node_id, target)
-                outbound = tag if route.get("peer") and tag in gemini_outbounds else "block"
+                # Wait for the destination to acknowledge the route before
+                # changing this server's traffic; the normal exit keeps working.
+                if not route.get("peer") or tag not in gemini_outbounds:
+                    continue
+                outbound = tag
             rules.append({"ruleTag": GEMINI_RULE_PREFIX + str(node_id), "inboundTag": [spec["tag"]],
                           "domain": GEMINI_DOMAIN_RULE, "outboundTag": outbound})
         return rules
@@ -2141,7 +2149,8 @@ class Agent:
         policy.update({"statsUserUplink": True, "statsUserDownlink": True, "statsUserOnline": True})
 
         inbounds, outbounds = [], [self.freedom("direct"), {"tag": "block", "protocol": "blackhole"}]
-        levels = {"0": policy}
+        levels = {"0": policy,
+                  "1": {"statsUserUplink": False, "statsUserDownlink": False, "statsUserOnline": False}}
         outbounds.append({"tag": "adguard-dns", "protocol": "freedom",
                           "settings": {"redirect": "127.0.0.1:55353"}})
         outbounds.append({"tag": GEMINI_OUTBOUND, "protocol": "freedom",
@@ -2160,7 +2169,6 @@ class Agent:
                 if gemini_profile and variant["tag"] == gemini_profile["tag"]:
                     relay_clients = self.gemini_clients(node_id)
                     if relay_clients:
-                        levels["1"] = {"statsUserUplink": False, "statsUserDownlink": False, "statsUserOnline": False}
                         inbound_clients.extend(dict(client, flow=spec["flow"]) if spec["flow"] else client
                                                for client in relay_clients)
                 inbounds.append(build_inbound(variant, inbound_clients, self.certs.get(node_id), fallbacks,
@@ -2218,14 +2226,18 @@ class Agent:
         self.exit_tags = exit_tags_of(config["outbounds"])
         self.adguard_applied = {int(r["ruleTag"].split("-n")[1]) for r in config["routing"]["rules"] if r.get("ruleTag", "").startswith("adguard-n")}
         self.gemini_disk = self.gemini_nodes(config["routing"]["rules"])
-        self.gemini_outbounds = {out["tag"] for out in config["outbounds"] if out.get("tag", "").startswith(GEMINI_RELAY_TAG)}
+        self.gemini_peers = {out["tag"]: out for out in config["outbounds"]
+                             if out.get("tag", "").startswith(GEMINI_RELAY_TAG)}
+        self.gemini_outbounds = set(self.gemini_peers)
         self.gemini_accepted = {}
+        self.gemini_relay_clients = {}
         for inbound in config["inbounds"]:
             for client in inbound["settings"].get("clients", []):
                 email = client.get("email", "")
                 if email.startswith(GEMINI_RELAY_USER):
                     target, source = email[len(GEMINI_RELAY_USER):].split("-", 1)
                     self.gemini_accepted.setdefault(int(target), {})[source] = hashlib.sha256(client["id"].encode()).hexdigest()
+                    self.gemini_relay_clients.setdefault(int(target), {})[source] = client["id"]
 
     # --------------------------------------------------------------- sync
 
@@ -2281,10 +2293,9 @@ class Agent:
         self.state["exit_current"] = {str(k): [v[0], v[1]] for k, v in new_exits.items()}
         panel_fp = fingerprint({"specs": new_specs, "certs": {str(k): list(self.certs.get(k) or []) for k in new_specs},
                                 "exits": {str(k): v[0] for k, v in new_exits.items()},
-                                "adguard": self.adguard_rules(new_specs),
-                                "gemini_relays": {i: r for i, r in self.gemini_routes.items()
-                                                   if i in new_specs and (r.get("peer") or r.get("clients"))}})
+                                "adguard": self.adguard_rules(new_specs)})
         restarted_elsewhere = self.xray_identity is not None and self.xray_ident() != self.xray_identity
+        relays_ok, relays_changed, relays_restart = True, False, False
 
         if first or panel_fp != self.applied_fp or not self.xray_active():
             self.applied_fp = panel_fp
@@ -2295,11 +2306,16 @@ class Agent:
                 self.pushed_rules = None
                 self.xray_identity = self.xray_ident()
             self.apply_users(new_clients, sub_rows)
+            relays_ok, relays_changed, relays_restart = self.apply_gemini_relays()
         self.limits = new_limits
         gemini_wanted = self.gemini_nodes(self.gemini_rules())
-        if gemini_wanted != self.gemini_applied or (gemini_wanted and restarted_elsewhere):
+        if relays_restart:
+            self.applied_fp = None
+        if gemini_wanted != self.gemini_applied or relays_changed or (gemini_wanted and restarted_elsewhere):
             self.push_rules()
-        if gemini_wanted == self.gemini_applied and gemini_wanted != self.gemini_disk:
+        if relays_ok and relays_changed and self.pushed_rules is not None:
+            self.write_config(self.build_config())
+        elif gemini_wanted == self.gemini_applied and gemini_wanted != self.gemini_disk:
             self.write_config(self.build_config())
 
     def apply_full(self, specs, clients, sub_rows, first):
@@ -2448,6 +2464,122 @@ class Agent:
             return
         for start in range(0, len(emails), 500):
             self.api("rmu", "-tag=" + spec["tag"], *emails[start:start + 500], timeout=60)
+
+    def add_outbounds(self, outbounds):
+        handle, path = tempfile.mkstemp(prefix="ado-", suffix=".json")
+        try:
+            with os.fdopen(handle, "w") as out:
+                json.dump({"outbounds": outbounds}, out, ensure_ascii=False)
+            self.api("ado", path, timeout=60)
+        finally:
+            os.unlink(path)
+
+    def remove_outbounds(self, tags):
+        self.api("rmo", *tags, timeout=60)
+
+    def add_relay_client(self, spec, client):
+        inbound = build_inbound(spec, [client], self.certs.get(spec["id"]))
+        handle, path = tempfile.mkstemp(prefix="adu-", suffix=".json")
+        try:
+            with os.fdopen(handle, "w") as out:
+                json.dump({"inbounds": [inbound]}, out, ensure_ascii=False)
+            output = self.api("adu", path, timeout=60)
+        finally:
+            os.unlink(path)
+        if not re.search(r"Added [1-9]\d* user", output):
+            raise XrayError("adding the Gemini relay client failed: "
+                            + (short_error(output) or "no user added"))
+
+    def remove_relay_client(self, spec, email):
+        self.api("rmu", "-tag=" + spec["tag"], email, timeout=30)
+
+    def apply_gemini_relays(self):
+        """Add or remove relay outbounds and egress credentials in place with
+        Xray's API, then publish the guarded rules. Returns (ok, changed,
+        needs_restart) so a handshake never restarts the proxy."""
+        peers = {}
+        for node_id in sorted(self.specs):
+            route = self.gemini_routes.get(node_id, {})
+            target = as_int(route.get("target"))
+            peer = route.get("peer")
+            if target and isinstance(peer, dict):
+                outbound = gemini_peer_outbound(node_id, target, peer)
+                peers[outbound["tag"]] = outbound
+        clients = {}
+        for node_id in sorted(self.specs):
+            for client in self.gemini_clients(node_id):
+                source = client["email"][len(GEMINI_RELAY_USER):].split("-", 1)[1]
+                clients.setdefault(node_id, {})[source] = client
+        changed = False
+        for tag, outbound in peers.items():
+            old = self.gemini_peers.get(tag)
+            if old == outbound:
+                continue
+            if old is not None:
+                return False, False, True
+            try:
+                self.add_outbounds([outbound])
+            except XrayError as error:
+                log("could not add the Gemini relay outbound: %s" % error)
+                return False, changed, False
+            self.gemini_peers[tag] = outbound
+            self.gemini_outbounds.add(tag)
+            changed = True
+        for target in sorted(self.gemini_relay_clients):
+            spec = self.specs.get(target)
+            variant = gemini_listener(spec) if spec and self.certs.get(target) else None
+            applied = self.gemini_relay_clients.get(target, {})
+            wanted = clients.get(target, {})
+            for source in sorted(applied):
+                if source in wanted and applied[source] == wanted[source]["id"]:
+                    continue
+                if not variant:
+                    return False, changed, False
+                try:
+                    self.remove_relay_client(variant, "%s%d-%s" % (GEMINI_RELAY_USER, target, source))
+                except XrayError as error:
+                    log("could not remove the Gemini relay client: %s" % error)
+                    return False, changed, False
+                applied.pop(source, None)
+                self.gemini_accepted.get(target, {}).pop(source, None)
+                changed = True
+        adding = any(applied.get(source) != client["id"]
+                     for target, wanted in clients.items()
+                     for source, client in wanted.items()
+                     for applied in [self.gemini_relay_clients.get(target, {})])
+        stale = [tag for tag in self.gemini_peers if tag not in peers]
+        if changed or adding or stale:
+            self.push_rules()
+            if self.pushed_rules is None:
+                return False, changed, False
+        for target, wanted in sorted(clients.items()):
+            spec = self.specs.get(target)
+            variant = gemini_listener(spec) if spec and self.certs.get(target) else None
+            applied = self.gemini_relay_clients.setdefault(target, {})
+            for source, client in sorted(wanted.items()):
+                if applied.get(source) == client["id"]:
+                    continue
+                if not variant:
+                    return False, changed, False
+                try:
+                    self.add_relay_client(variant, client)
+                except XrayError as error:
+                    log("could not add the Gemini relay client: %s" % error)
+                    return False, changed, False
+                applied[source] = client["id"]
+                self.gemini_accepted.setdefault(target, {})[source] = hashlib.sha256(client["id"].encode()).hexdigest()
+                changed = True
+        if stale:
+            try:
+                self.remove_outbounds(stale)
+            except XrayError as error:
+                log("could not remove the Gemini relay outbound: %s" % error)
+                return False, changed, False
+            for tag in stale:
+                self.gemini_peers.pop(tag, None)
+                self.gemini_outbounds.discard(tag)
+            changed = True
+        return True, changed, False
 
     def relay_add(self, spec, emails, rows):
         outbounds = []
@@ -2838,15 +2970,24 @@ class Agent:
         next_limit = now + self.conf["limit_interval"]
         next_online = now  # presence is independent of the slower panel/user sync
         next_cert = now + CERT_CHECK
+        poll = min(self.conf["interval"], EXIT_POLL)
+        next_exit = now + poll
         while self.running:
             now = time.time()
             if now >= next_sync:
                 next_sync = now + self.conf["interval"]
+                next_exit = now + poll
                 self.guard("exit locations", self.torexit_sync)
                 self.guard("sync", self.sync)
                 self.guard("traffic report", self.report_traffic)
                 self.write_status()
                 next_limit = time.time() + self.conf["limit_interval"]
+            elif now >= next_exit:
+                next_exit = now + poll
+                before = fingerprint([self.gemini_wants, self.gemini_routes])
+                self.guard("exit locations", self.torexit_sync)
+                if fingerprint([self.gemini_wants, self.gemini_routes]) != before:
+                    next_sync = now
             elif now >= next_limit:
                 next_limit = now + self.conf["limit_interval"]
                 if any(self.limits.values()):

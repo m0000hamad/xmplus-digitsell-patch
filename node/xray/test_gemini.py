@@ -38,7 +38,145 @@ class GeminiTests(unittest.TestCase):
         self.assertEqual(outbound['streamSettings']['tlsSettings'], {'serverName': 'example.test'})
         self.assertEqual(outbound['streamSettings']['wsSettings'], {'path': '/relay'})
         instance.gemini_routes[59].pop('peer')
-        self.assertEqual(instance.gemini_rules()[-1]['outboundTag'], 'block')
+        self.assertFalse(any(rule['ruleTag'] == 'gemini-ipv4-n59' for rule in instance.gemini_rules()))
+        self.assertEqual(instance.gemini_rules()[-1]['ruleTag'], 'gemini-ipv4-n58')
+
+    def test_relay_outbound_is_added_and_removed_hot_without_blocking(self):
+        instance = agent.Agent.__new__(agent.Agent)
+        instance.conf = {}
+        instance.specs = {
+            25: {'tag': 'n25', 'rules': [], 'relay': False, 'send_through': ''},
+            58: {'tag': 'n58', 'rules': [], 'relay': False, 'send_through': ''},
+        }
+        instance.certs = {}
+        instance.clients = {}
+        instance.subs = {}
+        instance.exit_tags = set()
+        instance.blocked = {}
+        instance.pushed_rules = None
+        instance.gemini_applied = set()
+        instance.gemini_wants = {25: True}
+        key = '2aa63d84-056d-40c3-8db7-053011b4d081'
+        peer = {'address': '8.8.8.8', 'port': 443, 'serverName': 'example.test',
+                'network': 'ws', 'path': '/relay', 'key': key}
+        instance.gemini_routes = {25: {'target': 58, 'peer': peer}}
+        instance.gemini_peers = {}
+        instance.gemini_outbounds = set()
+        instance.gemini_relay_clients = {}
+        instance.gemini_accepted = {}
+        calls = {'ado': [], 'rmo': [], 'rules': []}
+
+        def api(command, *args, **kwargs):
+            if command == 'ado':
+                payload = json.loads(Path(args[0]).read_text())
+                calls['ado'].extend(out['tag'] for out in payload['outbounds'])
+            elif command == 'rmo':
+                calls['rmo'].extend(args)
+            elif command == 'adrules':
+                calls['rules'] = json.loads(Path(args[0]).read_text())['routing']['rules']
+            else:
+                raise AssertionError(command)
+            return 'ok'
+
+        instance.api = Mock(side_effect=api)
+        ok, changed, restart = instance.apply_gemini_relays()
+        tag = agent.gemini_relay_tag(25, 58)
+        self.assertTrue(ok and changed and not restart)
+        self.assertEqual(calls['ado'], [tag])
+        self.assertEqual(instance.gemini_outbounds, {tag})
+        self.assertEqual(instance.gemini_applied, {25})
+        source = next(rule for rule in calls['rules'] if rule['ruleTag'] == 'gemini-ipv4-n25')
+        self.assertEqual(source['outboundTag'], tag)
+
+        instance.gemini_routes = {25: {'target': 58}}
+        ok, changed, restart = instance.apply_gemini_relays()
+        self.assertTrue(ok and changed and not restart)
+        self.assertEqual(calls['rmo'], [tag])
+        self.assertEqual(instance.gemini_outbounds, set())
+        self.assertFalse(any(rule['ruleTag'] == 'gemini-ipv4-n25' for rule in calls['rules']))
+        self.assertEqual(instance.gemini_applied, set())
+
+    def test_relay_client_is_added_hot_after_guarded_rules_and_removed(self):
+        instance = agent.Agent.__new__(agent.Agent)
+        instance.conf = {}
+        instance.specs = {
+            58: {'tag': 'n58', 'port': '443', 'type': 'vless', 'security': 'tls', 'certmode': 'http',
+                 'proxy_protocol': False, 'network': 'ws', 'net': {'path': '/openai', 'host': 's2.test'},
+                 'flow': '', 'rules': [], 'relay': False, 'send_through': ''},
+        }
+        instance.certs = {58: ('/tmp/cert.pem', '/tmp/key.pem')}
+        instance.clients = {}
+        instance.subs = {}
+        instance.exit_tags = set()
+        instance.blocked = {}
+        instance.pushed_rules = None
+        instance.gemini_applied = set()
+        instance.gemini_wants = {58: True}
+        instance.gemini_routes = {}
+        instance.gemini_peers = {}
+        instance.gemini_outbounds = set()
+        instance.gemini_relay_clients = {}
+        instance.gemini_accepted = {}
+        events = []
+        instance.add_relay_client = Mock(side_effect=lambda spec, client: events.append(('add', client['email'])))
+        instance.remove_relay_client = Mock(side_effect=lambda spec, email: events.append(('remove', email)))
+
+        def api(command, *args, **kwargs):
+            if command == 'adrules':
+                rules = json.loads(Path(args[0]).read_text())['routing']['rules']
+                events.append(('rules', [rule['ruleTag'] for rule in rules]))
+            elif command == 'rmu':
+                events.append(('rmu', args))
+            else:
+                raise AssertionError(command)
+            return 'ok'
+
+        instance.api = Mock(side_effect=api)
+        key = '2aa63d84-056d-40c3-8db7-053011b4d081'
+        instance.gemini_routes = {58: {'clients': {'25': key}}}
+        ok, changed, restart = instance.apply_gemini_relays()
+        self.assertTrue(ok and changed and not restart)
+        self.assertEqual(events[0][0], 'rules')
+        self.assertIn('gemini-egress-allow', events[0][1])
+        self.assertEqual(events[1], ('add', 'gemini-egress-58-25'))
+        self.assertEqual(instance.gemini_accepted, {58: {'25': agent.hashlib.sha256(key.encode()).hexdigest()}})
+
+        events.clear()
+        instance.gemini_routes = {58: {}}
+        ok, changed, restart = instance.apply_gemini_relays()
+        self.assertTrue(ok and changed and not restart)
+        self.assertEqual(events[0], ('remove', 'gemini-egress-58-25'))
+        self.assertEqual(instance.gemini_accepted, {58: {}})
+        self.assertEqual(events[1][0], 'rules')
+        self.assertNotIn('gemini-egress-allow', events[1][1])
+
+    def test_relay_client_waits_when_rules_cannot_be_published(self):
+        instance = agent.Agent.__new__(agent.Agent)
+        instance.conf = {}
+        instance.specs = {
+            58: {'tag': 'n58', 'port': '443', 'type': 'vless', 'security': 'tls', 'certmode': 'http',
+                 'proxy_protocol': False, 'network': 'ws', 'net': {'path': '/openai'},
+                 'flow': '', 'rules': [], 'relay': False, 'send_through': ''},
+        }
+        instance.certs = {58: ('/tmp/cert.pem', '/tmp/key.pem')}
+        instance.clients = {}
+        instance.subs = {}
+        instance.exit_tags = set()
+        instance.blocked = {}
+        instance.pushed_rules = None
+        instance.gemini_applied = set()
+        instance.gemini_wants = {58: True}
+        instance.gemini_routes = {58: {'clients': {'25': '2aa63d84-056d-40c3-8db7-053011b4d081'}}}
+        instance.gemini_peers = {}
+        instance.gemini_outbounds = set()
+        instance.gemini_relay_clients = {}
+        instance.gemini_accepted = {}
+        instance.add_relay_client = Mock()
+        instance.api = Mock(side_effect=agent.XrayError('unavailable'))
+        ok, changed, restart = instance.apply_gemini_relays()
+        self.assertFalse(ok)
+        self.assertFalse(restart)
+        instance.add_relay_client.assert_not_called()
 
     def test_egress_does_not_count_relay_bytes_as_customer_traffic(self):
         instance = agent.Agent.__new__(agent.Agent)
