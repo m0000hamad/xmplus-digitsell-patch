@@ -1,3 +1,7 @@
+## 1.41.5 - Temporary admin-only migration test notice
+
+The web test notice expires automatically and is independent of migration state. The private Telegram test uses the same admin transport as production alerts.
+
 ## 1.41.4 - Five-minute minimum migration observation
 
 Use the greater of five minutes and the observed DNS TTL. Includes the source-deleted close action from 1.41.3. Published fcda9ea to main, matched all installed hashes and authenticated installed/latest 1.41.4. Closed the S2 watch through the guarded action after both destination reports and DNS passed. Only the watch records were removed. Login returned HTTP 200.

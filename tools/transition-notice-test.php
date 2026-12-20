@@ -3,6 +3,11 @@ declare(strict_types=1);
 require __DIR__.'/node-transition-test.php';
 require_once __DIR__.'/../patch/app/Patch/TransitionNotice.php';
 $now=50000;
+$db->exec("CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)");
+$db->exec("INSERT INTO settings VALUES ('transition_notice_test','50100')");
+onlineCheck(transitionNotices($db,$now)[0]['key']==='test-50100','missing test notice');
+onlineCheck(transitionNotices($db,50100)===[],'test notice should expire');
+$db->exec("DELETE FROM settings");
 $s=['boot'=>1000,'confirmed'=>2000,'quiet'=>41000,'ttl'=>300,'approved'=>$now,
     'old'=>['count'=>0,'at'=>$now,'since'=>100,'healthy'=>true],
     'new'=>['count'=>2,'at'=>$now,'since'=>500,'healthy'=>true,'used'=>45000]];

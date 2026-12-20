@@ -1,7 +1,7 @@
 {
-    "version": "1.41.4",
+    "version": "1.41.5",
     "released": "2026-12-20",
-    "notes": "کاهش حداقل پایش به پنج دقیقه و پایان پایش پس از حذف مبدأ.",
+    "notes": "پشتیبانی از اعلان آزمایشی موقت در پنل مدیر.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -116,7 +116,7 @@
         "app/Patch/TorExit.php": "cba1d8792fc170cf10a9a1c2f21ccbee9bfb5bc37a03849bb54db611be78477b",
         "app/Patch/TrafficUsage.php": "3c2b4a8a65c32db661e5e976dad6b726684e4a1c58e0b8358eb6825c000e4078",
         "app/Patch/TransitionAdmin.php": "98a90d07f45aaf50f31285e87dd2884b7f0a6dd03a756bf773060982933e2772",
-        "app/Patch/TransitionNotice.php": "3b522162b046d99002f1574f0bf0164693753d092d25064e6c9a698d10968e38",
+        "app/Patch/TransitionNotice.php": "1729e39e63379350c4671bb6bee54da388b6c0adb26960f2751142932086dce9",
         "app/Patch/Vpn.php": "84537cc089ed25c76089b0f9b91d6129e424efb3f29d19506a4a9934d0fdd6ea",
         "app/Patch/Warp.php": "9f71f26f505362790b93d3c157149fca03712f671bfb286cfe8c4e6b7548e316",
         "app/Patch/Wg.php": "f9922c66eb45be8109ed6886d443366e3dd9849e035cd0425b6d40287d888ce4",

@@ -39,11 +39,21 @@ function transitionNoticeGroups(PDO $pdo): array
 function transitionNotices(PDO $pdo, int $now): array
 {
     $out=[];
+    $test = $pdo->query("SELECT value FROM settings WHERE name='transition_notice_test'")->fetchColumn();
+    $expires = (int)$test;
+    if ($expires > $now && $expires <= $now + 900) {
+        $out[] = ['key'=>'test-'.$expires,'text'=>transitionNoticeTestText(),'sent'=>false];
+    }
     foreach (transitionNoticeGroups($pdo) as $rows) {
         $notice=transitionNotice($rows,$now);
         if ($notice) $out[]=$notice;
     }
     return $out;
+}
+
+function transitionNoticeTestText(): string
+{
+    return '🧪 آزمایشی — اعلان پایش انتقال دیجیتسل. این پیام مجوز خاموش‌کردن سرور نیست.';
 }
 
 function transitionSendPrivate(PDO $pdo, string $text): bool
