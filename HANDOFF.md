@@ -1,3 +1,9 @@
+## 1.41.10 - More persuasive coupon campaign banner copy
+
+The corner campaign button and offer tickets now lead with the coupon's actual percentage (`۶۰٪ تخفیف ویژه` in Persian, `60% OFF` in English, `60% 特别优惠` in Chinese) and keep the admin campaign title as the ticket subtitle. A localized "فرصت محدود" / "Limited time" indicator with reduced-motion handling highlights the deadline. The popup heading, CTA and inviter commission link are localized; offers without a percentage still fall back to the configured title. No schema, campaign data or Telegram announcement changed.
+
+Node syntax, the DOM test `tools/coupon-campaign-test.js` (Persian and English headline, urgency, subtitle, localized referral and fallback), PHP lint and the existing guard/announcement tests passed. `manifest.json` 1.41.10 contains 248 verified checksums. Publication and live installation pending.
+
 ## 1.41.9 - Fix order trigger collation failure
 
 Native `orders` columns use utf8mb4_unicode_520_ci while `coupon` and the patch guard/referral tables use utf8mb4_unicode_ci. MySQL 5.7 evaluates the EXISTS subquery in `digitsell_guard_update` even when the coupon is empty, so every order UPDATE and INSERT raised error 1267; cancelling order 23887 (`WHOD2OKQHAG0CWR`, user a.zaghi1366@gmail.com) failed. Migration 045 drops and recreates the guard and referral INSERT/UPDATE triggers with an explicit utf8mb4_unicode_ci conversion of NEW.coupon; trigger logic and version gates are unchanged. The disposable mixed-collation MySQL fixture reproduced error 1267 on insert and update before the migration and passed update, insert, coupon guard block and referral payment checks after it. `tools/coupon-mysql-test.php` now uses the mixed collations and applies 045.

@@ -26,6 +26,17 @@
   const padded = new Intl.NumberFormat(locale, {minimumIntegerDigits: 2, useGrouping: false});
   const percent = new Intl.NumberFormat(locale, {style: 'percent', maximumFractionDigits: 2});
 
+  function headline(offer) {
+    if (typeof offer.percent === 'number' && offer.percent > 0 && root.dataset.headline) {
+      return root.dataset.headline.replace('{percent}', percent.format(offer.percent / 100));
+    }
+    return offer.title;
+  }
+
+  function phrase(template, value) {
+    return (template || '{rate}').replace('{rate}', value);
+  }
+
   function read(storage, key) {
     try { return window[storage].getItem(key); } catch (error) { return null; }
   }
@@ -102,7 +113,8 @@
       return;
     }
     theme(corner, featured);
-    corner.querySelector('strong').textContent = featured.title;
+    corner.querySelector('strong').textContent = headline(featured);
+    corner.querySelector('.offer-urgent').textContent = root.dataset.urgent || '';
     selectedLabel.hidden = !chosen;
     selectedLabel.textContent = root.dataset.applied;
     const count = corner.querySelector('.offer-count');
@@ -112,21 +124,21 @@
     visible.forEach(offer => {
       const card = template.content.firstElementChild.cloneNode(true);
       theme(card, offer);
-      card.querySelector('h3').textContent = offer.title;
-      const discount = card.querySelector('[data-offer-percent]');
-      if (discount && typeof offer.percent === 'number' && offer.percent > 0) {
-        discount.textContent = percent.format(offer.percent / 100);
-        discount.hidden = false;
-      }
+      const title = headline(offer);
+      card.querySelector('h3').textContent = title;
+      const subtitle = card.querySelector('.offer-subtitle');
+      const description = offer.title && offer.title !== title ? offer.title : '';
+      subtitle.textContent = description;
+      subtitle.hidden = !description;
       const button = card.querySelector('.offer-use');
-      if (offer.referral>0) {
-        const link=document.createElement('a');
-        link.href='/portal/affiliate#invite';
-        link.className='btn btn-light btn-sm';
-        link.textContent='دعوت دوستان • '+offer.referral+'٪ پورسانت کل اولین پرداخت با کد در مهلت طرح، بدون کارمزد';
+      if (offer.referral > 0) {
+        const link = document.createElement('a');
+        link.href = '/portal/affiliate#invite';
+        link.className = 'btn btn-light btn-sm';
+        link.textContent = phrase(root.dataset.referral, percent.format(offer.referral / 100));
         button.before(link);
       }
-      button.hidden=offer.eligible===false;
+      button.hidden = offer.eligible === false;
       button.textContent = root.dataset.use;
       button.addEventListener('click', () => select(offer));
       list.append(card);
