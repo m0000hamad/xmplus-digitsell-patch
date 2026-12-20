@@ -604,6 +604,7 @@ html[data-hs-theme="dark"] .pd-switch-state { color: #fcd34d; }
 	const buyButton = document.getElementById('plan-buy');
 	const couponInput = document.getElementById('coupon');
 	const couponFeedback = document.getElementById('coupon-feedback');
+	let explicitCoupon = false;
 	const redeem = document.getElementById('redeem');
 	const remove = document.getElementById('remove');
 
@@ -664,11 +665,12 @@ html[data-hs-theme="dark"] .pd-switch-state { color: #fcd34d; }
 				url: "/xmplus-patch.php?do=couponrules.check",
 				dataType: "json",
 				timeout: 10000,
-				data: { code: code },
+				data: { code: code, explicit: explicitCoupon ? 1 : 0 },
 				success: (data) => {
 					if (version !== quoteVersion) return;
 					if (!data.ok) rejectCoupon(type, couponFeedback.dataset.error);
-					else if (data.reason) rejectCoupon(type, couponFeedback.dataset.blocked);
+					else if (data.reason === 'review') rejectCoupon(type, 'این کد مخصوص اولین خرید است. برای بررسی، کد را دستی وارد کنید یا با پشتیبانی دیجیتسل تماس بگیرید.');
+                    else if (data.reason) rejectCoupon(type, couponFeedback.dataset.blocked);
 					else requestQuote(type, code, version);
 				},
 				error: (request, status) => {
@@ -732,12 +734,14 @@ html[data-hs-theme="dark"] .pd-switch-state { color: #fcd34d; }
 	redeem.addEventListener('click', function () {
 		if (window.clearCheckoutOffer) window.clearCheckoutOffer();
 		checkoutOffer = null;
-		requestedCoupon = couponInput.value.trim();
+		explicitCoupon = true;
+        requestedCoupon = couponInput.value.trim();
 		couponFeedback.textContent = '';
 		checkBill();
-	});
+        explicitCoupon = false;
+    });
 
-	window.setCheckoutOffer = function (offer) {
+    window.setCheckoutOffer = function (offer) {
 		checkoutOffer = offer;
 		couponInput.value = requestedCoupon = offer ? offer.code : '';
 		couponFeedback.textContent = '';

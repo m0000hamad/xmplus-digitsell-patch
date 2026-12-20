@@ -26,6 +26,7 @@ class CommissionJob
 		ini_set('memory_limit', '-1');
 
 		$this->createTable();
+        $this->directCampaigns();
 
 		$config = new ConfigProvider;
 		$last = (int) $config->get(self::WATERMARK);
@@ -43,12 +44,15 @@ class CommissionJob
 		$paid = 0;
 		$highest = $last;
 
-		foreach ($rows as $row) {
-			$highest = max($highest, (int) $row->id);
-
-			if ($this->credit($row)) {
-				$paid++;
-			}
+		$retry = false;
+        foreach ($rows as $row) {
+            try {
+                if ($this->credit($row)) $paid++;
+                if (!$retry) $highest = max($highest,(int)$row->id);
+            } catch (\Throwable $e) {
+                $retry = true;
+                error_log('Commission pending for affiliate '.(int)$row->id);
+            }
 		}
 
 		$config->set(self::WATERMARK, $highest);
@@ -70,19 +74,31 @@ class CommissionJob
 	 *
 	 * Every path is written to commission_log so the dashboard can show it.
 	 */
-	private function credit($row)
+	private function directCampaigns(): void
+    {
+        $rows=DB::connection('default')->select("SELECT p.orderid,p.inviter AS ref_by,p.amount AS ref_get,
+            p.buyer AS userid,u.username,o.packageid AS package_id,NULL AS id
+            FROM patch_referral_payment p JOIN orders o ON o.id=p.orderid AND o.status=1
+            JOIN user u ON u.id=p.buyer WHERE p.direct_pay=1 AND p.settled IS NULL AND p.amount>0 LIMIT 100");
+        foreach ($rows as $row) {
+            try { $this->credit($row,true); }
+            catch (\Throwable $e) { error_log('Pending campaign order '.(int)$row->orderid); }
+        }
+    }
+
+    private function credit($row, bool $direct=false)
 	{
 		$amount = (float) $row->ref_get;
 		$userid = (int) $row->ref_by;
 
-		if ($amount <= 0 || $userid <= 0) {
+		if ($amount < 0 || $userid <= 0) {
 			return false;
 		}
 
 		$already = DB::connection('default')->table('commission_log')
 			->where('affiliate_id', (int) $row->id)->exists();
 
-		if ($already) {
+		if (!$direct && $already) {
 			return false;
 		}
 
@@ -97,15 +113,51 @@ class CommissionJob
 		$connection->beginTransaction();
 
 		try {
-			if ($route === 'payout') {
+			$user=$connection->table('user')->where('id',$userid)->lockForUpdate()->first();
+            if (!$user) throw new \RuntimeException('Missing referrer');
+            $native = $direct ? 0.0 : $amount;
+            $campaign = null;
+            if ($direct) {
+                $campaign=$connection->table('patch_referral_payment')->where('orderid',$row->orderid)
+                    ->where('direct_pay',1)->whereNull('settled')->lockForUpdate()->first();
+                if (!$campaign) { $connection->rollBack(); return false; }
+            } else {
+                if ($connection->table('commission_log')->where('affiliate_id',$row->id)->exists()) {
+                    $connection->rollBack();
+                    return false;
+                }
+                // Native affiliate records have no guaranteed order ID. Only accept one matching purchase.
+                $date=$row->datetime??'';
+                $stamp=is_numeric($date) ? (int)$date : (int)strtotime((string)$date);
+                $orders=$connection->table('orders')->where('userid',$row->userid)->where('packageid',$row->package_id)
+                    ->where('status',1)->where('packagetype',2)->whereBetween('pay_date',[$stamp-120,$stamp+120])
+                    ->limit(2)->pluck('id');
+                if (count($orders)===1) {
+                    $campaign=$connection->table('patch_referral_payment')->where('orderid',$orders[0])
+                        ->where('inviter',$userid)->where('buyer',$row->userid)->where('direct_pay',0)
+                        ->whereNull('settled')->lockForUpdate()->first();
+                }
+            }
+            if (!$campaign && !$amount) { $connection->rollBack(); return false; }
+            if ($campaign) {
+                if ($native>0 && round((float)$user->payout_balance,2)<round($native,2)) {
+                    throw new \RuntimeException('Native credit not yet available for campaign settlement');
+                }
+                $amount=(float)$campaign->amount;
+                $connection->table('patch_referral_payment')->where('orderid',$campaign->orderid)
+                    ->update(['settled'=>time(),'affiliate_id'=>$row->id]);
+                if (!$direct) $connection->table('affiliate')->where('id',$row->id)->update(['ref_get'=>$amount]);
+            }
+            if ($route === 'payout') {
 				// the checkout already put it in payout_balance, leave it there
 				$destination = 'payout';
-				$balance = (float) $user->payout_balance;
+				$balance = round((float)$user->payout_balance + $amount - $native,2);
+                if ($campaign) $connection->table('user')->where('id',$userid)->update(['payout_balance'=>$balance]);
 			} elseif ($route === 'wallet' && $this->separateWallet()) {
 				// kept out of user.money: spendable on subscription plans only,
 				// through app/Patch/Payg.php (commission.apply)
 				$destination = 'wallet';
-				$pending = (float) $user->payout_balance - $amount;
+				$pending = (float) $user->payout_balance - $native;
 
 				$connection->table('user')->where('id', $userid)->update([
 					'payout_balance' => $pending > 0 ? $pending : 0,
@@ -124,7 +176,7 @@ class CommissionJob
 				$connection->table('commission_wallet_log')->insert([
 					'userid'        => $userid,
 					'kind'          => 'commission',
-					'ref'           => 'affiliate:' . (int) $row->id,
+					'ref'           => $direct ? 'campaign:'.$row->orderid : 'affiliate:' . (int) $row->id,
 					'amount'        => $amount,
 					'balance_after' => $balance,
 					'note'          => (string) $row->username,
@@ -134,7 +186,7 @@ class CommissionJob
 				// user.money: spendable anywhere in the panel
 				$destination = 'wallet';
 				$balance = (float) $user->money + $amount;
-				$pending = (float) $user->payout_balance - $amount;
+				$pending = (float) $user->payout_balance - $native;
 
 				$connection->table('user')->where('id', $userid)->update([
 					'money'          => $balance,
@@ -144,12 +196,12 @@ class CommissionJob
 
 			$connection->table('commission_log')->insert([
 				'userid'         => $userid,
-				'affiliate_id'   => (int) $row->id,
+				'affiliate_id'   => $direct ? null : (int) $row->id,
 				'amount'         => $amount,
 				'balance_after'  => $balance,
 				'buyer_username' => (string) $row->username,
 				'package_id'     => $row->package_id,
-				'source'         => 'affiliate',
+				'source'         => $campaign ? 'campaign' : 'affiliate',
 				'destination'    => $destination,
 				'seen'           => 0,
 				'datetime'       => time(),
@@ -158,7 +210,7 @@ class CommissionJob
 			$connection->commit();
 		} catch (\Throwable $e) {
 			$connection->rollBack();
-			return false;
+            throw $e;
 		}
 
 		return true;

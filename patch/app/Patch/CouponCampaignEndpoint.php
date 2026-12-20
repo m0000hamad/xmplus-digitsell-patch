@@ -28,12 +28,21 @@ try {
             }
             $coupon = CouponCampaigns::schedule($entry);
             if (CouponCampaigns::isActive($entry, $coupon, $now)) {
-                if ($eligibility->reasonForCode($coupon['code'], $uid) !== null) {
+                $eligible = $eligibility->reasonForCode($coupon['code'], $uid) === null;
+                if ($eligible && $eligibility->rule($coupon['id'])['fresh']) {
+                    $q=db()->prepare("SELECT EXISTS(SELECT 1 FROM orders WHERE userid=? AND status=1 AND packagetype=2)
+                        OR EXISTS(SELECT 1 FROM patch_cg_member WHERE uid=? AND stage>0)
+                        OR EXISTS(SELECT 1 FROM patch_cg_case WHERE uid=? AND outcome='pending')");
+                    $q->execute([$uid,$uid,$uid]);
+                    $eligible=!(bool)$q->fetchColumn();
+                }
+                if (!$eligible && empty($entry['referral'])) {
                     continue;
                 }
                 $offers[] = [
                     'id' => $id, 'title' => $entry['title'], 'theme' => $entry['theme'],
-                    'code' => $coupon['code'], 'start' => $coupon['start'], 'end' => $coupon['end'],
+                    'eligible'=>$eligible, 'referral'=>$entry['referral']??0,
+                    'code' => $eligible ? $coupon['code'] : '', 'start' => $coupon['start'], 'end' => $coupon['end'],
                     'percent' => $coupon['percentage'] ? $coupon['credit'] : null,
                 ];
             } elseif ($coupon && $coupon['enabled'] && $coupon['start'] > $now && $coupon['start'] < $coupon['end']) {
@@ -80,9 +89,14 @@ try {
     if ((!$coupon || $coupon['start'] <= 0 || $coupon['end'] <= $coupon['start']) && ($enabled || $id === '')) {
         done(['reason' => 'timed']);
     }
+    $rate = $_POST['referral'] ?? '0';
+    if (!is_string($rate) || !preg_match('/^\d{1,3}(?:\.\d{1,2})?$/D',$rate) || (float)$rate>100) done(['reason'=>'referral']);
+    $rate = (float)$rate;
+    if ($rate>0 && $enabled && (!$coupon || !$coupon['percentage'] || $coupon['credit']<=0
+        || !(new CouponEligibility(db()))->rule($coupon['id'])['fresh'])) done(['reason'=>'referral']);
     $new = $id === '';
     $id = $new ? bin2hex(random_bytes(12)) : $id;
-    $entries = CouponCampaigns::change(db(), static function (array $entries) use ($new, $id, $coupon, $couponId, $title, $theme, $enabled, $notify) {
+    $entries = CouponCampaigns::change(db(), static function (array $entries) use ($new, $id, $coupon, $couponId, $title, $theme, $enabled, $notify, $rate) {
         if (!$new && !isset($entries[$id])) {
             throw new RuntimeException('Unknown coupon campaign.');
         }
@@ -96,7 +110,16 @@ try {
             throw new RuntimeException('Coupon selection changed.');
         }
         $boundId = $coupon['id'] ?? $old['coupon_id'];
+        $now = time();
+        db()->prepare('UPDATE patch_referral_period SET ends=? WHERE coupon_id=? AND ends>?')->execute([$now,$boundId,$now]);
+        if ($enabled && $rate>0 && $coupon['end']>$now) {
+            db()->prepare('INSERT INTO patch_referral_period(coupon_id,starts,ends,bps) VALUES(?,?,?,?)')
+                ->execute([$boundId,$now,PHP_INT_MAX,(int)round($rate*100)]);
+        }
         $entries[$id] = [
+            'referral'=>$rate, 'ended'=>$old['ended']??null,
+            'announced_rate'=>$old['announced_rate']??0,
+            'announced_end'=>$old['announced_end']??0,
             'coupon_id' => $boundId,
             'code' => $coupon['code'] ?? $old['code'],
             'title' => trim($title),

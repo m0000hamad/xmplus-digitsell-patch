@@ -34,6 +34,7 @@ final class CouponCampaigns
             $query->execute([self::SETTING]);
             $stored = $query->fetchColumn();
             $current = self::read($stored === false ? null : (string) $stored);
+            $db->beginTransaction();
             $updated = $change($current);
             if ($current !== $updated) {
                 $value = json_encode($updated, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -41,7 +42,11 @@ final class CouponCampaigns
                     : 'UPDATE settings SET value = ? WHERE name = ?';
                 $db->prepare($sql)->execute([$value, self::SETTING]);
             }
+            $db->commit();
             return $updated;
+        } catch (\Throwable $error) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $error;
         } finally {
             $db->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
         }
@@ -100,6 +105,19 @@ final class CouponCampaigns
     public static function schedule(array $entry): ?array
     {
         return self::couponById((int) $entry['coupon_id']);
+    }
+
+    public static function announcement(array $entry, ?array $coupon, int $now): ?string
+    {
+        if (empty($entry['enabled']) || empty($entry['notify'])) return null;
+        if (self::isActive($entry,$coupon,$now)) {
+            return ($entry['sent']??null)!==$coupon['start']
+                || (float)($entry['announced_rate']??0)!==(float)($entry['referral']??0)
+                || (!empty($entry['announced_end']) && $entry['announced_end']!==$coupon['end']) ? 'start' : null;
+        }
+        $end=$coupon['end']??($entry['announced_end']??0);
+        return !empty($entry['announced_rate']) && !empty($entry['sent']) && $end && $now>=$end
+            && ($entry['ended']??null)!==$entry['sent'] ? 'end' : null;
     }
 
     public static function isActive(array $entry, ?array $coupon, int $now): bool

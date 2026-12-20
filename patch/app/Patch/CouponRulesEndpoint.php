@@ -9,7 +9,11 @@ require_once ROOT . '/app/Patch/Invoice.php';
 require_once ROOT . '/app/Patch/CouponCampaigns.php';
 require_once ROOT . '/app/Patch/CouponEligibility.php';
 
+require_once __DIR__.'/CouponGuard.php';
+require_once __DIR__.'/CouponGuardEndpoint.php';
+
 try {
+    if (in_array($action,['couponrules.notice','couponrules.review'],true)) guardRequest($action);
     if ($action === 'couponrules.check') {
         $uid = invoiceSession();
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -19,7 +23,10 @@ try {
         if (!is_string($code) || $code === '' || strlen($code) > 1024) {
             fail('Invalid coupon code.');
         }
-        done(['reason' => (new CouponEligibility(db()))->reasonForCode($code, $uid)]);
+        if (($_SERVER['HTTP_X_REQUESTED_WITH']??'')!=='XMLHttpRequest') fail('Invalid request',403);
+        $reason = (new CouponEligibility(db()))->reasonForCode($code, $uid);
+        if ((new App\Patch\CouponGuard(db()))->check($uid,$code,guardBrowser(),($_POST['explicit']??'')==='1')) $reason = 'review';
+        done(['reason'=>$reason]);
     }
 
     requireAdmin();

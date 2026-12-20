@@ -1,3 +1,11 @@
+## 1.41.6 - Welcome coupon review and timed referral commission
+
+Admin coupons review uses a 180-day first-party browser identifier and current Telegram links as leads only. Confirm related accounts manually. Acknowledgment and a later attempt precede suspension. Permanent suspension is a separate decision. Exclusion applies in both XMPlus node user feeds. Pardon clears this restriction without writing quota or account status.
+
+Set a percentage coupon with fresh registration required, then save the campaign rate and notification preference. Zero leaves native rates alone. The first eligible subscription payment within the Tehran window records the net payment excluding gateway fee. Rate overrides native commission. Native affiliate matching requires a unique same-buyer/package paid order within 120 seconds. Ambiguous or missing native records need reconciliation via patch_referral_payment where settled is null. Direct card approvals have their own settlement path. No campaign enabled automatically.
+
+Guard/announcement tests and disposable MySQL fixture passed. Publication and authenticated live synchronization pending at packaging. SSH alias was blocked before authentication. No real customer or Telegram tests.
+
 ## 1.41.5 - Temporary admin-only migration test notice
 
 The web test notice expires automatically and is independent of migration state. The private Telegram test uses the same admin transport as production alerts. Published f0ce709 to main and verified the published and installed hashes and authenticated installed/latest 1.41.5. Telegram acknowledged the requested test message and the authenticated admin page displayed the 15-minute test banner.

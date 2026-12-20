@@ -65,7 +65,7 @@
 <fieldset class="coupon-editor coupon-editor-rules" data-coupon-rules="{$coupon->id|escape:'html'}" disabled>
   <legend>{$translate->get('CouponRuleTitle')}</legend>
   <label class="coupon-rule-check">
-    <input type="checkbox" class="form-check-input" data-rule-fresh>
+    <input type="checkbox" class="form-check-input" data-rule-fresh><small>کنترل اولین خرید و بررسی حساب‌های مرتبط در بخش کدهای تخفیف</small>
     <span>{$translate->get('CouponRuleFresh')}<small>{$translate->get('CouponRuleFreshHint')}</small></span>
   </label>
   <label class="coupon-rule-check">

@@ -117,7 +117,7 @@ class PromoJob
 				continue;
 			}
 			$coupon = CouponCampaigns::schedule($entry);
-			if (!CouponCampaigns::isActive($entry, $coupon, time()) || ($entry['sent'] ?? null) === $coupon['start']) {
+			if (!CouponCampaigns::announcement($entry,$coupon,time())) {
 				continue;
 			}
 			CouponCampaigns::change(DB::connection()->getPdo(), function (array $current) use ($id, $chat, $site) {
@@ -126,15 +126,27 @@ class PromoJob
 					return $current;
 				}
 				$coupon = CouponCampaigns::schedule($entry);
-				if (!CouponCampaigns::isActive($entry, $coupon, time()) || ($entry['sent'] ?? null) === $coupon['start']) {
+				$event = CouponCampaigns::announcement($entry,$coupon,time());
+                if (!$event) {
 					return $current;
 				}
 				$title = htmlspecialchars($entry['title'], ENT_QUOTES, 'UTF-8');
-				$end = $this->date($coupon['end'], true);
+				if ($event==='end') {
+                    $reply=$this->api('sendMessage',['chat_id'=>$chat,'parse_mode'=>'HTML',
+                        'text'=>"🏁 <b>{$title}</b>\nمهلت تخفیف و پورسانت ویژه دعوت دیجیتسل به پایان رسید. از این لحظه پورسانت خریدهای جدید طبق روال عادی محاسبه می‌شود."]);
+                    if (!empty($reply['ok']) && !empty($reply['result']['message_id'])) {
+                        $current[$id]['ended']=$entry['sent'];
+                    }
+                    return $current;
+                }
+                $end = \App\Patch\Tehran::display($coupon['end']);
+                $rate=$entry['referral']??0;
+                $invite=$rate>0 ? "\n👥 از لینک دعوت شخصی پنل استفاده کنید. اگر دوست جدیدتان در مهلت طرح ثبت‌نام کند و اولین خرید اشتراک را با این کد تا پایان طرح پرداخت کند، کل پورسانت شما {$rate}٪ مبلغ پرداختی بدون کارمزد درگاه است. این نرخ جایگزین پورسانت عادی همان خرید است. پس از پایان، نرخ عادی برقرار است.\n{$site}/portal/affiliate#invite" : '';
+                $code=htmlspecialchars($coupon['code'],ENT_QUOTES,'UTF-8');
 				$discount = $coupon['percentage'] && $coupon['credit'] > 0 ? "\n🎁 {$coupon['credit']}٪ تخفیف" : '';
 				$reply = $this->api('sendMessage', [
 					'chat_id' => $chat,
-					'text' => "🎟 <b>{$title}</b>\n\nتخفیف فعال شد.{$discount}\n⏳ مهلت استفاده: {$end}",
+					'text' => "🎟 <b>{$title}</b>\n\nتخفیف دیجیتسل فعال شد.{$discount}\nکد <code>{$code}</code>{$invite}\n⏳ پایان به وقت تهران {$end}",
 					'parse_mode' => 'HTML',
 					'reply_markup' => json_encode(['inline_keyboard' => [[[
 						'text' => '🛒 خرید با تخفیف',
@@ -143,6 +155,9 @@ class PromoJob
 				]);
 				if (!empty($reply['ok']) && !empty($reply['result']['message_id'])) {
 					$current[$id]['sent'] = $coupon['start'];
+                    $current[$id]['announced_rate']=$rate;
+                    $current[$id]['announced_end']=$coupon['end'];
+                    $current[$id]['ended']=null;
 				} else {
 					error_log('Coupon campaign channel announcement was not confirmed: ' . $id);
 				}

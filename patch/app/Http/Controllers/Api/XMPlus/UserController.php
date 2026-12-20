@@ -46,7 +46,8 @@ class UserController extends Controller
 		\App\Patch\Tehran::apply();
 		$users_raw = DB::table(User::getTableName())
 			->select(['id','uuid','speedlimit','iplimit','u','d','transfer_enable','server_group','verify'])
-			->where('status', 1)->where('expire_in', '>', date('Y-m-d H:i:s', time()))->whereRaw('transfer_enable > u + d')
+			->whereRaw('NOT EXISTS (SELECT 1 FROM patch_cg_member g WHERE g.uid=user.id AND g.stage>=2)')
+            ->where('status', 1)->where('expire_in', '>', date('Y-m-d H:i:s', time()))->whereRaw('transfer_enable > u + d')
 			->where(static function (Builder $query) use ($server_group): void {
                 $query->whereIn('server_group', $server_group);
             })->get();

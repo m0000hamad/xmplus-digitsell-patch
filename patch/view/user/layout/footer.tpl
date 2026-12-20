@@ -235,6 +235,7 @@
  </script>
 {/if}
 {include file='common/copy.tpl'}
+<script defer src="/assets/js/coupon-guard.js?v=1.41.6"></script>
 {if $Config['allow_coupon_use'] == 1}
 {include file='user/layout/couponcampaign.tpl'}
 {/if}

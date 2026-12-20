@@ -1,3 +1,4 @@
+<script defer src="/assets/js/coupon-guard.js?v=1.41.6"></script>
 <template id="coupon-campaign-admin">
   <section class="card my-3" id="couponCampaignPanel" aria-labelledby="coupon-campaign-admin-title"
     data-locale="{$session->get('locale')|escape:'html'}">
@@ -46,6 +47,10 @@
               </select>
             </label>
           </div>
+          <label class="d-block mt-3">درصد کل پورسانت دعوت در دوره تخفیف
+            <input class="form-control mt-1" name="referral" type="number" step="0.01" min="0" max="100" value="0">
+            <small>صفر یعنی روال عادی. برای کد درصدی کاربران جدید، اولین خرید با این کد باید در مهلت کمپین پرداخت شود. نرخ ویژه جایگزین نرخ عادی است. اعلان تلگرام شامل شروع و پایان است.</small>
+          </label>
           <div class="coupon-campaign-checks mt-3">
             <label class="coupon-campaign-check"><input type="checkbox" class="form-check-input" name="enabled" checked><span>{$translate->get('CouponCampaignShow')}</span></label>
             <label class="coupon-campaign-check"><input type="checkbox" class="form-check-input" name="notify" checked><span>{$translate->get('CouponCampaignNotify')}</span></label>
@@ -53,7 +58,7 @@
           <button type="submit" class="btn btn-primary mt-3" disabled>{$translate->get('CouponCampaignSave')}</button>
         </fieldset>
         <p class="mb-0 mt-2" role="status"
-          data-error="{$translate->get('CouponCampaignError')|escape:'html'}"
+          data-referral="ابتدا کد درصدی و شرط ثبت‌نام جدید را فعال کنید و درصدی بین صفر و صد وارد کنید." data-error="{$translate->get('CouponCampaignError')|escape:'html'}"
           data-timed="{$translate->get('CouponCampaignTimed')|escape:'html'}"
           data-missing="{$translate->get('CouponCampaignMissing')|escape:'html'}"
           data-duplicate="{$translate->get('CouponCampaignDuplicate')|escape:'html'}"
@@ -157,6 +162,7 @@ document.addEventListener('DOMContentLoaded', function () {
     fields.title.value = entry?.title || '';
     fields.theme.value = entry?.theme || 'black_friday';
     fields.enabled.checked = entry ? entry.enabled : true;
+    fields.referral.value = entry?.referral || 0;
     fields.notify.checked = entry ? entry.notify : true;
     if (!picker.value) return;
     details.querySelector('[data-code]').textContent = coupon?.code || entry?.code || '—';
@@ -207,7 +213,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const couponId = picker.value;
     const id = campaign(couponId)?.[0] || '';
     const body = new URLSearchParams({
-      token, id, coupon_id: couponId, title: fields.title.value, theme: fields.theme.value,
+      token, id, referral: fields.referral.value || '0', coupon_id: couponId, title: fields.title.value, theme: fields.theme.value,
       enabled: fields.enabled.checked ? '1' : '0', notify: fields.notify.checked ? '1' : '0',
     });
     picker.disabled = editor.disabled = true;

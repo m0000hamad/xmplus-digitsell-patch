@@ -49,7 +49,7 @@
   }
 
   function applySelection() {
-    const offer = visible.find(item => item.id === selected);
+    const offer = visible.find(item => item.id === selected && item.eligible !== false);
     const key = offer ? offer.id + ':' + offer.start + ':' + offer.code : '';
     if (typeof window.setCheckoutOffer === 'function' && key !== applied) {
       applied = key;
@@ -86,7 +86,7 @@
   }
 
   function render() {
-    const chosen = visible.find(item => item.id === selected);
+    const chosen = visible.find(item => item.id === selected && item.eligible !== false);
     if (page === '/portal/plans') {
       document.querySelectorAll('a[href^="/portal/plan/details?"]').forEach(link => {
         const destination = new URL(link.href);
@@ -119,6 +119,14 @@
         discount.hidden = false;
       }
       const button = card.querySelector('.offer-use');
+      if (offer.referral>0) {
+        const link=document.createElement('a');
+        link.href='/portal/affiliate#invite';
+        link.className='btn btn-light btn-sm';
+        link.textContent='دعوت دوستان • '+offer.referral+'٪ پورسانت کل اولین پرداخت با کد در مهلت طرح، بدون کارمزد';
+        button.before(link);
+      }
+      button.hidden=offer.eligible===false;
       button.textContent = root.dataset.use;
       button.addEventListener('click', () => select(offer));
       list.append(card);
@@ -179,7 +187,7 @@
       offers = data.offers;
       offset = data.now * 1000 - Date.now();
       if (linked) {
-        if (offers.some(offer => offer.id === linked)) {
+        if (offers.some(offer => offer.id === linked && offer.eligible !== false)) {
           selected = linked;
           write('sessionStorage', 'coupon-offer:' + user, selected);
         }

@@ -1789,6 +1789,8 @@ function c2cApprove(int $id, string $by, string $note = ''): array
         }
 
         $grant = c2cGrantOrder($order);
+        db()->prepare('UPDATE patch_referral_payment SET direct_pay=? WHERE orderid=?')
+            ->execute([$isTest ? -1 : 1,(int)$order['id']]);
 
         // the package was gone and the grant used the order's own snapshot:
         // leave a trace on the request for the admin
