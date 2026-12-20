@@ -1,3 +1,9 @@
+## 1.41.13 - Theme-matched coupon campaign icons
+
+The campaign emoji icons were replaced with monochrome inline SVG icons tinted with each theme's accent colour: a percent discount tag for classic, a shopping bag for Black Friday, a sprout for Nowruz, a crescent moon and stars for Yalda and a Christmas tree for Christmas. The same icon map is used by the corner button and every offer ticket, so future campaigns inherit the matching icon automatically.
+
+Node and CSS syntax, the extended DOM test, PHP lint and the guard/announcement tests passed. `manifest.json` 1.41.13 contains 248 verified checksums. Published `49f3eaeea4f5f052cab1f5cc02b638835717d590` to main and verified the immutable commit manifest with all 248 hashes. Installed 1.41.13 over SSH from that commit; the installer wrote the stylesheet, script and template with backup `storage/patch/backup-20261220-142353`, skipped all 48 recorded migrations and recorded `patch_version` 1.41.13. All 248 live file hashes match the manifest, the panel root and login return HTTP 200 and the versioned script serves the SVG icon markup. The branch-named raw manifest URL was still serving 1.41.12 from cache at check time; the commit-addressed manifest is correct. The authenticated updater status page was not opened because this session has no browser session.
+
 ## 1.41.12 - Buy-with-code label on every campaign offer
 
 The shared `CouponCampaignUse` label now reads `خرید با کد تخفیف` in Persian (English `Buy with discount code`, Chinese `使用优惠码购买`). Every active offer and all future campaigns render this key in the campaign ticket button, so no stored campaign data or code path needs editing.
