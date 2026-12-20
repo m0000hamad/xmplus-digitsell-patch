@@ -1,6 +1,6 @@
 ## 1.41.7 - Inline referral rate on coupon creation and edit
 
-The schedule now includes the inviter's total temporary percentage and notification choice. The native successful save is followed by a campaign write before redirect, with the fresh rule and rate in the same transaction. An existing campaign keeps its theme and title. Four simulated browser cases passed. Publication and live verification pending at packaging.
+The schedule now includes the inviter's total temporary percentage and notification choice. The native successful save is followed by a campaign write before redirect, with the fresh rule and rate in the same transaction. An existing campaign keeps its theme and title. Four simulated browser cases passed. Published 0779d57 on main and verified immutable manifest, 248 hashes and authenticated installed/latest 1.41.7. Backup-20261220-125138. Live add/edit controls loaded and 12.5 enabled the announcement option. No live write to coupon settings.
 
 ## 1.41.6 - Welcome coupon review and timed referral commission
 
