@@ -1,3 +1,7 @@
+## 1.41.19 - WireGuard multiplier in server usage
+
+WireGuard traffic is logged under virtual ids `950000 + wg_node.id` (`app/Patch/Wg.php`) with the node's single rate. `User::serverList()` now loads `wg_node` rows whenever a usage row carries a `950000+` id and attaches `rate` to those rows, so the dashboard shows `×N` for WireGuard beside Xray, split-profile and OpenVPN rows. Release 1.41.18 had covered Xray and split links only.
+
 ## 1.41.18 - Traffic multiplier on every server in usage breakdown
 
 The dashboard "Usage by server" list now shows the Xray server multiplier (`servers.server_rate`) next to each Xray server, matching OpenVPN. Split-profile servers show each link's own rate from `server_profile_billing_<id>` and fall back to the server rate; virtual VPN server ids (`900000+`) stay out of the Xray lookup. `User::serverList()` adds `rate` to each server row when available, and the dashboard renders `×N` for either the VPN route rate or the Xray row rate.

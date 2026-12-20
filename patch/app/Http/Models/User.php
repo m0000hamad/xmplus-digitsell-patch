@@ -432,6 +432,28 @@ final class User extends Model
 			$serverRates = [];
 		}
 
+		/* WireGuard traffic is logged under its node's virtual id (950000 + id)
+		 * and uses the node's single multiplier. */
+		$wgRates = [];
+		try {
+			$hasWg = false;
+			foreach ($map as $server) {
+				if ((int) $server['id'] >= 950000) {
+					$hasWg = true;
+					break;
+				}
+			}
+			if ($hasWg) {
+				$rows = DB::table('wg_node')->get(['id', 'rate']);
+				foreach ($rows as $row) {
+					$value = $row->rate;
+					$wgRates[950000 + (int) $row->id] = is_numeric($value) ? (float) $value : null;
+				}
+			}
+		} catch (\Throwable $e) {
+			$wgRates = [];
+		}
+
 		$list = [];
 		foreach ($map as $server) {
 			$mb = $this->toMB($server['u'], $server['d']);
@@ -439,7 +461,13 @@ final class User extends Model
 				continue;
 			}
 			$id = (int) $server['id'];
-			$rate = array_key_exists('rate', $server) ? $server['rate'] : ($serverRates[$id] ?? null);
+			if (array_key_exists('rate', $server)) {
+				$rate = $server['rate'];
+			} elseif (array_key_exists($id, $wgRates)) {
+				$rate = $wgRates[$id];
+			} else {
+				$rate = $serverRates[$id] ?? null;
+			}
 			$entry = [
 				'id'    => $id,
 				'profile' => (int) ($server['profile'] ?? 0),
