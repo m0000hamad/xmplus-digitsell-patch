@@ -1,0 +1,17 @@
+name: Coupon fixture
+on:
+  push:
+    branches: [coupon-fixture-1416]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo systemctl start mysql
+          mysql -uroot -proot -e 'CREATE DATABASE digitsell_fixture'
+          php tools/coupon-mysql-test.php
