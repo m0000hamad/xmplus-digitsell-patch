@@ -1,3 +1,9 @@
+## 1.41.11 - Vibrant coupon campaign theme
+
+The coupon campaign corner button and offer tickets now use rich gradients instead of the flat navy card: the classic theme blends indigo, violet and pink with a gold accent, border and glow, plus a gold count pill, icon chip, pulsing urgency dot and hover lift. Black Friday, Nowruz, Yalda and Christmas received matching gradient palettes. The offer dialog, ticket actions and referral button were polished to match; no markup behavior or data changed.
+
+CSS and Node syntax, the campaign DOM test, PHP lint and the existing guard/announcement tests passed. `manifest.json` 1.41.11 contains 248 verified checksums. Published `2b428823f0d869f4b8689ea0432d1cb761b251bf` to main and verified the published manifest and hashes. Installed 1.41.11 over SSH from that commit; the installer wrote the stylesheet and template with backup `storage/patch/backup-20261220-141547`, skipped all 48 recorded migrations and recorded `patch_version` 1.41.11. All 248 live file hashes match the published manifest, the panel root and login return HTTP 200, and the versioned stylesheet serves the new gradient and animation rules. The authenticated updater status page was not opened because this session has no browser session.
+
 ## 1.41.10 - More persuasive coupon campaign banner copy
 
 The corner campaign button and offer tickets now lead with the coupon's actual percentage (`۶۰٪ تخفیف ویژه` in Persian, `60% OFF` in English, `60% 特别优惠` in Chinese) and keep the admin campaign title as the ticket subtitle. A localized "فرصت محدود" / "Limited time" indicator with reduced-motion handling highlights the deadline. The popup heading, CTA and inviter commission link are localized; offers without a percentage still fall back to the configured title. No schema, campaign data or Telegram announcement changed.
