@@ -1,6 +1,6 @@
 ## 1.41.4 - Five-minute minimum migration observation
 
-Use the greater of five minutes and the observed DNS TTL. Includes the source-deleted close action from 1.41.3.
+Use the greater of five minutes and the observed DNS TTL. Includes the source-deleted close action from 1.41.3. Published fcda9ea to main, matched all installed hashes and authenticated installed/latest 1.41.4. Closed the S2 watch through the guarded action after both destination reports and DNS passed. Only the watch records were removed. Login returned HTTP 200.
 
 ## 1.41.3 - Close watches after operator-confirmed source deletion
 
