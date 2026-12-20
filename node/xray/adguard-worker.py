@@ -15,6 +15,33 @@ import urllib.request
 ROOT = '/opt/digitsell-adguard'
 SERVICE = 'digitsell-adguard'
 PORT = 55353
+CHECK_RULE = '||digitsell-adguard-check.invalid^'
+# The Android TV YouTube app relies on these Google TV endpoints, which the
+# AdGuard DNS filter blocks as home-screen ads. Allowlisting them keeps the TV
+# app working while the rest of the filter stays on.
+ALLOW_RULES = ('@@||androidtvwatsonfe-pa.googleapis.com^',
+               '@@||androidtvchannels-pa.googleapis.com^')
+
+
+def managed_settings(settings):
+    """Merge the managed allowlist and fail-fast blocking into a config dict."""
+    settings = dict(settings or {})
+    changed = False
+    rules = list(settings.get('user_rules') or [])
+    for rule in ALLOW_RULES:
+        if rule not in rules:
+            rules.append(rule)
+            changed = True
+    if changed:
+        settings['user_rules'] = rules
+    filtering = dict(settings.get('filtering') or {})
+    if str(filtering.get('blocking_mode') or 'default').lower() == 'default':
+        # 0.0.0.0/:: answers leave Android TV waiting on dead connections;
+        # NXDOMAIN fails the lookup immediately.
+        filtering['blocking_mode'] = 'nxdomain'
+        settings['filtering'] = filtering
+        changed = True
+    return settings, changed
 
 
 class AdguardWorker(threading.Thread):
@@ -69,6 +96,7 @@ class AdguardWorker(threading.Thread):
             os.chmod(binary + '.tmp', 0o700)
             os.replace(binary + '.tmp', binary)
         config = ROOT + '/AdGuardHome.yaml'
+        changed = False
         if not os.path.isfile(config):
             # JSON is valid YAML. Bind DNS and admin to loopback only; never expose setup UI.
             settings = {'http': {'address': '127.0.0.1:55354'},
@@ -76,15 +104,15 @@ class AdguardWorker(threading.Thread):
                                 'upstream_dns': ['https://dns.cloudflare.com/dns-query'],
                                 'bootstrap_dns': ['1.1.1.1', '9.9.9.9'], 'ratelimit': 0},
                         'filtering': {'protection_enabled': True, 'filtering_enabled': True,
-                                      'filters_update_interval': 24},
+                                      'filters_update_interval': 24, 'blocking_mode': 'nxdomain'},
                         'filters': [{'enabled': True, 'url': 'https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt',
                                      'name': 'AdGuard DNS filter', 'id': 1}],
-                        'user_rules': ['||digitsell-adguard-check.invalid^'],
+                        'user_rules': [CHECK_RULE] + list(ALLOW_RULES),
                         'querylog': {'enabled': False}, 'statistics': {'enabled': False},
                         'schema_version': 29}
-            with open(config, 'w') as handle:
-                json.dump(settings, handle)
-            os.chmod(config, 0o600)
+            self.write_config(config, settings)
+        else:
+            changed = self.update_config(config)
         unit = '/etc/systemd/system/%s.service' % SERVICE
         if os.path.isfile(unit):
             with open(unit) as handle:
@@ -98,6 +126,32 @@ class AdguardWorker(threading.Thread):
                              'Restart=on-failure\nUMask=0077\n[Install]\nWantedBy=multi-user.target\n' % (binary, config, ROOT))
             self.command(['systemctl', 'daemon-reload'])
         self.command(['systemctl', 'enable', '--now', SERVICE])
+        if changed:
+            self.command(['systemctl', 'restart', SERVICE])
+
+    def write_config(self, path, settings):
+        tmp = path + '.tmp'
+        with open(tmp, 'w') as handle:
+            json.dump(settings, handle)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+
+    def update_config(self, path):
+        try:
+            import yaml
+        except ImportError:
+            raise RuntimeError('python3-yaml is required to update the AdGuard Home config')
+        try:
+            with open(path) as handle:
+                settings = yaml.safe_load(handle) or {}
+        except Exception as error:
+            raise RuntimeError('cannot read the AdGuard Home config: %s' % str(error)[-200:])
+        if not isinstance(settings, dict):
+            raise RuntimeError('unexpected AdGuard Home config layout')
+        settings, changed = managed_settings(settings)
+        if changed:
+            self.write_config(path, settings)
+        return changed
 
     def probe(self):
         if not os.path.isfile(ROOT + '/data/filters/1.txt') or os.path.getsize(ROOT + '/data/filters/1.txt') < 1000:

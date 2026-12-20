@@ -63,7 +63,7 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.11"
+VERSION = "1.5.12"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
 GEMINI_RELAY_USER = "gemini-egress-"

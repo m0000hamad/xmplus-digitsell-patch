@@ -1,5 +1,8 @@
 import importlib.util
+import json
+import os
 from pathlib import Path
+import tempfile
 import types
 import unittest
 from unittest.mock import patch
@@ -7,6 +10,9 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location('adguard_agent_test', Path(__file__).with_name('xray-agent.py'))
 agent = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(agent)
+ag_spec = importlib.util.spec_from_file_location('adguard_worker_test', Path(__file__).with_name('adguard-worker.py'))
+adguard = importlib.util.module_from_spec(ag_spec)
+ag_spec.loader.exec_module(adguard)
 
 
 class AdguardTests(unittest.TestCase):
@@ -74,6 +80,44 @@ class AdguardTests(unittest.TestCase):
         a.xray_active = lambda: False
         self.assertEqual(a.adguard_report(1)['state'], 'ready')
         self.assertEqual(a.adguard_report(2)['state'], 'off')
+
+    def test_existing_settings_get_android_tv_allowlist_and_nxdomain(self):
+        old = {'filtering': {'blocking_mode': 'default'},
+               'user_rules': ['||digitsell-adguard-check.invalid^', '||custom.invalid^']}
+        fixed, changed = adguard.managed_settings(old)
+        self.assertTrue(changed)
+        self.assertEqual(fixed['user_rules'], [
+            '||digitsell-adguard-check.invalid^', '||custom.invalid^',
+            '@@||androidtvwatsonfe-pa.googleapis.com^', '@@||androidtvchannels-pa.googleapis.com^'])
+        self.assertEqual(fixed['filtering']['blocking_mode'], 'nxdomain')
+        again, changed = adguard.managed_settings(fixed)
+        self.assertFalse(changed)
+        self.assertEqual(again, fixed)
+
+    def test_custom_blocking_mode_and_existing_rules_are_kept(self):
+        settings = {'filtering': {'blocking_mode': 'refused'},
+                    'user_rules': list(adguard.ALLOW_RULES)}
+        fixed, changed = adguard.managed_settings(settings)
+        self.assertFalse(changed)
+        self.assertEqual(fixed['filtering']['blocking_mode'], 'refused')
+        self.assertEqual(fixed['user_rules'], list(adguard.ALLOW_RULES))
+
+    def test_update_config_rewrites_only_managed_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'AdGuardHome.yaml')
+            with open(path, 'w') as handle:
+                handle.write("filtering:\n  blocking_mode: default\n  protection_enabled: true\n"
+                             "user_rules:\n  - '||keep.invalid^'\n")
+            w = adguard.AdguardWorker()
+            self.assertTrue(w.update_config(path))
+            self.assertFalse(w.update_config(path))
+            with open(path) as handle:
+                saved = json.load(handle)
+            self.assertTrue(saved['filtering']['protection_enabled'])
+            self.assertEqual(saved['filtering']['blocking_mode'], 'nxdomain')
+            self.assertEqual(saved['user_rules'][0], '||keep.invalid^')
+            for rule in adguard.ALLOW_RULES:
+                self.assertIn(rule, saved['user_rules'])
 
 
 if __name__ == '__main__':
