@@ -2,7 +2,7 @@
 
 Native `orders` columns use utf8mb4_unicode_520_ci while `coupon` and the patch guard/referral tables use utf8mb4_unicode_ci. MySQL 5.7 evaluates the EXISTS subquery in `digitsell_guard_update` even when the coupon is empty, so every order UPDATE and INSERT raised error 1267; cancelling order 23887 (`WHOD2OKQHAG0CWR`, user a.zaghi1366@gmail.com) failed. Migration 045 drops and recreates the guard and referral INSERT/UPDATE triggers with an explicit utf8mb4_unicode_ci conversion of NEW.coupon; trigger logic and version gates are unchanged. The disposable mixed-collation MySQL fixture reproduced error 1267 on insert and update before the migration and passed update, insert, coupon guard block and referral payment checks after it. `tools/coupon-mysql-test.php` now uses the mixed collations and applies 045.
 
-Publication and live verification pending at packaging.
+PHP lint, announcement test and the disposable mixed-collation MySQL fixture passed: error 1267 was reproduced on order insert and update before 045, and update, insert, guard block and referral payment checks passed after it. Published 0a0a4d01b0ca447bab8d8553bc624ddaebf05ae9 to main and verified the immutable manifest and all 248 published and installed hashes. Installed 1.41.9 over SSH; the installer ran 045_order_trigger_collation.php (48 migrations) and recorded patch_version 1.41.9 with all 248 files already current. Live rollback tests confirmed order 23887 now updates and inserts succeed; order 23887 (WHOD2OKQHAG0CWR) was then cancelled (status -2, user_balance 0). Homepage returned HTTP 200. Authenticated updater comparison pending.
 
 ## 1.41.8 - Clearer coupon campaign Telegram announcement
 
