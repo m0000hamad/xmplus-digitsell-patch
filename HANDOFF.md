@@ -2,7 +2,7 @@
 
 The corner campaign button and offer tickets now lead with the coupon's actual percentage (`۶۰٪ تخفیف ویژه` in Persian, `60% OFF` in English, `60% 特别优惠` in Chinese) and keep the admin campaign title as the ticket subtitle. A localized "فرصت محدود" / "Limited time" indicator with reduced-motion handling highlights the deadline. The popup heading, CTA and inviter commission link are localized; offers without a percentage still fall back to the configured title. No schema, campaign data or Telegram announcement changed.
 
-Node syntax, the DOM test `tools/coupon-campaign-test.js` (Persian and English headline, urgency, subtitle, localized referral and fallback), PHP lint and the existing guard/announcement tests passed. `manifest.json` 1.41.10 contains 248 verified checksums. Publication and live installation pending.
+Node syntax, the DOM test `tools/coupon-campaign-test.js` (Persian and English headline, urgency, subtitle, localized referral and fallback), PHP lint and the existing guard/announcement tests passed. `manifest.json` 1.41.10 contains 248 verified checksums. Published `7e1b7ba6dae79c98ef9a9bc502a9b15807de5f84` to main and verified the immutable remote manifest with all 248 hashes. Installed 1.41.10 over SSH from that commit; the installer wrote the six changed files with backup `storage/patch/backup-20261220-141352`, skipped all 48 recorded migrations and recorded `patch_version` 1.41.10. All 248 live file hashes match the published manifest, the panel root and login return HTTP 200, and the versioned campaign asset contains the new headline and urgency logic. The authenticated updater status page was not opened because this session has no browser session.
 
 ## 1.41.9 - Fix order trigger collation failure
 
