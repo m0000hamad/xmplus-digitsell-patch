@@ -260,8 +260,36 @@ def prepare(z, nodes):
     empty_target(z)
 
 
-def activate(z, nodes, units, address):
+def overlap_probe(z, nodes, address, healthy=False):
+    import urllib.request
+    check("wireguard" not in nodes, "WireGuard requires an isolated source")
+    groups = set()
+    for kind, ids in nodes.items():
+        agent = json.loads(z.read(config(kind)))
+        for node in ids:
+            local = dict(agent)
+            for entry in agent.get("nodes", []):
+                if isinstance(entry, dict) and int(entry["id"]) == node:
+                    local.update(entry)
+            base = local["panel"].rstrip("/")
+            check(base.startswith("https://"), "HTTPS required for overlap")
+            headers = {"Content-Type": "application/json",
+                       "X-Panel-Key" if kind == "xray" else "X-Ovpn-Key": local["key"]}
+            payload = dict(kind=kind, id=node, address=address, healthy=healthy,
+                           members=[k+":"+str(i) for k, entries in nodes.items() for i in entries])
+            req = urllib.request.Request(base + "/xmplus-patch.php?do=migration.check",
+                                         data=json.dumps(payload).encode(), headers=headers)
+            with urllib.request.urlopen(req, timeout=15) as response:
+                reply = json.load(response)
+            check(reply.get("ok") and reply.get("group"), "register both hosts and wait for source reports")
+            groups.add(reply["group"])
+    check(len(groups) == 1, "all nodes must share one migration")
+
+
+def activate(z, nodes, units, address, overlap=False):
     empty_target(z)
+    if overlap:
+        overlap_probe(z, nodes, address)
     changed, started = [], []
     try:
         for name in z.namelist():
@@ -270,6 +298,19 @@ def activate(z, nodes, units, address):
             path = ROOT / name
             path.parent.mkdir(parents=True, exist_ok=True)
             data = z.read(name)
+            if overlap and name == "usr/local/lib/digitsell-ovpn/ovpn-agent.py":
+                # Both live and final reports use this per-instance prefix. Keep it
+                # after cutover so established sessions never acquire a second ID.
+                marker = b'self.tag = "" if self.proto == "udp" else "t"'
+                check(data.count(marker) == 1 or b"# digitsell-transition-tag" in data,
+                      "unsupported OpenVPN agent")
+                tag = ("m" + os.urandom(6).hex() + "-").encode()
+                line = b'self.tag = "' + tag + b'" + ("" if self.proto == "udp" else "t")  # digitsell-transition-tag'
+                if marker in data:
+                    data = data.replace(marker, line)
+                else:
+                    data = re.sub(rb'self\.tag = [^\n]+# digitsell-transition-tag', line, data)
+                compile(data, name, "exec")
             if name in (config("wireguard"), config("openvpn")):
                 obj = json.loads(data)
                 try:
@@ -309,6 +350,14 @@ def activate(z, nodes, units, address):
         time.sleep(5)
         for unit in units:
             run("systemctl", "is-active", "--quiet", unit)
+        if overlap:
+            if "xray" in nodes:
+                listeners = run("ss", "-H", "-lntp").decode().splitlines()
+                ports = [str(i["port"]) for i in json.loads(z.read("etc/digitsell-xray/xray.json"))["inbounds"]
+                         if i.get("protocol") in ("vless", "vmess", "trojan")]
+                check(all(any("xray" in row and row.split()[3].endswith(":" + port) for row in listeners)
+                          for port in ports), "Xray listeners unavailable")
+            overlap_probe(z, nodes, address, True)
     except Exception:
         for unit in reversed(started):
             subprocess.run(["systemctl", "disable", "--now", unit], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -326,6 +375,7 @@ def main():
     parser.add_argument("archive", nargs="?")
     parser.add_argument("--remote", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--address", help="destination public IPv4 when behind NAT")
+    parser.add_argument("--overlap", action="store_true", help="registered Xray/OpenVPN transition only")
     args = parser.parse_args()
     check(os.geteuid() == 0, "root required")
     os.umask(0o077)
@@ -369,14 +419,16 @@ def main():
             pending.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             store(pending, data)
         else:
+            overlap = request.get("overlap") is True if args.remote else args.overlap
             if args.remote:
-                check(action == "activate" and request.get("offline") is True, "isolate source first")
+                check(action == "activate" and (overlap or request.get("offline") is True), "isolate source first")
                 address = request["address"]
             else:
                 print(nodes)
-                check(input("Old agents isolated? Type OFFLINE to start: ") == "OFFLINE", "cancelled")
+                if not overlap:
+                    check(input("Old agents isolated? Type OFFLINE to start: ") == "OFFLINE", "cancelled")
                 address = args.address or run("ip", "-4", "route", "get", "1.1.1.1").decode().split(" src ")[1].split()[0]
-            activate(z, nodes, units, str(ipaddress.IPv4Address(address)))
+            activate(z, nodes, units, str(ipaddress.IPv4Address(address)), overlap)
             if pending.exists():
                 pending.unlink()
         print(json.dumps(nodes))

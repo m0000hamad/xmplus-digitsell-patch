@@ -533,6 +533,16 @@ function ovpnHello(): void
     if ($ca === '' || $tlsCrypt === '') {
         fail('ca or tls_crypt missing or malformed');
     }
+    require_once __DIR__ . '/NodeTransition.php';
+    try { $pair = transitionPair(db(),'openvpn',(int)$node['id']); }
+    catch (PDOException $e) { if ($e->getCode() !== '42S02') throw $e; $pair = null; }
+    if ($pair && transitionSide($pair) === 'new') {
+        // Keep the published endpoint, ports and credentials stable during overlap.
+        if (trim($ca) !== trim((string)$node['ca']) || trim($tlsCrypt) !== trim((string)$node['tls_crypt'])) {
+            fail('different OpenVPN identity');
+        }
+        done(['node'=>(int)$node['id'],'name'=>$node['name'],'interval'=>OVPN_PUSH_INTERVAL,'cert_name'=>ovpnCertWanted($node)]);
+    }
 
     $version = substr(preg_replace('~[^A-Za-z0-9._-]~', '', (string) ($body['version'] ?? '')), 0, 32);
 
@@ -809,8 +819,12 @@ function ovpnPush(): void
         }
     }
 
+    $onlineCount = count($live);
+    require_once __DIR__ . '/NodeTransition.php';
+    try { $onlineCount = transitionOpenVpn($pdo,$nodeId,$now,$body,$onlineCount,$upNow ?? []); }
+    catch (Throwable $e) { error_log('OpenVPN transition sample unavailable'); }
     $pdo->prepare('UPDATE ovpn_node SET heartbeat = ?, online = ?, up_json = ?, updated = ? WHERE id = ?')
-        ->execute([$now, count($live), $upNow === null || $upNow === [] ? null : json_encode($upNow), $now, $nodeId]);
+        ->execute([$now, $onlineCount, $upNow === null || $upNow === [] ? null : json_encode($upNow), $now, $nodeId]);
 
     // agents from 1.4.0 say which domain OpenVPN's certificate is for
     if (array_key_exists('cert_name', $body)) {

@@ -1,3 +1,9 @@
+## 1.41.0 - Staged dual-host monitoring and panel SSH identity
+
+Verified 1.40.0 in the authenticated updater. Fixed PHP open_basedir failure on /dev/null, added optional host-managed SSH identity outside web root, tested as the web user. The live panel's outbound SSH attempts to the two machines timed out. Used the standalone tool via the owner's workstation for a real encrypted stage. Verified target hash, Xray offline configuration and both OpenVPN certificate/key pairs. No DNS or tunnel changes.
+
+Migration 042 tracks opt-in Xray and OpenVPN groups by direct reporting IP. The panel combines online snapshots while preserving per-user accounting, avoids alternating published relay endpoints, isolates destination OpenVPN session IDs and gates cutover and retirement separately. Simulated overlap, outage and retirement tests, DNS checks from the panel, PHP and JS lint, Smarty, billing and Linux backup regressions passed. WireGuard remains offline restore only. Publication and live validation pending at build time.
+
 ## 1.40.0 - Multi-protocol node backup and staged migration
 
 The admin server list now supports inspection, encrypted downloads, direct SSH transfer, file staging and explicit cutover. The standalone bin/digitsell.py uses the same engine. See NODE_TRANSFER.fa.md for prerequisites, key handling, activation and rollback. Source inspection reads standard Digitsell agents. No existing agent, node installer, billing, subscription or customer configuration is modified by this release. No migration runs automatically.

@@ -111,6 +111,7 @@ switch ($nodeApiAction) {
         done(['billing' => ProfileBilling::read((string) setting('server_profile_billing_' . $node, '{}'))]);
     case 'node.online':
         patchRequireNodeKey();
+        require_once __DIR__ . '/NodeTransition.php';
         $body = json_decode((string) file_get_contents('php://input'), true);
         if (!is_array($body) || !isset($body['node_id'], $body['data'])
             || !is_scalar($body['node_id']) || !ctype_digit((string) $body['node_id'])

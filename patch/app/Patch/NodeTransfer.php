@@ -17,8 +17,10 @@ if (($request['action'] ?? '') === 'stage') {
 }
 @set_time_limit(1800);
 $proc = @proc_open(['/usr/bin/python3', '-B', '-E', '-s', ROOT . '/bin/node-transfer.py'],
-    [['pipe','r'], ['pipe','w'], ['file','/dev/null','a']], $pipes, ROOT, ['PATH'=>'/usr/bin:/bin']);
+    [['pipe','r'], ['pipe','w'], ['pipe','w']], $pipes, ROOT, ['PATH'=>'/usr/bin:/bin']);
 if (!is_resource($proc)) fail('cannot start migration bridge');
+// open_basedir excludes /dev/null. The bridge handles errors as JSON.
+fclose($pipes[2]);
 $input = json_encode($request) . "\n";
 while ($input !== '') {
     $wrote = @fwrite($pipes[0], $input);

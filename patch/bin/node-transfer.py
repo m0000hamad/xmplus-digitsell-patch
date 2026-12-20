@@ -13,6 +13,18 @@ import tempfile
 
 from digitsell import check, Invalid, LIMIT, MAGIC, KINDS
 
+PANEL_KEY = Path("/var/lib/digitsell-migration/ssh/id_ed25519")
+
+
+def panel_public_key():
+    check(PANEL_KEY.is_file() and not PANEL_KEY.is_symlink() and
+          PANEL_KEY.stat().st_uid == os.geteuid() and not (PANEL_KEY.stat().st_mode & 0o077),
+          "panel SSH key unavailable")
+    key = subprocess.check_output(["ssh-keygen", "-y", "-P", "", "-f", str(PANEL_KEY)],
+                                  stderr=subprocess.DEVNULL, timeout=5).decode().split()
+    check(key[0] == "ssh-ed25519", "invalid panel SSH key")
+    return " ".join(key[:2]) + " digitsell-panel"
+
 
 def host(info):
     ip = ipaddress.IPv4Address(info["ip"])
@@ -23,8 +35,8 @@ def host(info):
 
 def lookup(info):
     ip, port = host(info)
-    result = subprocess.run(["ssh-keyscan", "-T", "6", "-p", port, "-t", "ed25519", ip],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=12)
+    result = subprocess.run(["ssh-keyscan", "-T", "12", "-p", port, "-t", "ed25519", ip],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=18)
     check(result.returncode == 0 and result.stdout, "SSH unavailable or missing Ed25519 host key")
     line = result.stdout.decode("ascii").strip()
     name, kind, value = line.split()
@@ -44,14 +56,18 @@ def connect(info, action, request, src=None, output=None):
         known = folder / "known"
         known.write_text(line + "\n")
         secret = folder / "credential"
-        check(info["secret"] and "\0" not in info["secret"], "SSH credential required")
-        secret.write_text(info["secret"].rstrip("\r\n") + "\n")
+        if info["method"] == "panel":
+            panel_public_key()
+            secret = PANEL_KEY
+        else:
+            check(info["method"] in ("password", "key") and info["secret"] and "\0" not in info["secret"], "SSH credential required")
+            secret.write_text(info["secret"].rstrip("\r\n") + "\n")
         env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
         cmd = ["ssh", "-F", "/dev/null", "-T", "-p", port, "-o", "ConnectTimeout=12",
                "-o", "IdentityAgent=none", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes",
                "-o", "GlobalKnownHostsFile=/dev/null", "-o", "UserKnownHostsFile=" + str(known),
                "-o", "HostKeyAlgorithms=ssh-ed25519", "-o", "NumberOfPasswordPrompts=1"]
-        if info["method"] == "key":
+        if info["method"] in ("key", "panel"):
             cmd += ["-o", "BatchMode=yes", "-i", str(secret)]
         else:
             ask = folder / "ask"
@@ -93,10 +109,12 @@ def main():
     os.umask(0o077)
     payload = json.loads(sys.stdin.buffer.readline(65537))
     action = payload["action"]
+    if action == "publickey":
+        return panel_public_key()
     if action == "fingerprint":
         return lookup(payload["host"])[1]
     check(action in ("inspect", "backup", "transfer", "stage", "activate"), "invalid operation")
-    request = {key: payload.get(key) for key in ("password", "kind", "id", "offline")}
+    request = {key: payload.get(key) for key in ("password", "kind", "id", "offline", "overlap")}
     check(request["kind"] in KINDS and int(request["id"]) > 0, "invalid node")
     if action == "inspect":
         return connect(payload["source"], action, request)

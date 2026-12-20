@@ -467,6 +467,42 @@ if (strpos($action, 'payg.') === 0 || strpos($action, 'commission.') === 0) {
 
 // OpenVPN servers on the same subscription: the nodes authenticate with their
 // own key, customers download profiles, the admin half checks for itself.
+if ($action === 'migration.check') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('POST required', 405);
+    require_once ROOT . '/app/Patch/NodeTransition.php';
+    $probe = json_decode((string)file_get_contents('php://input'),true);
+    $kind = $probe['kind'] ?? '';
+    $id = (int)($probe['id'] ?? 0);
+    if ($kind === 'xray') {
+        require_once ROOT . '/app/Patch/NodeKey.php';
+        patchRequireNodeKey();
+    } elseif ($kind === 'openvpn') {
+        $st=db()->prepare('SELECT keyhash FROM ovpn_node WHERE id=?');
+        $st->execute([$id]);
+        if (!hash_equals((string)$st->fetchColumn(),hash('sha256',(string)($_SERVER['HTTP_X_OVPN_KEY']??'')))) fail('wrong key',403);
+    } else fail('unknown kind');
+    $pdo=db();
+    $pdo->beginTransaction();
+    $pair=transitionPair($pdo,$kind,$id,true);
+    if (!$pair || transitionSide($pair)!=='new' || $pair['target_ip']!==($probe['address']??'')) fail('unregistered target',403);
+    $members=$pdo->prepare('SELECT protocol,node_id FROM node_transition WHERE group_id=?');
+    $members->execute([$pair['group_id']]);
+    $expected=[];
+    foreach ($members->fetchAll(PDO::FETCH_ASSOC) as $member) $expected[]=$member['protocol'].':'.$member['node_id'];
+    $provided=$probe['members']??[];
+    if (!is_array($provided)) fail('bad inventory');
+    sort($expected);
+    sort($provided);
+    if ($expected!==$provided) fail('different inventory');
+    $state=json_decode($pair['state'],true);
+    if (empty($state['old']['healthy']) || time()-$state['old']['at']>transitionAge($kind)) fail('source reports stale');
+    if (($probe['healthy']??false)===true) {
+        $state['boot']=time();
+        transitionSave($pdo,$pair,$state);
+    }
+    $pdo->commit();
+    done(['group'=>$pair['group_id']]);
+}
 if (strpos($action, 'ovpn.') === 0) {
     require ROOT . '/app/Patch/Ovpn.php';
     fail('unknown OpenVPN action');
@@ -541,6 +577,12 @@ if ($action === 'migration.run') {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('POST required', 405);
     requireToken();
     session_write_close();
+    $migration = json_decode((string)($_POST['request'] ?? ''), true);
+    if (in_array($migration['action'] ?? '', ['watch','progress','confirmRoutes','endWatch'],true)) {
+        require_once ROOT . '/app/Patch/TransitionAdmin.php';
+        transitionAdmin($migration);
+        exit;
+    }
     require ROOT . '/app/Patch/NodeTransfer.php';
     exit;
 }

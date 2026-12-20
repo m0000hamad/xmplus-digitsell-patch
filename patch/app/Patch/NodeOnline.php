@@ -67,6 +67,10 @@ function nodeOnlineSnapshot(PDO $pdo, int $node, array $rows, int $now, ?array $
         if (!$server) {
             throw new InvalidArgumentException('node not found');
         }
+        if (function_exists('transitionOnline')) {
+            try { transitionOnline($pdo,$node,$now,$rows,$profiles,$profilesActive); }
+            catch (PDOException $e) { if ($e->getCode() !== '42S02') throw $e; }
+        }
         $users = [];
         foreach (array_chunk(array_values(array_unique(array_column($rows, 'subscription_id'))), 500) as $ids) {
             $query = $pdo->prepare('SELECT id, username FROM user WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');

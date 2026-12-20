@@ -89,8 +89,17 @@ function torexitSync(): void
         if ($json === false || strlen($json) > TOREXIT_REPORT_MAX) {
             continue;
         }
-        $save->execute([$id, $json, $now]);
         $ids[] = $id;
+        // A second host must not alternate the Gemini relay advertised to other
+        // servers. Continue sending the desired configuration to both agents.
+        require_once __DIR__ . '/NodeTransition.php';
+        try { $transition = transitionPair(db(),'xray',$id); }
+        catch (PDOException $e) { if ($e->getCode() !== '42S02') throw $e; $transition=null; }
+        if ($transition && transitionSide($transition)==='new') {
+            $watch=json_decode($transition['state'],true);
+            if (empty($watch['approved']) || $now-($watch['old']['at']??0)<90) continue;
+        }
+        $save->execute([$id, $json, $now]);
         if (is_array($report['adguard'] ?? null)) {
             $ag = $report['adguard'];
             putSetting('adguard_report_' . $id, json_encode([
