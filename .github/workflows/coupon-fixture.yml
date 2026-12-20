@@ -1,4 +1,4 @@
-name: Coupon fixture
+name: Verify release objects and coupons
 on:
   push:
     branches: [coupon-fixture-1416]
@@ -10,8 +10,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 89bded08e4a776fb900434ebeb563f483a2c032f
+          fetch-depth: 2
           persist-credentials: false
       - run: |
+          for commit in HEAD^ HEAD; do echo "commit-data $(git cat-file commit "$commit" | base64 -w0)"; done
+          php tools/coupon-guard-test.php
           sudo systemctl start mysql
           mysql -uroot -proot -e 'CREATE DATABASE digitsell_fixture'
           php tools/coupon-mysql-test.php
