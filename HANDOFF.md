@@ -1,3 +1,7 @@
+## 1.41.18 - Traffic multiplier on every server in usage breakdown
+
+The dashboard "Usage by server" list now shows the Xray server multiplier (`servers.server_rate`) next to each Xray server, matching OpenVPN. Split-profile servers show each link's own rate from `server_profile_billing_<id>` and fall back to the server rate; virtual VPN server ids (`900000+`) stay out of the Xray lookup. `User::serverList()` adds `rate` to each server row when available, and the dashboard renders `×N` for either the VPN route rate or the Xray row rate.
+
 ## 1.41.17 - VPN Gemini relay through an Xray exit
 
 OpenVPN and WireGuard rows in the Gemini & Antigravity card can now choose another server's IPv4 exit. The exit list still contains only Xray servers, and a target is offered to VPN rows only when its report carries the new `relay_tokens` flag (Xray agent 1.5.11) and a valid relay endpoint. Saving a VPN relay generates the same dedicated UUID credential as the Xray relay and stores `{enabled,target,key}` under `gemini_ipv4_ovpn_<id>` / `gemini_ipv4_wg_<id>`; the panel hands the synthetic client to the Xray target keyed as `o<id>` / `w<id>` (e.g. `gemini-egress-58-o5`) and returns the VLESS endpoint to the VPN node only after the target reports its accepted hash, so the state stays pending until both sides agree. The Xray egress rules and relay-client validation accept these alphanumeric source tokens; numeric Xray sources are unchanged.

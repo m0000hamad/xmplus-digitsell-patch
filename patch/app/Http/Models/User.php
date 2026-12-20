@@ -342,7 +342,10 @@ final class User extends Model
 			foreach ($settings as $setting) {
 				if (preg_match('/^server_profile_billing_([1-9][0-9]*)$/D', (string) $setting->name, $match)) {
 					$value = json_decode((string) $setting->value, true);
-					if (!empty($value['enabled'])) $split[(int) $match[1]] = ['names' => []];
+					if (!empty($value['enabled'])) {
+						$rates = isset($value['rates']) && is_array($value['rates']) ? $value['rates'] : [];
+						$split[(int) $match[1]] = ['names' => [], 'rates' => $rates];
+					}
 				}
 			}
 			foreach ($settings as $setting) {
@@ -398,7 +401,35 @@ final class User extends Model
 				}
 				$slots[1]['u'] += $legacy['u']; $slots[1]['d'] += $legacy['d'];
 			}
-			foreach ($slots as $row) if ($row !== null) $map[] = $row;
+			foreach ($slots as $slot => $row) {
+				if ($row === null) continue;
+				if (isset($split[$id]['rates'][$slot]) && is_numeric($split[$id]['rates'][$slot])) {
+					$row['rate'] = (float) $split[$id]['rates'][$slot];
+				}
+				$map[] = $row;
+			}
+		}
+
+		/* Xray servers keep their multiplier on the server row; split nodes use
+		 * the per-link rates read from their billing settings above. */
+		$serverRates = [];
+		try {
+			$rateIds = [];
+			foreach ($map as $server) {
+				$id = (int) $server['id'];
+				if (!array_key_exists('rate', $server) && $id > 0 && $id < 900000) {
+					$rateIds[$id] = true;
+				}
+			}
+			if ($rateIds !== []) {
+				$rows = DB::table('servers')->whereIn('id', array_keys($rateIds))->get(['id', 'server_rate']);
+				foreach ($rows as $row) {
+					$value = $row->server_rate;
+					$serverRates[(int) $row->id] = is_numeric($value) ? (float) $value : null;
+				}
+			}
+		} catch (\Throwable $e) {
+			$serverRates = [];
 		}
 
 		$list = [];
@@ -407,14 +438,20 @@ final class User extends Model
 			if ($mb['total'] <= 0) {
 				continue;
 			}
-			$list[] = [
-				'id'    => (int) $server['id'],
+			$id = (int) $server['id'];
+			$rate = array_key_exists('rate', $server) ? $server['rate'] : ($serverRates[$id] ?? null);
+			$entry = [
+				'id'    => $id,
 				'profile' => (int) ($server['profile'] ?? 0),
-				'name'  => $server['name'] != '' ? $server['name'] : ('#' . $server['id']),
+				'name'  => $server['name'] != '' ? $server['name'] : ('#' . $id),
 				'up'    => $mb['up'],
 				'down'  => $mb['down'],
 				'total' => $mb['total'],
 			];
+			if ($rate !== null) {
+				$entry['rate'] = $rate;
+			}
+			$list[] = $entry;
 		}
 
 		usort($list, function ($a, $b) {

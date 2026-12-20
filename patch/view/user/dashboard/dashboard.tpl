@@ -462,12 +462,18 @@ var renderUsageCharts = (function () {
 				: (vpnNodes[server.id] ? 0 : Number(live[server.id] || 0)));
 			var isLive = activeCount > 0;
 			var liveLabel = activeCount > 1 ? activeCount + ' ' + txt('live') : txt('live');
+			var rate = null;
+			if (vpn) {
+				if (vpn.rate !== null && vpn.rate !== undefined) { rate = vpn.rate; }
+			} else if (server.rate !== null && server.rate !== undefined) {
+				rate = server.rate;
+			}
 			var routeBadges = '';
 			if (vpn && vpn.primary) {
 				routeBadges += ' <span class="usage-vpn-primary">' + escapeHtml(txt('primary')) + '</span>';
 			}
-			if (vpn && vpn.rate !== null) {
-				routeBadges += ' <span class="usage-vpn-rate" dir="ltr" title="' + escapeHtml(txt('rate')) + '">×' + Number(vpn.rate) + '</span>';
+			if (rate !== null) {
+				routeBadges += ' <span class="usage-vpn-rate" dir="ltr" title="' + escapeHtml(txt('rate')) + '">×' + Number(rate) + '</span>';
 			}
 
 			html += '<div class="usage-server' + (isLive ? ' is-live' : '') + '" style="--srv:' + color + '">'
