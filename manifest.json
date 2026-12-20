@@ -1,7 +1,7 @@
 {
-    "version": "1.41.8",
+    "version": "1.41.9",
     "released": "2026-12-20",
-    "notes": "پیام تلگرام کمپین تخفیف: نمایش شرط اولین خرید، بخش دعوت مرحله‌به‌مرحله و دکمه دریافت لینک دعوت",
+    "notes": "اصلاح خطای تداخل collation در تریگرهای سفارش که لغو و به‌روزرسانی سفارش‌ها را متوقف می‌کرد",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -49,6 +49,7 @@
         "042_node_transition.php",
         "043_coupon_guard.php",
         "044_campaign_referral.php",
+        "045_order_trigger_collation.php",
         "20261105_ticket_lifecycle.php"
     ],
     "files": {

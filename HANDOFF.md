@@ -1,3 +1,9 @@
+## 1.41.9 - Fix order trigger collation failure
+
+Native `orders` columns use utf8mb4_unicode_520_ci while `coupon` and the patch guard/referral tables use utf8mb4_unicode_ci. MySQL 5.7 evaluates the EXISTS subquery in `digitsell_guard_update` even when the coupon is empty, so every order UPDATE and INSERT raised error 1267; cancelling order 23887 (`WHOD2OKQHAG0CWR`, user a.zaghi1366@gmail.com) failed. Migration 045 drops and recreates the guard and referral INSERT/UPDATE triggers with an explicit utf8mb4_unicode_ci conversion of NEW.coupon; trigger logic and version gates are unchanged. The disposable mixed-collation MySQL fixture reproduced error 1267 on insert and update before the migration and passed update, insert, coupon guard block and referral payment checks after it. `tools/coupon-mysql-test.php` now uses the mixed collations and applies 045.
+
+Publication and live verification pending at packaging.
+
 ## 1.41.8 - Clearer coupon campaign Telegram announcement
 
 The channel post for a running coupon campaign now separates the headline, discount, eligibility and deadline, states the new-account and first-purchase condition when the coupon's fresh or first-order rules are active, numbers the inviter steps, highlights the temporary commission rate and adds a separate invite-link button. The closing post uses the campaign title instead of a fixed name. Message text and buttons live in PromoJob::couponCampaignPost and couponCampaignEnd. No schema, campaign or earlier channel post is changed.
