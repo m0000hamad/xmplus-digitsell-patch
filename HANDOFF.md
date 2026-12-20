@@ -2,7 +2,7 @@
 
 Minute job checks all nodes together using the same two-hour, health, traffic and DNS conditions as the operator screen. A per-group notice is delivered to the configured private Telegram chat only when linked to an admin. Failed sends retry while eligible. Successful acknowledgments are recorded by quiet period. The admin footer refreshes current notices and withdraws unsafe ones. No automatic shutdown. The operator confirmed route testing and the panel accepted confirmation. The original host still had active sessions during testing.
 
-Tested simulated handover and notice delivery, retry, deduplication, withdrawal, browser rendering, PHP and JS syntax. No test message sent to the live chat. Publication and live validation pending at build time.
+Tested simulated handover and notice delivery, retry, deduplication, withdrawal, browser rendering, PHP and JS syntax. No test message sent to the live chat. Published fb8d94ee3b25aab5e8e6b3fd8d7f467b0d7cb4ee on main and verified immutable manifest and all 245 published and installed hashes. Version 1.41.2 installed with backup storage/patch/backup-20261220-120107. Live scheduler heartbeat advanced, configured private admin chat resolved, login returned 200 and anonymous notices returned 403. The admin session expired, so the final authenticated updater comparison remains pending. No shutdown approval issued. Source stopped reporting while sessions remained and destination continues reporting.
 
 ## 1.41.1 - Two-hour observation window
 
