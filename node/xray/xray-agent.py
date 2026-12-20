@@ -63,7 +63,7 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.9"
+VERSION = "1.5.10"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
 GEMINI_RELAY_USER = "gemini-egress-"
@@ -2226,6 +2226,10 @@ class Agent:
         self.exit_tags = exit_tags_of(config["outbounds"])
         self.adguard_applied = {int(r["ruleTag"].split("-n")[1]) for r in config["routing"]["rules"] if r.get("ruleTag", "").startswith("adguard-n")}
         self.gemini_disk = self.gemini_nodes(config["routing"]["rules"])
+
+    def load_gemini_runtime(self, config):
+        """Record the relay objects Xray actually runs, so later live diffs
+        start from reality instead of from a config prepared for disk."""
         self.gemini_peers = {out["tag"]: out for out in config["outbounds"]
                              if out.get("tag", "").startswith(GEMINI_RELAY_TAG)}
         self.gemini_outbounds = set(self.gemini_peers)
@@ -2238,6 +2242,16 @@ class Agent:
                     target, source = email[len(GEMINI_RELAY_USER):].split("-", 1)
                     self.gemini_accepted.setdefault(int(target), {})[source] = hashlib.sha256(client["id"].encode()).hexdigest()
                     self.gemini_relay_clients.setdefault(int(target), {})[source] = client["id"]
+
+    def reload_gemini_runtime(self):
+        path = (getattr(self, "conf", None) or {}).get("xray_config")
+        if not path:
+            return
+        try:
+            with open(path, "r") as handle:
+                self.load_gemini_runtime(json.load(handle))
+        except (OSError, ValueError):
+            pass
 
     # --------------------------------------------------------------- sync
 
@@ -2305,6 +2319,7 @@ class Agent:
                 log("Xray was restarted outside the agent; its config file already holds every account")
                 self.pushed_rules = None
                 self.xray_identity = self.xray_ident()
+                self.reload_gemini_runtime()
             self.apply_users(new_clients, sub_rows)
             relays_ok, relays_changed, relays_restart = self.apply_gemini_relays()
         self.limits = new_limits
@@ -2359,6 +2374,7 @@ class Agent:
         except OSError:
             same = False
         self.write_config(config)
+        self.load_gemini_runtime(config)
 
         if first and same and self.xray_active():
             log("Xray already runs this config; not restarting it")
@@ -2433,6 +2449,7 @@ class Agent:
                     log("restarting Xray so it runs the accounts in its config file")
                 self.collect_traffic()
                 self.xray_restart()
+                self.reload_gemini_runtime()
 
     def add_users(self, spec, clients):
         if spec.get('profile_billing') and not spec.get('profile'):
@@ -2524,6 +2541,7 @@ class Agent:
                 return False, changed, False
             self.gemini_peers[tag] = outbound
             self.gemini_outbounds.add(tag)
+            log("Gemini relay outbound added: %s" % tag)
             changed = True
         for target in sorted(self.gemini_relay_clients):
             spec = self.specs.get(target)
@@ -2540,6 +2558,7 @@ class Agent:
                 except XrayError as error:
                     log("could not remove the Gemini relay client: %s" % error)
                     return False, changed, False
+                log("Gemini relay client removed: %s%d-%s" % (GEMINI_RELAY_USER, target, source))
                 applied.pop(source, None)
                 self.gemini_accepted.get(target, {}).pop(source, None)
                 changed = True
@@ -2566,6 +2585,7 @@ class Agent:
                 except XrayError as error:
                     log("could not add the Gemini relay client: %s" % error)
                     return False, changed, False
+                log("Gemini relay client added: %s" % client["email"])
                 applied[source] = client["id"]
                 self.gemini_accepted.setdefault(target, {})[source] = hashlib.sha256(client["id"].encode()).hexdigest()
                 changed = True
@@ -2578,6 +2598,7 @@ class Agent:
             for tag in stale:
                 self.gemini_peers.pop(tag, None)
                 self.gemini_outbounds.discard(tag)
+                log("Gemini relay outbound removed: %s" % tag)
             changed = True
         return True, changed, False
 

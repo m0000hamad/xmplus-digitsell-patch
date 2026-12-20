@@ -150,6 +150,38 @@ class GeminiTests(unittest.TestCase):
         self.assertEqual(events[1][0], 'rules')
         self.assertNotIn('gemini-egress-allow', events[1][1])
 
+    def test_disk_config_write_does_not_mark_relays_as_running(self):
+        import tempfile
+        key = '2aa63d84-056d-40c3-8db7-053011b4d081'
+        config = {
+            'outbounds': [{'tag': 'direct'}, {'tag': 'gemini-relay-n25-to-58', 'protocol': 'vless'}],
+            'inbounds': [{'tag': 'n25p1', 'settings': {'clients': [
+                {'id': key, 'level': 1, 'email': 'gemini-egress-25-59'},
+            ]}}],
+            'routing': {'rules': [{'ruleTag': 'gemini-ipv4-n25'}, {'ruleTag': 'via-n25'}]},
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            instance = agent.Agent.__new__(agent.Agent)
+            instance.conf = {'xray_config': str(Path(folder) / 'xray.json')}
+            instance.exit_tags = set()
+            instance.adguard_applied = set()
+            instance.gemini_disk = set()
+            instance.gemini_peers = {}
+            instance.gemini_outbounds = set()
+            instance.gemini_accepted = {}
+            instance.gemini_relay_clients = {}
+            instance.write_config(config)
+            self.assertEqual(instance.gemini_peers, {})
+            self.assertEqual(instance.gemini_outbounds, set())
+            self.assertEqual(instance.gemini_accepted, {})
+            self.assertEqual(instance.gemini_relay_clients, {})
+            self.assertEqual(instance.gemini_disk, {25})
+            instance.load_gemini_runtime(config)
+            self.assertEqual(instance.gemini_outbounds, {'gemini-relay-n25-to-58'})
+            self.assertEqual(instance.gemini_relay_clients, {25: {'59': key}})
+            self.assertEqual(instance.gemini_accepted, {
+                25: {'59': agent.hashlib.sha256(key.encode()).hexdigest()}})
+
     def test_relay_client_waits_when_rules_cannot_be_published(self):
         instance = agent.Agent.__new__(agent.Agent)
         instance.conf = {}
