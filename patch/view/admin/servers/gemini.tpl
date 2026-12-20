@@ -3,6 +3,7 @@
      data-active="{$translate->get('GeminiActive')|escape:'html'}"
      data-pending="{$translate->get('GeminiPending')|escape:'html'}"
      data-upgrade="{$translate->get('GeminiUpgrade')|escape:'html'}"
+     data-upgrade-vpn="{$translate->get('GeminiUpgradeVpn')|escape:'html'}"
      data-offline="{$translate->get('GeminiOffline')|escape:'html'}"
      data-direct="{$translate->get('GeminiDirect')|escape:'html'}"
      data-exit="{$translate->get('GeminiExit')|escape:'html'}"
@@ -49,26 +50,29 @@
             snapshot = next;
             const elements = data.servers.map(function (server) {
                 const row = document.createElement('tr');
-                const name = server.name + ' #' + server.id;
+                const name = server.label || (server.name + ' #' + server.id);
                 row.insertCell().textContent = name;
                 const box = document.createElement('input');
                 box.type = 'checkbox';
                 box.checked = server.enabled;
-                row.dataset.node = server.id;
-                box.setAttribute('aria-label', 'Gemini — ' + name);
+                row.dataset.node = server.key;
+                box.setAttribute('aria-label', 'Gemini â€” ' + name);
                 row.insertCell().append(box);
                 const exit = document.createElement('select');
                 exit.className = 'form-select form-select-sm';
-                exit.setAttribute('aria-label', card.dataset.exit + ' — ' + name);
+                exit.setAttribute('aria-label', card.dataset.exit + ' â€” ' + name);
                 exit.append(new Option(card.dataset.direct, '0'));
-                for (const candidate of data.servers) {
-                    if (candidate.id === server.id || (!candidate.egress && candidate.id !== server.target)) continue;
-                    exit.append(new Option(candidate.name + ' #' + candidate.id, candidate.id));
+                if (server.kind === 'xray') {
+                    for (const candidate of data.servers) {
+                        if (candidate.kind !== 'xray') continue;
+                        if (candidate.key === server.key || (!candidate.egress && candidate.id !== server.target)) continue;
+                        exit.append(new Option(candidate.label || (candidate.name + ' #' + candidate.id), candidate.id));
+                    }
                 }
-                exit.value = String(server.target);
+                exit.value = String(server.kind === 'xray' ? server.target : 0);
                 exit.dataset.saved = exit.value;
-                exit.disabled = !server.capable;
-                if (!server.capable) exit.title = card.dataset.upgrade;
+                exit.disabled = server.kind === 'xray' ? !server.capable : true;
+                if (server.kind === 'xray' && !server.capable) exit.title = card.dataset.upgrade;
                 row.insertCell().append(exit);
                 row.insertCell().textContent = card.dataset[server.state];
                 return row;

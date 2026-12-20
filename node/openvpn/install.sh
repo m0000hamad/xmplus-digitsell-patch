@@ -346,6 +346,12 @@ fi
 echo "==> agent"
 fetch ovpn-agent.py "$AGENT_DIR/ovpn-agent.py"
 chmod 755 "$AGENT_DIR/ovpn-agent.py"
+if [ -f "$SELF_DIR/../gemini_dns.py" ]; then
+    cp "$SELF_DIR/../gemini_dns.py" "$AGENT_DIR/gemini_dns.py"
+else
+    curl -fsSL "$REPO_RAW/node/gemini_dns.py" -o "$AGENT_DIR/gemini_dns.py"
+fi
+chmod 644 "$AGENT_DIR/gemini_dns.py"
 
 if [ -z "$HOST" ]; then
     HOST=$(curl -4 -fsS --max-time 10 https://api.ipify.org 2>/dev/null || true)
@@ -369,6 +375,7 @@ json.dump({
     "tls_crypt": "$SERVER_DIR/tc.key",
     "mgmt_host": "127.0.0.1",
     "mgmt_password_file": "$SERVER_DIR/mgmt.pw",
+    "dns": "$DNS",
     "all_ports": $ALL_PORTS == 1,
     "instances": [
         {"proto": p, "port": $PORT, "mgmt_port": 7505 if p == "udp" else 7506,

@@ -47,6 +47,7 @@ IFACE="wg0"
 MTU="1420"
 AGENT_DIR=/usr/local/lib/digitsell-wg
 CONF_DIR=/etc/digitsell-wg
+SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -203,6 +204,12 @@ sysctl -q -p /etc/sysctl.d/99-digitsell-wg.conf 2>/dev/null || {
 echo "==> agent"
 fetch wg-agent.py "$AGENT_DIR/wg-agent.py"
 chmod 755 "$AGENT_DIR/wg-agent.py"
+if [ -f "$SELF_DIR/../gemini_dns.py" ]; then
+    cp "$SELF_DIR/../gemini_dns.py" "$AGENT_DIR/gemini_dns.py"
+else
+    quiet curl -fsSL "$REPO_RAW/node/gemini_dns.py" -o "$AGENT_DIR/gemini_dns.py"
+fi
+chmod 644 "$AGENT_DIR/gemini_dns.py"
 ln -sf "$AGENT_DIR/wg-agent.py" /usr/local/sbin/digitsell-wg-agent
 
 cat > /etc/systemd/system/digitsell-wg-agent.service <<EOF

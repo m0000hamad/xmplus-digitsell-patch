@@ -1423,6 +1423,14 @@ function ovpnAdminSessions(): void
     done(['sessions' => ovpnLiveSessions()]);
 }
 
+function ovpnGemini(): void
+{
+    $node = ovpnRequireNode();
+    $body = vpnJsonBody();
+    require_once __DIR__ . '/Gemini.php';
+    geminiVpnHeartbeat('ovpn', (int) $node['id'], $body);
+}
+
 // ---------------------------------------------------------------- dispatch
 
 $ovpnAction = (string) ($_GET['do'] ?? '');
@@ -1430,8 +1438,8 @@ if (strpos($ovpnAction, 'ovpn.') !== 0) {
     return;
 }
 
-$ovpnNeedsPost = ['ovpn.hello', 'ovpn.auth', 'ovpn.push', 'ovpn.save', 'ovpn.nodesave', 'ovpn.nodekey',
-    'ovpn.nodedel', 'ovpn.notifytest', 'ovpn.bypasssave', 'ovpn.iranrefresh'];
+$ovpnNeedsPost = ['ovpn.hello', 'ovpn.auth', 'ovpn.push', 'ovpn.gemini', 'ovpn.save', 'ovpn.nodesave',
+    'ovpn.nodekey', 'ovpn.nodedel', 'ovpn.notifytest', 'ovpn.bypasssave', 'ovpn.iranrefresh'];
 
 if (in_array($ovpnAction, $ovpnNeedsPost, true) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     fail('this action needs POST', 405);
@@ -1444,6 +1452,8 @@ switch ($ovpnAction) {
         ovpnAuth();
     case 'ovpn.push':
         ovpnPush();
+    case 'ovpn.gemini':
+        ovpnGemini();
     case 'ovpn.profile':
         ovpnProfile();
     case 'ovpn.admin':

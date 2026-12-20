@@ -1,1 +1,1 @@
-فعال‌سازی مسیر عبور Gemini و Antigravity بین سرورها بدون ری‌استارت Xray و بدون قطعی موقت انجام می‌شود و ایجنت هر ۱۰ ثانیه مسیر را همگام می‌کند.
+قابلیت Gemini و Antigravity حالا برای سرورهای OpenVPN و WireGuard هم در بخش Gemini & Antigravity آورده شده است و با فعال‌سازی، دامنه‌های Gemini و Antigravity روی کلاینت‌های VPN به IPv4 محدود می‌شوند. ایجنت OpenVPN نسخه ۱.۵.۰ و ایجنت WireGuard نسخه ۱.۱.۰.

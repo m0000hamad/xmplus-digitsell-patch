@@ -32,10 +32,12 @@ Two subcommands, both used by install.sh:
   wg-agent.py bypass-stop  <config>   take them down again
 """
 
+import ipaddress
 import json
 import os
 import re
 import shutil
+import signal
 import ssl
 import subprocess
 import sys
@@ -43,12 +45,15 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "1.0.3"
+import gemini_dns
+
+VERSION = "1.1.0"
 WG_BIN = "awg" if shutil.which("awg") else "wg"
 
 DEFAULT_CONFIG = "/etc/digitsell-wg/agent.json"
 PUSH_INTERVAL = 60
 HELLO_EVERY = 600
+GEMINI_POLL = 10
 KEEPALIVE = 25
 
 # a WireGuard key: 32 bytes, base64 with one padding character
@@ -396,6 +401,16 @@ class Bypass:
 
 # --------------------------------------------------------------------- agent
 
+def gemini_upstreams(config):
+    servers = []
+    for item in re.split(r"[\s,]+", str(config.get("dns", "")).strip()):
+        try:
+            servers.append(str(ipaddress.ip_address(item)))
+        except ValueError:
+            continue
+    return servers or ["1.1.1.1", "8.8.8.8"]
+
+
 class Agent:
     def __init__(self, config):
         self.config = config
@@ -404,6 +419,10 @@ class Agent:
         self.bypass = Bypass(config)
         self.peers = {}      # pubkey -> address we gave it
         self.next_hello = 0
+        self.gemini_filter = gemini_dns.GeminiFilter(gemini_upstreams(config), log=log)
+        self.gemini_dns = gemini_dns.TunnelDns(self.gemini_filter, log=log)
+        self.gemini_rules = gemini_dns.DnsRedirect(log=log)
+        self.gemini_active = False
 
     def hello(self):
         payload = {
@@ -416,8 +435,51 @@ class Agent:
         }
         return self.panel.call("wg.hello", payload)
 
+    def gemini_gateways(self):
+        name = self.iface.name
+        return gemini_dns.ipv4_interfaces(lambda item: item == name)
+
+    def gemini_tick(self):
+        gateways = self.gemini_gateways()
+        self.gemini_dns.sync(gateways)
+        self.gemini_dns.wait_ready(gateways, timeout=0.5)
+        reported = bool(self.gemini_active)
+        try:
+            answer = self.panel.call("wg.gemini", {
+                "active": self.gemini_active, "relay": False, "version": VERSION,
+            }, timeout=10)
+        except Exception as error:
+            log("gemini sync failed:", error)
+            return
+        payload = answer.get("gemini") or {}
+        desired = payload.get("enabled") is True
+        if isinstance(payload.get("domains"), list):
+            self.gemini_filter.set_domains(payload.get("domains"))
+        self.gemini_filter.enabled = desired
+        names = [name for name, _ in gateways]
+        rules_active = self.gemini_rules.apply(names, desired)
+        self.gemini_active = bool(desired and rules_active and self.gemini_dns.bound(gateways))
+        if desired != getattr(self, "_gemini_desired", None):
+            self._gemini_desired = desired
+            log("Gemini IPv4", "enabled" if desired else "disabled", "for", names or "no tunnel interface")
+        if self.gemini_active != reported:
+            try:
+                self.panel.call("wg.gemini", {
+                    "active": self.gemini_active, "relay": False, "version": VERSION,
+                }, timeout=10)
+            except Exception as error:
+                log("gemini report failed:", error)
+
     def run(self):
         log("digitsell-wg-agent", VERSION, "starting for", self.config["panel"])
+
+        def stop(signum, frame):
+            raise SystemExit(0)
+        for item in (signal.SIGTERM, signal.SIGINT):
+            try:
+                signal.signal(item, stop)
+            except (ValueError, OSError):
+                pass
 
         # the routing has to exist before the first customer connects
         try:
@@ -425,24 +487,40 @@ class Agent:
         except Exception as error:
             log("direct routes: not set up:", error)
 
-        while True:
-            if time.time() >= self.next_hello:
-                self.next_hello = time.time() + HELLO_EVERY
-                try:
-                    self.hello()
-                except Exception as error:
-                    log("hello failed:", error)
+        next_push = time.time() + 5
+        next_gemini = time.time() + 3
+        try:
+            while True:
+                now = time.time()
+                if now >= self.next_hello:
+                    self.next_hello = now + HELLO_EVERY
+                    try:
+                        self.hello()
+                    except Exception as error:
+                        log("hello failed:", error)
 
-            if not self.iface.check():
-                time.sleep(5)
-                continue
+                if not self.iface.check():
+                    time.sleep(5)
+                    continue
 
-            try:
-                self.push()
-            except Exception as error:
-                log("push failed:", error)
+                if now >= next_push:
+                    try:
+                        self.push()
+                    except Exception as error:
+                        log("push failed:", error)
+                    next_push = time.time() + PUSH_INTERVAL
 
-            time.sleep(PUSH_INTERVAL)
+                if now >= next_gemini:
+                    next_gemini = now + GEMINI_POLL
+                    try:
+                        self.gemini_tick()
+                    except Exception as error:
+                        log("gemini sync failed:", error)
+
+                time.sleep(1)
+        finally:
+            self.gemini_dns.stop()
+            self.gemini_rules.clear()
 
     def push(self):
         dump = self.iface.dump()

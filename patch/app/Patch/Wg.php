@@ -1516,6 +1516,14 @@ function wgDeviceDel(): void
     done(['ok' => true]);
 }
 
+function wgGemini(): void
+{
+    $node = wgRequireNode();
+    $body = vpnJsonBody();
+    require_once __DIR__ . '/Gemini.php';
+    geminiVpnHeartbeat('wg', (int) $node['id'], $body);
+}
+
 // ---------------------------------------------------------------- dispatch
 
 $wgAction = (string) ($_GET['do'] ?? '');
@@ -1524,8 +1532,8 @@ if (strpos($wgAction, 'wg.') !== 0) {
     return;
 }
 
-$wgNeedsPost = ['wg.device.add', 'wg.device.del', 'wg.hello', 'wg.push', 'wg.save', 'wg.nodesave', 'wg.nodekey',
-    'wg.nodedel', 'wg.notifytest', 'wg.bypasssave', 'wg.iranrefresh'];
+$wgNeedsPost = ['wg.device.add', 'wg.device.del', 'wg.hello', 'wg.push', 'wg.gemini', 'wg.save', 'wg.nodesave',
+    'wg.nodekey', 'wg.nodedel', 'wg.notifytest', 'wg.bypasssave', 'wg.iranrefresh'];
 
 if (in_array($wgAction, $wgNeedsPost, true) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     fail('this action needs POST', 405);
@@ -1542,6 +1550,8 @@ switch ($wgAction) {
         wgHello();
     case 'wg.push':
         wgPush();
+    case 'wg.gemini':
+        wgGemini();
     case 'wg.profile':
         wgProfile();
     case 'wg.admin':

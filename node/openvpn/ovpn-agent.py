@@ -35,6 +35,7 @@ import os
 import queue
 import re
 import shutil
+import signal
 import socket
 import ssl
 import subprocess
@@ -44,11 +45,14 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "1.4.4"
+import gemini_dns
+
+VERSION = "1.5.0"
 
 DEFAULT_CONFIG = "/etc/digitsell-ovpn/agent.json"
 AUTH_CACHE_SECONDS = 6 * 3600
 HELLO_EVERY = 600
+GEMINI_POLL = 10
 MAX_CLOSED_BACKLOG = 20000
 
 # the ports customers are best sent to, in order: 443 looks like ordinary
@@ -390,6 +394,21 @@ class Instance:
         return rows
 
 
+def gemini_upstreams(config):
+    raw = config.get("dns", "")
+    if isinstance(raw, (list, tuple)):
+        items = [str(item) for item in raw]
+    else:
+        items = re.split(r"[\s,]+", str(raw).strip())
+    servers = []
+    for item in items:
+        try:
+            servers.append(str(ipaddress.ip_address(item)))
+        except ValueError:
+            continue
+    return servers or ["1.1.1.1", "8.8.8.8"]
+
+
 class Agent:
     def __init__(self, config):
         self.config = config
@@ -403,6 +422,10 @@ class Agent:
         self.cert_busy = threading.Lock()
         self.cert_failed = {}       # domain -> time of the last failed attempt
         self.conntrack = shutil.which("conntrack")
+        self.gemini_filter = gemini_dns.GeminiFilter(gemini_upstreams(config), log=log)
+        self.gemini_dns = gemini_dns.TunnelDns(self.gemini_filter, log=log)
+        self.gemini_rules = gemini_dns.DnsRedirect(log=log)
+        self.gemini_active = False
 
         # configs written before 1.2.0 describe a single instance at the top level
         specs = config.get("instances") or [{
@@ -646,29 +669,85 @@ class Agent:
 
     # -- main loop --------------------------------------------------------
 
+    # -- Gemini/Antigravity over IPv4 for this node -----------------------
+
+    def gemini_gateways(self):
+        return gemini_dns.ipv4_interfaces(
+            lambda name: name.startswith("tun") or name.startswith("tap"))
+
+    def gemini_tick(self):
+        gateways = self.gemini_gateways()
+        self.gemini_dns.sync(gateways)
+        self.gemini_dns.wait_ready(gateways, timeout=0.5)
+        reported = bool(self.gemini_active)
+        try:
+            answer = self.panel.call("ovpn.gemini", {
+                "active": self.gemini_active, "relay": False, "version": VERSION,
+            }, timeout=10)
+        except Exception as error:
+            log("gemini sync failed:", error)
+            return
+        payload = answer.get("gemini") or {}
+        desired = payload.get("enabled") is True
+        if isinstance(payload.get("domains"), list):
+            self.gemini_filter.set_domains(payload.get("domains"))
+        self.gemini_filter.enabled = desired
+        names = [name for name, _ in gateways]
+        rules_active = self.gemini_rules.apply(names, desired)
+        self.gemini_active = bool(desired and rules_active and self.gemini_dns.bound(gateways))
+        if desired != getattr(self, "_gemini_desired", None):
+            self._gemini_desired = desired
+            log("Gemini IPv4", "enabled" if desired else "disabled", "for", names or "no tunnel interface")
+        if self.gemini_active != reported:
+            try:
+                self.panel.call("ovpn.gemini", {
+                    "active": self.gemini_active, "relay": False, "version": VERSION,
+                }, timeout=10)
+            except Exception as error:
+                log("gemini report failed:", error)
+
     def run(self):
         for instance in self.instances:
             threading.Thread(target=instance.keep_connected, daemon=True).start()
 
+        def stop(signum, frame):
+            raise SystemExit(0)
+        for item in (signal.SIGTERM, signal.SIGINT):
+            try:
+                signal.signal(item, stop)
+            except (ValueError, OSError):
+                pass
+
         next_push = time.time() + 5  # give the connections a moment
-        while True:
-            now = time.time()
-            if now - self.last_hello > HELLO_EVERY:
-                try:
-                    self.follow_cert(self.hello() or {})
-                except Exception as error:
-                    log("hello failed:", error)
-                    self.last_hello = now - HELLO_EVERY + 60  # try again in a minute
-            if now >= next_push:
-                # always report, even with no OpenVPN reachable: the report
-                # says which instances are down, which is what the panel's
-                # offline message is built on
-                try:
-                    self.push()
-                except Exception as error:
-                    log("push failed:", error)
-                next_push = time.time() + self.interval
-            time.sleep(1)
+        next_gemini = time.time() + 3
+        try:
+            while True:
+                now = time.time()
+                if now - self.last_hello > HELLO_EVERY:
+                    try:
+                        self.follow_cert(self.hello() or {})
+                    except Exception as error:
+                        log("hello failed:", error)
+                        self.last_hello = now - HELLO_EVERY + 60  # try again in a minute
+                if now >= next_push:
+                    # always report, even with no OpenVPN reachable: the report
+                    # says which instances are down, which is what the panel's
+                    # offline message is built on
+                    try:
+                        self.push()
+                    except Exception as error:
+                        log("push failed:", error)
+                    next_push = time.time() + self.interval
+                if now >= next_gemini:
+                    next_gemini = now + GEMINI_POLL
+                    try:
+                        self.gemini_tick()
+                    except Exception as error:
+                        log("gemini sync failed:", error)
+                time.sleep(1)
+        finally:
+            self.gemini_dns.stop()
+            self.gemini_rules.clear()
 
 
 def main():
