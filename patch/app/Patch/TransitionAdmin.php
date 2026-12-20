@@ -169,7 +169,7 @@ function transitionReport(array $request): array
             $report[]=['node'=>$k.' #'.$row['node_id'],'old'=>$fresh($old)?$old['count']:null,
                 'new'=>$fresh($new)?$new['count']:null,'tested'=>!empty($new['used']),
                 'quiet'=>empty($state['quiet'])?0:max(0,$now-$state['quiet']),
-                'remaining'=>max(0,max(7200,2*$state['ttl'])-($now-max($state['confirmed']??$now,($state['quiet']??0)?:$now,$new['since']??$now)))];
+                'remaining'=>max(0,max(300,$state['ttl'])-($now-max($state['confirmed']??$now,($state['quiet']??0)?:$now,$new['since']??$now)))];
         }
         $deletedEligible=$deletedEligible && $dns['ok'];
         if ($op==='endDeletedWatch') {

@@ -29,17 +29,17 @@ foreach (['xray','openvpn'] as $protocol) {
             case 'stale': $x['old']['at']=89000; break;
             case 'unknown': $x['unknown']=80000; break;
             case 'unused': $x['new']['used']=0; break;
-            case 'ttl': $x['ttl']=60000; break;
+            case 'ttl': $x['ttl']=90000; break;
             case 'outage': $x['new']['healthy']=false; break;
-            case 'early': $x['quiet']=88000; break;
+            case 'early': $x['quiet']=89800; break;
             case 'unconfirmed': unset($x['confirmed']); break;
             case 'boot': unset($x['boot']); break;
         }
         onlineCheck(!transitionReady($x,$protocol,90000),'unsafe approval '.$reason);
     }
     $boundary=$s;
-    $boundary['quiet']=82800;
-    onlineCheck(transitionReady($boundary,$protocol,90000),'two-hour boundary refused');
+    $boundary['quiet']=89700;
+    onlineCheck(transitionReady($boundary,$protocol,90000),'five-minute boundary refused');
     $boundary['quiet']++;
     onlineCheck(!transitionReady($boundary,$protocol,90000),'early approval');
     transitionSample($s,'old',$protocol,90010,1,true,true);

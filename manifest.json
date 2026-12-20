@@ -1,7 +1,7 @@
 {
-    "version": "1.41.3",
+    "version": "1.41.4",
     "released": "2026-12-20",
-    "notes": "گزینهٔ پایان پایش پس از حذف مبدأ با تأیید مدیر و بررسی سلامت مقصد.",
+    "notes": "کاهش حداقل پایش به پنج دقیقه و پایان پایش پس از حذف مبدأ.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -93,7 +93,7 @@
         "app/Patch/NodeKey.php": "ab67bacaa6f708d2d29ffef76f1c1c06b5fbd02668a36cf422ce95f983bf281f",
         "app/Patch/NodeOnline.php": "4d22096f1c11af61f1b160c11ed9004443ea55fc4848d0075baf6c6b441f267c",
         "app/Patch/NodeTransfer.php": "11bef23cad4561872415b42008793bcde2fbd711944e70e035da4bc22a92c89a",
-        "app/Patch/NodeTransition.php": "cc0fcfdaf191591a4acfd81083fa22d17f3d0f48c679f5e041aca1f7343f0f30",
+        "app/Patch/NodeTransition.php": "822fb709d0a36ec370d291b81adea1ded997d2cb1c08e6e2e8cd087721a92b66",
         "app/Patch/Ovpn.php": "615193db61ab64c46d174a1f73236052a0d40162828854980206eb65b64b5926",
         "app/Patch/Payg.php": "ff81072f4a0729770f5ad34e4918a8c50164cca7bcc72b19a41daf5c5d3e4246",
         "app/Patch/ProfileBilling.php": "a80d4883e21cbecbd0bfffa62c9fc3daa109ae72afc74aad0d6aa6786296e02a",
@@ -115,7 +115,7 @@
         "app/Patch/TimePlan.php": "38fd91b67c8c189aa1af3f58b1c671371129a3d123af740655a1be90990cb65a",
         "app/Patch/TorExit.php": "cba1d8792fc170cf10a9a1c2f21ccbee9bfb5bc37a03849bb54db611be78477b",
         "app/Patch/TrafficUsage.php": "3c2b4a8a65c32db661e5e976dad6b726684e4a1c58e0b8358eb6825c000e4078",
-        "app/Patch/TransitionAdmin.php": "d9eebbb1225f258894e71395aeb40b9170a17b3957d414c80e5bcca668a985b2",
+        "app/Patch/TransitionAdmin.php": "98a90d07f45aaf50f31285e87dd2884b7f0a6dd03a756bf773060982933e2772",
         "app/Patch/TransitionNotice.php": "3b522162b046d99002f1574f0bf0164693753d092d25064e6c9a698d10968e38",
         "app/Patch/Vpn.php": "84537cc089ed25c76089b0f9b91d6129e424efb3f29d19506a4a9934d0fdd6ea",
         "app/Patch/Warp.php": "9f71f26f505362790b93d3c157149fca03712f671bfb286cfe8c4e6b7548e316",

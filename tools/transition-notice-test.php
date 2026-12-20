@@ -16,7 +16,7 @@ foreach(['unconfirmed','busy','stale','no approval','dns wait','never tested'] a
     if($why==='busy')$x['old']['count']=1;
     if($why==='stale')$x['new']['at']-=200;
     if($why==='no approval')unset($x['approved']);
-    if($why==='dns wait')$x['quiet']=$now-7199;
+    if($why==='dns wait')$x['quiet']=$now-299;
     if($why==='never tested')$x['new']['used']=0;
     $put->execute([json_encode($x),'openvpn']);
     onlineCheck(!transitionNotices($db,$now),'invalid shutdown message '.$why);

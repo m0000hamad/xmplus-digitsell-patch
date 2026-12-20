@@ -1,3 +1,7 @@
+## 1.41.4 - Five-minute minimum migration observation
+
+Use the greater of five minutes and the observed DNS TTL. Includes the source-deleted close action from 1.41.3.
+
 ## 1.41.3 - Close watches after operator-confirmed source deletion
 
 The new admin action checks fresh destination reports and observed connections for all group members, prior route confirmation, DNS and source silence. It removes only the monitoring records.
