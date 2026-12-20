@@ -1,6 +1,6 @@
 ## 1.41.5 - Temporary admin-only migration test notice
 
-The web test notice expires automatically and is independent of migration state. The private Telegram test uses the same admin transport as production alerts.
+The web test notice expires automatically and is independent of migration state. The private Telegram test uses the same admin transport as production alerts. Published f0ce709 to main and verified the published and installed hashes and authenticated installed/latest 1.41.5. Telegram acknowledged the requested test message and the authenticated admin page displayed the 15-minute test banner.
 
 ## 1.41.4 - Five-minute minimum migration observation
 
