@@ -67,10 +67,104 @@
     type.addEventListener('change', labelCredit);
     labelCredit();
     setupDates(editor, start, end, save);
+    setupReferral(editor, start, end, save);
 
     stock.append(...host.childNodes);
     host.append(stock, editor);
     host.classList.add('coupon-editor-host');
+  }
+
+  async function setupReferral(editor, start, end, save) {
+    const rate = editor.querySelector('[data-invite-rate]');
+    const notify = editor.querySelector('[data-invite-notify]');
+    const status = editor.querySelector('[data-invite-status]');
+    const endpoint = '/xmplus-patch.php?do=couponcampaign.';
+    const id = Number(route[1] || 0);
+    const list = async () => {
+      const data = await fetch(endpoint+'list', {cache:'no-store'}).then(r=>r.json());
+      if (!data.ok || !data.token || !data.entries || !Array.isArray(data.coupons)) throw Error();
+      return data;
+    };
+    const find = (data,key) => Object.entries(data.entries).find(([,e])=>Number(e.coupon_id)===key);
+    let initial;
+    try { initial = await list(); }
+    catch {
+      status.textContent='تنظیمات پورسانت دریافت نشد. صفحه را تازه کنید.';
+      return;
+    }
+    const [key='',old={}] = find(initial,id) || [];
+    rate.value = old.referral || 0;
+    notify.checked = Boolean(old.notify);
+    rate.disabled = false;
+    function summary() {
+      notify.disabled = !rate.valueAsNumber && !key;
+      status.textContent = rate.valueAsNumber > 0
+        ? 'پورسانت کل دعوت‌کننده '+rate.value+'٪ از مبلغ پرداختی بدون کارمزد درگاه است. با ذخیره کد، کمپین در بازه بالا فعال می‌شود.'
+        : 'پورسانت عادی اعمال می‌شود.';
+      if (key && !old.enabled && Number(rate.value)===Number(old.referral||0))
+        status.textContent = 'این کمپین متوقف است. برای فعال‌سازی به بخش کمپین‌ها بروید.';
+    }
+    rate.addEventListener('input',summary);
+    summary();
+    let pending;
+    save.addEventListener('click', event => {
+      pending = null;
+      const n = rate.valueAsNumber;
+      if (n===Number(old.referral||0) && notify.checked===Boolean(old.notify)) return;
+      const percentage = ['2','percentage_amount','percentage','percent'].includes(editor.querySelector('#type').value)
+        || editor.querySelector('#type').selectedOptions[0]?.textContent.trim()===editor.dataset.percent;
+      if (!rate.checkValidity() || !Number.isFinite(n) || (n>0 && (!percentage || !start.value || !end.value || end.value<=start.value))) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        status.textContent='درصد بین صفر و صد، نوع تخفیف درصدی و زمان شروع و پایان معتبر را بررسی کنید.';
+        rate.focus();
+        return;
+      }
+      pending = {n,code:editor.querySelector('#code').value.trim(),notify:notify.checked};
+      const attempt = pending;
+      setTimeout(()=>{
+        if (pending!==attempt) return;
+        pending=null;
+        status.textContent='ارسال تغییر پورسانت تأیید نشد. تنظیمات کمپین را بررسی کنید.';
+      },5000);
+    },true);
+
+    // The native save redirects on success. Finish the campaign write before that redirect.
+    if (!window.jQuery?.ajaxPrefilter) {
+      rate.disabled=notify.disabled=true;
+      status.textContent='برای تنظیم پورسانت از بخش کمپین‌ها استفاده کنید.';
+      return;
+    }
+    window.jQuery.ajaxPrefilter(options => {
+      if (!pending || !/^(POST|PUT|PATCH)$/i.test(options.type) || typeof options.success!=='function') return;
+      const target=new URL(options.url,location.href);
+      if (target.origin!==location.origin || !target.pathname.includes('coupon')) return;
+      const change=pending;
+      pending=null;
+      const nativeSuccess=options.success;
+      options.success=async function(result,...rest) {
+        if (!(Number(result?.ret)>0 || result?.success===true || result?.ok===true)) return nativeSuccess.call(this,result,...rest);
+        try {
+          const latest=await list();
+          const matches=latest.coupons.filter(c=>id ? Number(c.id)===id :
+            c.code===change.code && !initial.coupons.some(b=>b.id===c.id));
+          if (matches.length!==1) throw Error();
+          const coupon=matches[0];
+          const [currentKey='',current={}] = find(latest,Number(coupon.id)) || [];
+          if (currentKey!==key || Number(current.referral||0)!==Number(old.referral||0)) throw Error();
+          const body=new URLSearchParams({
+            token:latest.token, id:key, coupon_id:coupon.id, editor:'1', referral:String(change.n),
+            title:current.title || 'دعوت دوستان دیجیتسل', theme:current.theme || 'classic',
+            enabled:(change.n>0 && change.n!==Number(old.referral||0)) || current.enabled ? '1':'0', notify:change.notify?'1':'0'
+          });
+          const saved=await fetch(endpoint+'save',{method:'POST',body,keepalive:true}).then(r=>r.json());
+          if (!saved.ok || Number(saved.entries?.[saved.id]?.referral)!==change.n) throw Error();
+        } catch {
+          window.alert('کد ذخیره شد اما ذخیره پورسانت تأیید نشد. مقدار را در بخش کمپین‌های کد تخفیف بررسی کنید.');
+        }
+        return nativeSuccess.call(this,result,...rest);
+      };
+    });
   }
 
   function setupRules(fieldset) {

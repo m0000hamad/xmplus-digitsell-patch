@@ -26,6 +26,16 @@
           <label>{$translate->get('CouponEditorDays')}<input type="number" min="1" step="1" class="form-control" data-days></label>
         </div>
         <p class="coupon-editor-help mb-0">{$translate->get('CouponEditorDaysHint')}</p>
+        <div class="coupon-editor-grid mt-3 border-top pt-3">
+          <label>پورسانت دعوت‌کننده در این بازه (٪)
+            <input type="number" class="form-control" data-invite-rate min="0" max="100" step="0.01" inputmode="decimal" dir="ltr" value="0" disabled>
+          </label>
+          <div class="coupon-editor-wide">
+            <p class="coupon-editor-help mb-1">درصد ویژه برای اولین پرداخت با کد درصدی است و شرط ثبت‌نام جدید را فعال می‌کند. صفر یا پایان بازه یعنی بازگشت به پورسانت عادی.</p>
+            <label><input type="checkbox" data-invite-notify disabled> اعلان شروع و پایان کمپین در تلگرام</label>
+          </div>
+        </div>
+        <p class="coupon-editor-help mb-0" data-invite-status role="status">در حال دریافت تنظیمات پورسانت…</p>
         <p class="text-danger small mb-0" role="status" data-date-error
           data-message="{$translate->get('CouponEditorInvalidWindow')|escape:'html'}" hidden></p>
       </section>
@@ -80,5 +90,5 @@
 </fieldset>
 {/if}
 <link rel="stylesheet" href="/assets/css/coupon-editor.css?v=1.38.53">
-<script defer src="/assets/js/coupon-editor.js?v=1.39.0"></script>
+<script defer src="/assets/js/coupon-editor.js?v=1.41.7"></script>
 {/if}

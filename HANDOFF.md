@@ -1,3 +1,7 @@
+## 1.41.7 - Inline referral rate on coupon creation and edit
+
+The schedule now includes the inviter's total temporary percentage and notification choice. The native successful save is followed by a campaign write before redirect, with the fresh rule and rate in the same transaction. An existing campaign keeps its theme and title. Four simulated browser cases passed. Publication and live verification pending at packaging.
+
 ## 1.41.6 - Welcome coupon review and timed referral commission
 
 Admin coupons review uses a 180-day first-party browser identifier and current Telegram links as leads only. Confirm related accounts manually. Acknowledgment and a later attempt precede suspension. Permanent suspension is a separate decision. Exclusion applies in both XMPlus node user feeds. Pardon clears this restriction without writing quota or account status.
