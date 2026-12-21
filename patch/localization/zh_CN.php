@@ -2123,6 +2123,14 @@ $i18n['zh_CN'] = array(
 	'ReserveCancelYes'          => "Cancel and refund",
 	'ReserveCancelDone'         => "The reservation was cancelled and the amount refunded to your credit.",
 	'ReserveCancelError'        => "The reservation was not cancelled; please try again.",
+	'ReserveChoiceBadge'        => "Traffic used up",
+	'ReserveChoiceNote'         => "Your current plan still has time left but its traffic is used up. You can buy extra traffic or activate the reserved plan now.",
+	'ReserveBuyTraffic'         => "Buy extra traffic",
+	'ReserveActivateNow'        => "Activate reservation now",
+	'ReserveActivateConfirm'    => "Activate the reserved plan now and replace your current plan?",
+	'ReserveActivateYes'        => "Yes, activate",
+	'ReserveActivateDone'       => "The reserved plan has started.",
+	'ReserveActivateError'      => "The reservation could not be activated; please try again.",
 	'ReserveAdmTitle'           => "Plan reservations",
 	'ReserveAdmIntro'           => "Customers can reserve a plan at checkout: pay now, start after the current plan ends or on a chosen date.",
 	'ReserveAdmSettings'        => "Settings",
@@ -2149,6 +2157,8 @@ $i18n['zh_CN'] = array(
 	'ReserveNoticeReservedText' => "The plan \"%plan%\" is reserved for you; %when%.",
 	'ReserveNoticeStartedTitle' => "Your reserved plan has started",
 	'ReserveNoticeStartedText'  => "The plan \"%plan%\" has started; %days% days of service from today.",
+	'ReserveNoticeChoiceTitle'  => "Your current plan traffic is used up",
+	'ReserveNoticeChoiceText'   => "Your current plan still has time left but its traffic is used up; from the dashboard you can buy extra traffic or activate the reserved plan \"%plan%\" now.",
 	'ReserveNoticeGo'           => "Open dashboard",
 
 	/* ---- card to card ---- */

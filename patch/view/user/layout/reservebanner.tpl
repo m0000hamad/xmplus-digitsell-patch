@@ -10,12 +10,14 @@
 <div id="rsvBanner" class="rsv-wrap">
 	{foreach $rsvNotes as $rsvNote}
 	<div class="rsv rsv-{$rsvNote.kind}">
-		<span class="rsv-icon" aria-hidden="true">{if $rsvNote.kind == 'started'}✅{else}🗓️{/if}</span>
+		<span class="rsv-icon" aria-hidden="true">{if $rsvNote.kind == 'started'}✅{elseif $rsvNote.kind == 'choice'}⚠️{else}🗓️{/if}</span>
 		<div class="rsv-body">
-			<strong>{if $rsvNote.kind == 'started'}{$translate->get('ReserveNoticeStartedTitle')}{else}{$translate->get('ReserveNoticeReservedTitle')}{/if}</strong>
+			<strong>{if $rsvNote.kind == 'started'}{$translate->get('ReserveNoticeStartedTitle')}{elseif $rsvNote.kind == 'choice'}{$translate->get('ReserveNoticeChoiceTitle')}{else}{$translate->get('ReserveNoticeReservedTitle')}{/if}</strong>
 			<span class="rsv-text">
 				{if $rsvNote.kind == 'started'}
 					{$translate->get('ReserveNoticeStartedText')|replace:'%plan%':$rsvNote.name|replace:'%days%':$rsvNote.days}
+				{elseif $rsvNote.kind == 'choice'}
+					{$translate->get('ReserveNoticeChoiceText')|replace:'%plan%':$rsvNote.name}
 				{else}
 					{capture assign=rsvWhen}{if $rsvNote.mode == 'date'}{$translate->get('ReserveStartsOnDate')} {$rsvNote.activate_at|tehran:'date'}{else}{$translate->get('ReserveStartsAfter')}{/if}{/capture}
 					{$translate->get('ReserveNoticeReservedText')|replace:'%plan%':$rsvNote.name|replace:'%when%':$rsvWhen}
@@ -43,6 +45,7 @@
 	line-height: 1.7;
 }
 .rsv-started { border-color: rgba(16, 185, 129, .4); background: linear-gradient(100deg, rgba(16, 185, 129, .16), rgba(52, 211, 153, .06)); }
+.rsv-choice { border-color: rgba(245, 158, 11, .45); background: linear-gradient(100deg, rgba(245, 158, 11, .16), rgba(251, 191, 36, .06)); }
 .rsv-icon { flex: none; font-size: 1.55rem; line-height: 1; }
 .rsv-body { flex: 1 1 auto; min-width: 0; }
 .rsv-body strong { margin-inline-end: .45rem; }
@@ -61,6 +64,7 @@
 	box-shadow: 0 2px 8px rgba(79, 70, 229, .35);
 }
 .rsv-started .rsv-btn { background: #059669; box-shadow: 0 2px 8px rgba(5, 150, 105, .35); }
+.rsv-choice .rsv-btn { background: #d97706; box-shadow: 0 2px 8px rgba(217, 119, 6, .35); }
 .rsv-btn:hover { filter: brightness(1.08); }
 .rsv-close {
 	flex: none;
@@ -79,6 +83,7 @@
 .rsv-close:hover { opacity: 1; background: rgba(127, 127, 127, .18); }
 html[data-hs-theme="dark"] .rsv { background: linear-gradient(100deg, rgba(99, 102, 241, .22), rgba(6, 182, 212, .08)); }
 html[data-hs-theme="dark"] .rsv-started { background: linear-gradient(100deg, rgba(16, 185, 129, .24), rgba(52, 211, 153, .09)); }
+html[data-hs-theme="dark"] .rsv-choice { background: linear-gradient(100deg, rgba(245, 158, 11, .22), rgba(251, 191, 36, .08)); }
 @media (max-width: 767px) {
 	.rsv { flex-wrap: wrap; padding: .7rem .8rem; gap: .5rem .7rem; }
 	.rsv-body { flex-basis: calc(100% - 4.5rem); padding-inline-end: 1.6rem; }

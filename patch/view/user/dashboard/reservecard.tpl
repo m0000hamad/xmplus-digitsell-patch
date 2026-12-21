@@ -6,6 +6,7 @@
 *}
 {assign var=reserveRow value=$user->planReserveWaiting()}
 {if $reserveRow}
+{assign var=reserveChoice value=$user->planTrafficExhausted()}
 {literal}
 <style>
 .sub-reserve {
@@ -60,7 +61,37 @@
 }
 .sub-reserve-chip b { direction: ltr; unicode-bidi: isolate; color: #16203d; font-weight: 700; }
 .sub-reserve-note { margin-top: 10px; font-size: 11px; line-height: 1.9; color: #5c6b8a; }
+.sub-reserve-choice {
+	margin-top: 10px;
+	padding: 9px 11px;
+	border-radius: 11px;
+	font-size: 11.5px;
+	line-height: 1.9;
+	color: #92400e;
+	background: rgba(245, 158, 11, .14);
+	border: 1px solid rgba(245, 158, 11, .32);
+}
 .sub-reserve-foot { padding: 0 14px 13px; }
+.sub-reserve-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.sub-reserve-buy,
+.sub-reserve-activate {
+	flex: 1 1 130px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	cursor: pointer;
+	border-radius: 11px;
+	padding: 9px 12px;
+	font-size: 12.5px;
+	font-weight: 800;
+	text-decoration: none;
+	transition: filter .15s ease;
+}
+.sub-reserve-buy { color: #0f766e; background: rgba(20, 184, 166, .16); }
+.sub-reserve-activate { color: #fff; background: #4f46e5; }
+.sub-reserve-buy:hover,
+.sub-reserve-activate:hover { filter: brightness(1.06); }
 .sub-reserve-cancel {
 	width: 100%;
 	border: 0;
@@ -82,6 +113,8 @@ html[data-hs-theme="dark"] .sub-reserve-plan,
 html[data-hs-theme="dark"] .sub-reserve-chip b { color: #e7eaf3; }
 html[data-hs-theme="dark"] .sub-reserve-chip { background: rgba(255, 255, 255, .07); color: #cbd5e1; }
 html[data-hs-theme="dark"] .sub-reserve-note { color: #9fb0cc; }
+html[data-hs-theme="dark"] .sub-reserve-choice { color: #fcd34d; background: rgba(245, 158, 11, .16); }
+html[data-hs-theme="dark"] .sub-reserve-buy { color: #5eead4; background: rgba(20, 184, 166, .2); }
 html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgba(244, 63, 94, .2); }
 </style>
 {/literal}
@@ -90,7 +123,7 @@ html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgb
 	<div class="sub-reserve-head">
 		<span class="sub-reserve-emoji">🗓️</span>
 		<span class="sub-reserve-title">{$translate->get('ReserveHaveTitle')}</span>
-		<span class="sub-reserve-badge">{$translate->get('ReserveWaitingBadge')}</span>
+		<span class="sub-reserve-badge">{if $reserveChoice}{$translate->get('ReserveChoiceBadge')}{else}{$translate->get('ReserveWaitingBadge')}{/if}</span>
 	</div>
 
 	<div class="sub-reserve-body">
@@ -108,6 +141,9 @@ html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgb
 			<span class="sub-reserve-chip">💳 <b>{$currency->symbol_left} {number_format((float)$reserveRow.amount,(int){$currency->decimals})} {$currency->symbol_right}</b></span>
 		</div>
 
+		{if $reserveChoice}
+		<div class="sub-reserve-choice">⚠️ {$translate->get('ReserveChoiceNote')}</div>
+		{else}
 		<div class="sub-reserve-note">
 			{if $reserveRow.mode == 'date'}
 				🚀 {$translate->get('ReserveStartsOnDate')} <b>{$reserveRow.activate_at|tehran:'date'}</b>
@@ -116,9 +152,27 @@ html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgb
 			{/if}
 			<br>{$translate->get('ReserveNotifyHint')}
 		</div>
+		{/if}
 	</div>
 
 	<div class="sub-reserve-foot">
+		{if $reserveChoice}
+		<div class="sub-reserve-choices">
+			{if $timeplan->topupCount() > 0 && $Order->getSubsciption($user->id)}
+			<button type="button" class="sub-reserve-buy" onClick="TopupOptions()">📶 {$translate->get('ReserveBuyTraffic')}</button>
+			{else}
+			<a class="sub-reserve-buy" href="/portal/plans">🛒 {$translate->get('OrderApaln')}</a>
+			{/if}
+			<button type="button" class="sub-reserve-activate"
+				data-reserve-activate
+				data-title="{$translate->get('ReserveActivateNow')|escape:'html'}"
+				data-confirm="{$translate->get('ReserveActivateConfirm')|escape:'html'}"
+				data-no="{$translate->get('Close')|escape:'html'}"
+				data-yes="{$translate->get('ReserveActivateYes')|escape:'html'}"
+				data-done="{$translate->get('ReserveActivateDone')|escape:'html'}"
+				data-error="{$translate->get('ReserveActivateError')|escape:'html'}">⚡ {$translate->get('ReserveActivateNow')}</button>
+		</div>
+		{/if}
 		<button type="button" class="sub-reserve-cancel"
 			data-reserve-cancel
 			data-title="{$translate->get('ReserveCancel')|escape:'html'}"
@@ -133,57 +187,62 @@ html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgb
 {literal}
 <script>
 (function () {
-	var button = document.querySelector('[data-reserve-cancel]');
-	if (!button) { return; }
+	function bind(selector, action, confirmClass) {
+		var button = document.querySelector(selector);
+		if (!button) { return; }
 
-	button.addEventListener('click', function () {
-		Swal.fire({
-			title: button.getAttribute('data-title'),
-			html: button.getAttribute('data-confirm'),
-			icon: 'warning',
-			showCancelButton: true,
-			showConfirmButton: true,
-			confirmButtonText: button.getAttribute('data-yes'),
-			cancelButtonText: button.getAttribute('data-no'),
-			allowOutsideClick: false,
-			customClass: {
-				confirmButton: 'btn btn-danger ms-1',
-				cancelButton: 'btn btn-secondary ms-1'
-			},
-			buttonsStyling: false
-		}).then(function (result) {
-			if (!result.isConfirmed) { return; }
-
-			$.ajax({
-				type: 'GET',
-				url: '/xmplus-patch.php?do=reserve.mine',
-				dataType: 'json',
-				success: function (mine) {
-					if (!mine.ok || !mine.token) {
-						layer.msg(button.getAttribute('data-error'));
-						return;
-					}
-
-					$.ajax({
-						type: 'POST',
-						url: '/xmplus-patch.php?do=reserve.cancel',
-						dataType: 'json',
-						data: { token: mine.token },
-						success: function (data) {
-							if (data.ok) {
-								layer.msg(button.getAttribute('data-done'));
-								window.setTimeout(function () { location.reload(); }, 900);
-							} else {
-								layer.msg(data.error || button.getAttribute('data-error'));
-							}
-						},
-						error: function () { layer.msg(button.getAttribute('data-error')); }
-					});
+		button.addEventListener('click', function () {
+			Swal.fire({
+				title: button.getAttribute('data-title'),
+				html: button.getAttribute('data-confirm'),
+				icon: 'warning',
+				showCancelButton: true,
+				showConfirmButton: true,
+				confirmButtonText: button.getAttribute('data-yes'),
+				cancelButtonText: button.getAttribute('data-no'),
+				allowOutsideClick: false,
+				customClass: {
+					confirmButton: confirmClass,
+					cancelButton: 'btn btn-secondary ms-1'
 				},
-				error: function () { layer.msg(button.getAttribute('data-error')); }
+				buttonsStyling: false
+			}).then(function (result) {
+				if (!result.isConfirmed) { return; }
+
+				$.ajax({
+					type: 'GET',
+					url: '/xmplus-patch.php?do=reserve.mine',
+					dataType: 'json',
+					success: function (mine) {
+						if (!mine.ok || !mine.token) {
+							layer.msg(button.getAttribute('data-error'));
+							return;
+						}
+
+						$.ajax({
+							type: 'POST',
+							url: '/xmplus-patch.php?do=' + action,
+							dataType: 'json',
+							data: { token: mine.token },
+							success: function (data) {
+								if (data.ok) {
+									layer.msg(button.getAttribute('data-done'));
+									window.setTimeout(function () { location.reload(); }, 900);
+								} else {
+									layer.msg(data.error || button.getAttribute('data-error'));
+								}
+							},
+							error: function () { layer.msg(button.getAttribute('data-error')); }
+						});
+					},
+					error: function () { layer.msg(button.getAttribute('data-error')); }
+				});
 			});
 		});
-	});
+	}
+
+	bind('[data-reserve-cancel]', 'reserve.cancel', 'btn btn-danger ms-1');
+	bind('[data-reserve-activate]', 'reserve.activate', 'btn btn-dark ms-1');
 })();
 </script>
 {/literal}

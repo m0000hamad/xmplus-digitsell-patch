@@ -472,8 +472,8 @@ function reserveCancel(): void
     // the banner had shown "your reserved plan is booked" for it; that notice
     // must not come back now that it was cancelled
     try {
-        db()->prepare('UPDATE reserve_notice SET seen = 1 WHERE userid = ? AND seen = 0 AND `ref` = ?')
-            ->execute([(int) $user['id'], 'r:' . (int) $row['id']]);
+        db()->prepare('UPDATE reserve_notice SET seen = 1 WHERE userid = ? AND seen = 0 AND `ref` IN (?, ?)')
+            ->execute([(int) $user['id'], 'r:' . (int) $row['id'], 'c:' . (int) $row['id']]);
     } catch (Throwable $error) {
     }
 
@@ -491,6 +491,30 @@ function reserveCancel(): void
     }
 
     done(['refunded' => $refunded]);
+}
+
+/**
+ * Start the waiting paid reservation now, on the buyer's request (for when
+ * the current plan still has days left but its traffic has run out).
+ */
+function reserveActivate(): void
+{
+    $user = reserveRequireUser();
+    reserveRequireUserToken();
+
+    $ok = (new \App\Jobs\ReserveJob)->activateNow((int) $user['id']);
+
+    if (!$ok) {
+        $row = reserveActiveRow((int) $user['id']);
+
+        if ($row === null) {
+            fail('you have no reservation to activate');
+        }
+
+        fail('that reservation could not be activated');
+    }
+
+    done(['activated' => 1]);
 }
 
 /**
@@ -594,7 +618,7 @@ function reserveAdminSettings(): void
 
 $reserveAction = substr((string) ($_GET['do'] ?? ''), strlen('reserve.'));
 
-$reserveNeedsPost = ['prepare', 'cancel', 'ack', 'settings'];
+$reserveNeedsPost = ['prepare', 'cancel', 'activate', 'ack', 'settings'];
 
 if (in_array($reserveAction, $reserveNeedsPost, true) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     fail('this action needs POST', 405);
@@ -607,6 +631,8 @@ switch ($reserveAction) {
         reservePrepare();
     case 'cancel':
         reserveCancel();
+    case 'activate':
+        reserveActivate();
     case 'ack':
         reserveAck();
     case 'admin':

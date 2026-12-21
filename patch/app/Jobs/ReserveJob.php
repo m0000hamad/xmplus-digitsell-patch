@@ -51,6 +51,56 @@ class ReserveJob
 		return ['linked' => $linked, 'started' => $started];
 	}
 
+	/**
+	 * Start one account's paid waiting reservation on the customer's request
+	 * (the "activate reservation now" choice when the current plan still has
+	 * days left but its traffic is used up).
+	 */
+	public function activateNow(int $userId): bool
+	{
+		$this->ensureTables();
+
+		$row = DB::table('plan_reserve')
+			->where('userid', $userId)
+			->where('status', 1)
+			->orderBy('id', 'desc')
+			->first();
+
+		if (!$row) {
+			return false;
+		}
+
+		if (!empty($row->orderid)) {
+			$order = DB::table('orders')->where('id', (int) $row->orderid)->first();
+
+			if (!$order || in_array((int) $order->status, [-2, -1, 0], true)) {
+				return false;
+			}
+		}
+
+		$now = time();
+		$claim = DB::table('plan_reserve')
+			->where('id', (int) $row->id)
+			->where('status', 1)
+			->update(['status' => 2, 'activated_at' => $now]);
+
+		if ($claim < 1) {
+			return false;
+		}
+
+		$user = DB::table('user')->where('id', $userId)->first();
+
+		if (!$user) {
+			DB::table('plan_reserve')->where('id', (int) $row->id)
+				->update(['status' => 1, 'activated_at' => 0]);
+			return false;
+		}
+
+		$this->startSubscription($row, $user, $now);
+
+		return true;
+	}
+
 	private function ensureTables()
 	{
 		if (self::$ready) {
@@ -319,7 +369,10 @@ class ReserveJob
 	 * "After the current plan" means the account must have no running plan any
 	 * more; a reserved date only ever pushes that later, it never cuts a live
 	 * subscription short - the buyer's choice was that the reserved plan
-	 * replaces the current one once it ends.
+	 * replaces the current one once it ends. When the current plan still has
+	 * days left but its traffic is used up, the customer gets the choice to
+	 * buy a top-up or activate the reservation now instead of an automatic
+	 * switch.
 	 */
 	private function activateDue()
 	{
@@ -350,6 +403,13 @@ class ReserveJob
 			$neverExpires = $current > $now + 315360000;
 
 			if ($timeLeft && $dataLeft && !($row->mode === 'date' && $neverExpires)) {
+				continue;
+			}
+
+			// days are left but the traffic is used up: offer the buyer the
+			// choice between a traffic top-up and activating this reservation
+			if ($timeLeft && !$dataLeft) {
+				$this->announceChoice((int) $row->userid, (int) $row->id, $row);
 				continue;
 			}
 
@@ -419,6 +479,15 @@ class ReserveJob
 			'expire_after'  => $expire,
 		]);
 
+		try {
+			DB::table('reserve_notice')
+				->where('userid', (int) $row->userid)
+				->where('seen', 0)
+				->whereIn('ref', ['r:' . (int) $row->id, 'c:' . (int) $row->id])
+				->update(['seen' => 1]);
+		} catch (\Throwable $error) {
+		}
+
 		echo date('Y-m-d H:i:s') . sprintf(
 			' reservation %d: started %s (%d days) for user %d, %s -> %s',
 			(int) $row->id, (string) $row->cycle, $days, (int) $row->userid,
@@ -443,6 +512,19 @@ class ReserveJob
 
 		$this->announce($userId, 'reserved', 'r:' . $reservationId,
 			'🎉 پلن رزرو شما ثبت شد', $text, $row);
+	}
+
+	/**
+	 * The current plan still has time but no traffic: the buyer can either
+	 * buy a top-up or start the waiting reservation from the dashboard.
+	 */
+	private function announceChoice(int $userId, int $reservationId, $row)
+	{
+		$text = "زمان بسته‌ی فعلی شما هنوز باقی است، ولی حجم آن تمام شده.\n"
+			. "از داشبورد می‌توانید حجم اضافه بخرید یا پلن رزروشده‌ی «{$row->name}» را همین حالا فعال کنید.";
+
+		$this->announce($userId, 'choice', 'c:' . $reservationId,
+			'📶 حجم بسته‌ی فعلی تمام شد', $text, $row);
 	}
 
 	/**

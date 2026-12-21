@@ -796,6 +796,19 @@ final class User extends Model
 	}
 
 	/*
+	 * The current plan is still in time but has no traffic left - the moment a
+	 * waiting reservation offers the choice between a top-up and starting now.
+	 */
+	public function planTrafficExhausted()
+	{
+		if (!$this->planIsActive()) {
+			return false;
+		}
+
+		return (float) $this->transfer_enable <= ((float) $this->u + (float) $this->d);
+	}
+
+	/*
 	 * The paid reservation this account is sitting on, or null. The table is
 	 * created by the migration and, as a fallback, by ReserveJob, so a missing
 	 * one must never take the dashboard down.
@@ -864,7 +877,7 @@ final class User extends Model
 				->where('reserve_notice.userid', $this->id)
 				->where('reserve_notice.seen', 0)
 				->where(function ($query): void {
-					$query->where('reserve_notice.kind', '!=', 'reserved')
+					$query->whereNotIn('reserve_notice.kind', ['reserved', 'choice'])
 						->orWhere('plan_reserve.status', 1);
 				})
 				->orderBy('reserve_notice.id', 'desc')
@@ -878,9 +891,12 @@ final class User extends Model
 
 		// the template reads them with {$row.field}, which Smarty resolves as an
 		// array index - a stdClass row would throw "Cannot use object as array"
-		$rows = array_map(function ($row) {
+		$exhausted = $this->planTrafficExhausted();
+		$rows = array_values(array_filter(array_map(function ($row) {
 			return (array) $row;
-		}, $rows);
+		}, $rows), function ($row) use ($exhausted) {
+			return ($row['kind'] ?? '') !== 'choice' || $exhausted;
+		}));
 
 		return $rows ? $rows : null;
 	}

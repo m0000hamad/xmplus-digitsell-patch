@@ -2160,6 +2160,14 @@ $i18n['fa_IR'] = array(
 	'ReserveCancelYes'          => "لغو و بازگشت وجه",
 	'ReserveCancelDone'         => "رزرو لغو شد و مبلغ به اعتبار حسابتان برگشت.",
 	'ReserveCancelError'        => "لغو رزرو انجام نشد؛ دوباره تلاش کنید.",
+	'ReserveChoiceBadge'        => "حجم تمام شد",
+	'ReserveChoiceNote'         => "زمان بسته‌ی فعلی هنوز باقی است ولی حجم آن تمام شده. می‌توانید حجم اضافه بخرید یا پلن رزروشده را همین حالا فعال کنید.",
+	'ReserveBuyTraffic'         => "خرید حجم اضافه",
+	'ReserveActivateNow'        => "فعال‌سازی رزرو الان",
+	'ReserveActivateConfirm'    => "پلن رزروشده همین حالا فعال شود و جای بسته‌ی فعلی را بگیرد؟",
+	'ReserveActivateYes'        => "بله، فعال کن",
+	'ReserveActivateDone'       => "پلن رزروشده فعال شد.",
+	'ReserveActivateError'      => "فعال‌سازی رزرو انجام نشد؛ دوباره تلاش کنید.",
 	'ReserveAdmTitle'           => "رزرو پلن",
 	'ReserveAdmIntro'           => "کاربران می‌توانند هنگام خرید، پلن را برای آینده رزرو کنند: پرداخت الان، فعال‌سازی بعد از پایان بسته یا در تاریخ دلخواه.",
 	'ReserveAdmSettings'        => "تنظیمات",
@@ -2186,6 +2194,8 @@ $i18n['fa_IR'] = array(
 	'ReserveNoticeReservedText' => "پلن «%plan%» برای شما رزرو شد؛ %when%.",
 	'ReserveNoticeStartedTitle' => "پلن رزرو شما فعال شد",
 	'ReserveNoticeStartedText'  => "پلن «%plan%» فعال شد؛ %days% روز اعتبار از امروز برای شما شروع شد.",
+	'ReserveNoticeChoiceTitle'  => "حجم بسته‌ی فعلی تمام شد",
+	'ReserveNoticeChoiceText'   => "زمان بسته‌ی فعلی باقی است ولی حجمش تمام شده؛ از داشبورد می‌توانید حجم اضافه بخرید یا پلن رزروشده‌ی «%plan%» را همین حالا فعال کنید.",
 	'ReserveNoticeGo'           => "مشاهده در داشبورد",
 
 	/* ---- card to card ---- */
