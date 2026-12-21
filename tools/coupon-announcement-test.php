@@ -39,6 +39,7 @@ verify_post(count($post['keyboard']) === 2, 'two button rows');
 verify_post($post['keyboard'][0][0]['text'] === '🛒 خرید با ۶۰٪ تخفیف', 'buy label');
 verify_post($post['keyboard'][0][0]['url'] === 'https://p.example/portal/plans?offer=abc123', 'buy url');
 verify_post($post['keyboard'][1][0]['url'] === 'https://p.example/portal/affiliate#invite', 'invite url');
+verify_post($post['keyboard'][1][0]['text'] === '👥 ۳۰٪ پاداش دعوت', 'invite reward label');
 
 $plain = PromoJob::couponCampaignPost('abc123', 'https://p.example', ['coupon_id' => 37, 'title' => 'طرح ویژه', 'referral' => 0], $coupon, false, true);
 verify_post(!str_contains($plain['text'], 'دعوت کنید'), 'no referral section');
@@ -51,6 +52,7 @@ verify_post(str_contains($public['text'], '۳۰٪ تخفیف ویژه'), 'public
 verify_post(str_contains($public['text'], '🎯 قابل استفاده برای همه کاربران'), 'public eligibility');
 verify_post(!str_contains($public['text'], 'تازه‌ثبت‌نام'), 'no fresh restriction on public offer');
 verify_post(str_contains($public['text'], '<b>۷۰٪</b>'), 'public referral rate');
+verify_post($public['keyboard'][1][0]['text'] === '👥 ۷۰٪ پاداش دعوت', 'public invite reward label');
 
 $freshOnly = PromoJob::couponCampaignPost('x', 'https://p.example', ['title' => 'طرح', 'referral' => 12.5], ['code' => 'X1', 'credit' => 12.5, 'percentage' => true, 'end' => 1797931524], true, false);
 verify_post(str_contains($freshOnly['text'], '🎯 ویژه‌ی کاربران تازه‌ثبت‌نام'), 'fresh only');

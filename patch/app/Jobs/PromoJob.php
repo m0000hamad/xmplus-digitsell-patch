@@ -282,7 +282,7 @@ class PromoJob
 			$lines[] = '';
 			$lines[] = '⚠️ این نرخ جایگزین پورسانت عادی همین خرید است و فقط تا پایان طرح اعتبار دارد.';
 			$keyboard[] = [[
-				'text' => '👥 دریافت لینک دعوت',
+				'text' => '👥 ' . $n($rate) . '٪ پاداش دعوت',
 				'url' => $site . '/portal/affiliate#invite',
 			]];
 		}

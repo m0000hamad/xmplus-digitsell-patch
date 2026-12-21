@@ -1,7 +1,7 @@
 {
-    "version": "1.41.24",
+    "version": "1.41.25",
     "released": "2026-12-21",
-    "notes": "ربات تلگرام پست کمپین را ذخیره و با تغییر عنوان، درصد، پورسانت یا زمان، همان پیام را ویرایش می‌کند و در پایان همان پست را به‌روزرسانی می‌کند.",
+    "notes": "دکمه دعوت در اعلان تلگرام به «۷۰٪ پاداش دعوت» تغییر کرد و ویرایش همان پیام موجود پشتیبانی می‌شود.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -71,7 +71,7 @@
         "app/Jobs/LogsJob.php": "ea55efd648c79a219dc7f67e62ffa066a4c5932432a57d889e8e2836900bc9b3",
         "app/Jobs/OvpnJob.php": "783a7184e2c3a496190114b282cc2a78a24934c54d7999dec80abce227100168",
         "app/Jobs/PaygJob.php": "ad069d4200bb06f40d2a97f86ea44e7b04b318cc94168d1a7460eecfde0726d8",
-        "app/Jobs/PromoJob.php": "3aa2ae89983ffcb09d76c21a62a71a8a031853ff8c08ec9e1496f3db92a4a753",
+        "app/Jobs/PromoJob.php": "73fc82834a742902d8fd4a48bc4e56f0aa7bd6ecc9782b6babb6e20ba6d78464",
         "app/Jobs/PurchaseBreakdownJob.php": "54ff1717e5b439ac4e7014d9f60aaa16a185a64a1705a4fed208f52d2da06ff5",
         "app/Jobs/ReserveJob.php": "81d77c77d77fe4b04097b06eea848e0ffecefa7376103e33f587e5a1bba05ee1",
         "app/Jobs/TgJoinJob.php": "591438cb0c724003f91e8be4307fdeb654dd6962e39833c373904638ccaca80a",
