@@ -128,6 +128,8 @@ try {
             'enabled' => $enabled,
             'notify' => $notify,
             'sent' => (int) ($old['coupon_id'] ?? 0) === $boundId ? ($old['sent'] ?? null) : null,
+            'message_id' => (int) ($old['coupon_id'] ?? 0) === $boundId ? ($old['message_id'] ?? null) : null,
+            'announced_hash' => (int) ($old['coupon_id'] ?? 0) === $boundId ? ($old['announced_hash'] ?? null) : null,
         ];
         return $entries;
     });

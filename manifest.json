@@ -1,7 +1,7 @@
 {
-    "version": "1.41.23",
+    "version": "1.41.24",
     "released": "2026-12-21",
-    "notes": "عنوان و طرح کمپین در فرم ویرایش کد تخفیف قابل تنظیم شد؛ برای هر مناسبت عنوان پیشنهادی و طرح متناسب انتخاب می‌شود.",
+    "notes": "ربات تلگرام پست کمپین را ذخیره و با تغییر عنوان، درصد، پورسانت یا زمان، همان پیام را ویرایش می‌کند و در پایان همان پست را به‌روزرسانی می‌کند.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -71,7 +71,7 @@
         "app/Jobs/LogsJob.php": "ea55efd648c79a219dc7f67e62ffa066a4c5932432a57d889e8e2836900bc9b3",
         "app/Jobs/OvpnJob.php": "783a7184e2c3a496190114b282cc2a78a24934c54d7999dec80abce227100168",
         "app/Jobs/PaygJob.php": "ad069d4200bb06f40d2a97f86ea44e7b04b318cc94168d1a7460eecfde0726d8",
-        "app/Jobs/PromoJob.php": "23a4df10fbfb905ad5eb37e5f7008d8b041805beb659bae12bba47ebc16bcb6b",
+        "app/Jobs/PromoJob.php": "3aa2ae89983ffcb09d76c21a62a71a8a031853ff8c08ec9e1496f3db92a4a753",
         "app/Jobs/PurchaseBreakdownJob.php": "54ff1717e5b439ac4e7014d9f60aaa16a185a64a1705a4fed208f52d2da06ff5",
         "app/Jobs/ReserveJob.php": "81d77c77d77fe4b04097b06eea848e0ffecefa7376103e33f587e5a1bba05ee1",
         "app/Jobs/TgJoinJob.php": "591438cb0c724003f91e8be4307fdeb654dd6962e39833c373904638ccaca80a",
@@ -86,7 +86,7 @@
         "app/Patch/Card2Card.php": "18d0c9ddff0bd8162985abe968a250f79259a123a35c101faa3fa8979dff66f8",
         "app/Patch/CheckoutFunds.php": "6e38ecad5336f95afbe8d724d9d717eb3c6291236b044eed786ff990cbad940b",
         "app/Patch/CheckoutFundsEndpoint.php": "f35fcf0c936219a1d33b5e1bad52da1812c324c66dcfa6c2e1b4453f595d73f5",
-        "app/Patch/CouponCampaignEndpoint.php": "349666a98a35f762658ee2c0ca1c3bf7c825b251ec5c16d1d62393f5c047878f",
+        "app/Patch/CouponCampaignEndpoint.php": "4ed1dd8493a5d4282085378b640d1b72a66ac7d6fa55b8bc8cab19829fd56b35",
         "app/Patch/CouponCampaigns.php": "17aaaa5aaac399b84c805ee3975d4fba1f0ef6f9a0e6f81046964edbe5b5f2ab",
         "app/Patch/CouponEligibility.php": "9565b3b0c7ba7b54168ee9e810589d87f907d451ed3715e2835ed861f9eb2a7d",
         "app/Patch/CouponGuard.php": "c4329d9313c633c1adca11b88aad5e4507ff8f13fe65565af0c27efd8ef304ef",

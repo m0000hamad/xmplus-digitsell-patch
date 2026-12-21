@@ -117,7 +117,15 @@ class PromoJob
 				continue;
 			}
 			$coupon = CouponCampaigns::schedule($entry);
-			if (!CouponCampaigns::announcement($entry, $coupon, time())) {
+			$now = time();
+			$event = CouponCampaigns::announcement($entry, $coupon, $now);
+			if (!$event && $coupon && CouponCampaigns::isActive($entry, $coupon, $now) && !empty($entry['message_id'])) {
+				$post = $this->couponCampaignData((string) $id, $site, $entry, $coupon);
+				if ((string) ($entry['announced_hash'] ?? '') !== $post['hash']) {
+					$event = 'edit';
+				}
+			}
+			if (!$event) {
 				continue;
 			}
 			CouponCampaigns::change(DB::connection()->getPdo(), function (array $current) use ($id, $chat, $site) {
@@ -126,15 +134,29 @@ class PromoJob
 					return $current;
 				}
 				$coupon = CouponCampaigns::schedule($entry);
-				$event = CouponCampaigns::announcement($entry, $coupon, time());
+				$now = time();
+				$event = CouponCampaigns::announcement($entry, $coupon, $now);
+				$data = null;
+				if (!$event && $coupon && CouponCampaigns::isActive($entry, $coupon, $now) && !empty($entry['message_id'])) {
+					$data = $this->couponCampaignData((string) $id, $site, $entry, $coupon);
+					if ((string) ($entry['announced_hash'] ?? '') !== $data['hash']) {
+						$event = 'edit';
+					}
+				}
 				if (!$event) {
 					return $current;
 				}
 				if ($event === 'end') {
+					$messageId = (int) ($entry['message_id'] ?? 0);
+					$text = self::couponCampaignEnd((string) $entry['title']);
+					if ($messageId > 0 && $this->editCampaignMessage($chat, $messageId, $text, null)) {
+						$current[$id]['ended'] = $entry['sent'];
+						return $current;
+					}
 					$reply = $this->api('sendMessage', [
 						'chat_id' => $chat,
 						'parse_mode' => 'HTML',
-						'text' => self::couponCampaignEnd((string) $entry['title']),
+						'text' => $text,
 					]);
 					if (!empty($reply['ok']) && !empty($reply['result']['message_id'])) {
 						$current[$id]['ended'] = $entry['sent'];
@@ -142,19 +164,33 @@ class PromoJob
 					return $current;
 				}
 				$rate = (float) ($entry['referral'] ?? 0);
-				$fresh = (bool) DB::table('patch_coupon_rules')->where('coupon_id', $coupon['id'])->value('fresh');
-				$newuser = (bool) DB::table('coupon')->where('id', $coupon['id'])->value('newuser');
-				$post = self::couponCampaignPost((string) $id, $site, $entry, $coupon, $fresh, $newuser, $this->currencyUnit());
+				$data = $data ?: $this->couponCampaignData((string) $id, $site, $entry, $coupon);
+				$post = $data['post'];
+				$keyboard = json_encode(['inline_keyboard' => $post['keyboard']], JSON_UNESCAPED_UNICODE);
+				$messageId = (int) ($entry['message_id'] ?? 0);
+				$edited = $messageId > 0
+					? $this->editCampaignMessage($chat, $messageId, $post['text'], $keyboard)
+					: false;
+				if ($edited) {
+					$current[$id]['sent'] = $coupon['start'];
+					$current[$id]['announced_rate'] = $rate;
+					$current[$id]['announced_end'] = $coupon['end'];
+					$current[$id]['announced_hash'] = $data['hash'];
+					$current[$id]['ended'] = null;
+					return $current;
+				}
 				$reply = $this->api('sendMessage', [
 					'chat_id' => $chat,
 					'text' => $post['text'],
 					'parse_mode' => 'HTML',
-					'reply_markup' => json_encode(['inline_keyboard' => $post['keyboard']], JSON_UNESCAPED_UNICODE),
+					'reply_markup' => $keyboard,
 				]);
 				if (!empty($reply['ok']) && !empty($reply['result']['message_id'])) {
+					$current[$id]['message_id'] = (int) $reply['result']['message_id'];
 					$current[$id]['sent'] = $coupon['start'];
 					$current[$id]['announced_rate'] = $rate;
 					$current[$id]['announced_end'] = $coupon['end'];
+					$current[$id]['announced_hash'] = $data['hash'];
 					$current[$id]['ended'] = null;
 				} else {
 					error_log('Coupon campaign channel announcement was not confirmed: ' . $id);
@@ -162,6 +198,32 @@ class PromoJob
 				return $current;
 			});
 		}
+	}
+
+	private function couponCampaignData(string $id, string $site, array $entry, array $coupon): array
+	{
+		$fresh = (bool) DB::table('patch_coupon_rules')->where('coupon_id', $coupon['id'])->value('fresh');
+		$newuser = (bool) DB::table('coupon')->where('id', $coupon['id'])->value('newuser');
+		$post = self::couponCampaignPost($id, $site, $entry, $coupon, $fresh, $newuser, $this->currencyUnit());
+		$hash = hash('sha256', $post['text'] . "\n" . json_encode($post['keyboard'], JSON_UNESCAPED_UNICODE));
+		return ['post' => $post, 'hash' => $hash];
+	}
+
+	private function editCampaignMessage(string $chat, int $messageId, string $text, ?string $keyboard): bool
+	{
+		$params = [
+			'chat_id' => $chat,
+			'message_id' => $messageId,
+			'parse_mode' => 'HTML',
+			'text' => $text,
+		];
+		if ($keyboard !== null) {
+			$params['reply_markup'] = $keyboard;
+		} else {
+			$params['reply_markup'] = json_encode(['inline_keyboard' => []], JSON_UNESCAPED_UNICODE);
+		}
+		$reply = $this->api('editMessageText', $params);
+		return !empty($reply['ok']);
 	}
 
 	/** Channel post for a running coupon campaign; also used by tools/coupon-announcement-test.php. */
