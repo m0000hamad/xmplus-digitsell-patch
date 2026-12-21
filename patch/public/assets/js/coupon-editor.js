@@ -77,9 +77,29 @@
   async function setupReferral(editor, start, end, save) {
     const rate = editor.querySelector('[data-invite-rate]');
     const notify = editor.querySelector('[data-invite-notify]');
+    const title = editor.querySelector('[data-invite-title]');
+    const theme = editor.querySelector('[data-invite-theme]');
     const status = editor.querySelector('[data-invite-status]');
     const endpoint = '/xmplus-patch.php?do=couponcampaign.';
     const id = Number(route[1] || 0);
+    const titles = {
+      classic: 'پیشنهاد ویژه دیجیتسل',
+      yalda: 'جشن شب یلدا',
+      nowruz: 'جشن نوروز',
+      christmas: 'جشن کریسمس',
+      black_friday: 'جمعه سیاه',
+    };
+    function occasionTheme() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', {timeZone:'Asia/Tehran', month:'numeric', day:'numeric'}).formatToParts(new Date());
+        const month = Number(parts.find(part => part.type === 'month')?.value);
+        const day = Number(parts.find(part => part.type === 'day')?.value);
+        if (month === 9 && day >= 29) return 'yalda';
+        if (month === 1 && day <= 5) return 'nowruz';
+        if (month === 10 && day >= 3 && day <= 5) return 'christmas';
+      } catch {}
+      return 'classic';
+    }
     const list = async () => {
       const data = await fetch(endpoint+'list', {cache:'no-store'}).then(r=>r.json());
       if (!data.ok || !data.token || !data.entries || !Array.isArray(data.coupons)) throw Error();
@@ -95,22 +115,41 @@
     const [key='',old={}] = find(initial,id) || [];
     rate.value = old.referral || 0;
     notify.checked = Boolean(old.notify);
-    rate.disabled = false;
+    const initialTheme = key ? (old.theme || 'classic') : occasionTheme();
+    theme.value = [...theme.options].some(option => option.value === initialTheme) ? initialTheme : 'classic';
+    title.value = key ? (old.title || '') : (titles[theme.value] || titles.classic);
+    rate.disabled = notify.disabled = title.disabled = theme.disabled = false;
+    let touched = false;
+    function suggestTitle() {
+      const current = title.value.trim();
+      const defaults = ['', 'دعوت دوستان دیجیتسل', ...Object.values(titles)];
+      if (defaults.includes(current)) title.value = titles[theme.value] || titles.classic;
+    }
     function summary() {
-      notify.disabled = !rate.valueAsNumber && !key;
       status.textContent = rate.valueAsNumber > 0
         ? 'پورسانت کل دعوت‌کننده '+rate.value+'٪ از مبلغ پرداختی بدون کارمزد درگاه است. با ذخیره کد، کمپین در بازه بالا فعال می‌شود.'
         : 'پورسانت عادی اعمال می‌شود.';
       if (key && !old.enabled && Number(rate.value)===Number(old.referral||0))
         status.textContent = 'این کمپین متوقف است. برای فعال‌سازی به بخش کمپین‌ها بروید.';
     }
-    rate.addEventListener('input',summary);
+    rate.addEventListener('input', () => { touched = true; summary(); });
+    notify.addEventListener('change', () => { touched = true; });
+    title.addEventListener('input', () => { touched = true; });
+    theme.addEventListener('change', () => { touched = true; suggestTitle(); });
     summary();
     let pending;
     save.addEventListener('click', event => {
       pending = null;
+      if (!touched) return;
       const n = rate.valueAsNumber;
-      if (n===Number(old.referral||0) && notify.checked===Boolean(old.notify)) return;
+      const campaignTitle = title.value.trim();
+      if (!campaignTitle || campaignTitle.length > 100) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        status.textContent='عنوان کمپین را وارد کنید (حداکثر ۱۰۰ نویسه).';
+        title.focus();
+        return;
+      }
       const percentage = ['2','percentage_amount','percentage','percent'].includes(editor.querySelector('#type').value)
         || editor.querySelector('#type').selectedOptions[0]?.textContent.trim()===editor.dataset.percent;
       if (!rate.checkValidity() || !Number.isFinite(n) || (n>0 && (!percentage || !start.value || !end.value || end.value<=start.value))) {
@@ -120,7 +159,7 @@
         rate.focus();
         return;
       }
-      pending = {n,code:editor.querySelector('#code').value.trim(),notify:notify.checked};
+      pending = {n,code:editor.querySelector('#code').value.trim(),notify:notify.checked,title:campaignTitle,theme:theme.value};
       const attempt = pending;
       setTimeout(()=>{
         if (pending!==attempt) return;
@@ -152,10 +191,14 @@
           const coupon=matches[0];
           const [currentKey='',current={}] = find(latest,Number(coupon.id)) || [];
           if (currentKey!==key || Number(current.referral||0)!==Number(old.referral||0)) throw Error();
+          const percentage=['2','percentage_amount','percentage','percent'].includes(editor.querySelector('#type').value)
+            || editor.querySelector('#type').selectedOptions[0]?.textContent.trim()===editor.dataset.percent;
+          const scheduleOk=Boolean(start.value && end.value && end.value>start.value);
+          const enable=(change.n>0 && change.n!==Number(old.referral||0)) || (key ? Boolean(current.enabled) : true);
           const body=new URLSearchParams({
             token:latest.token, id:key, coupon_id:coupon.id, editor:'1', referral:String(change.n),
-            title:current.title || 'دعوت دوستان دیجیتسل', theme:current.theme || 'classic',
-            enabled:(change.n>0 && change.n!==Number(old.referral||0)) || current.enabled ? '1':'0', notify:change.notify?'1':'0'
+            title:change.title, theme:change.theme,
+            enabled:enable && scheduleOk && percentage ? '1':'0', notify:change.notify?'1':'0'
           });
           const saved=await fetch(endpoint+'save',{method:'POST',body,keepalive:true}).then(r=>r.json());
           if (!saved.ok || Number(saved.entries?.[saved.id]?.referral)!==change.n) throw Error();

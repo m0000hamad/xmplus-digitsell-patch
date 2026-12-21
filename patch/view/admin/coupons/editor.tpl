@@ -30,6 +30,18 @@
           <label>پورسانت دعوت‌کننده در این بازه (٪)
             <input type="number" class="form-control" data-invite-rate min="0" max="100" step="0.01" inputmode="decimal" dir="ltr" value="0" disabled>
           </label>
+          <label>عنوان کمپین
+            <input type="text" class="form-control" data-invite-title maxlength="100" placeholder="مثلاً جشن شب یلدا" autocomplete="off" disabled>
+          </label>
+          <label>طرح مناسبت
+            <select class="form-select" data-invite-theme disabled>
+              <option value="classic">⭐ {$translate->get('PromoThemeClassic')}</option>
+              <option value="yalda">🍉 {$translate->get('PromoThemeYalda')}</option>
+              <option value="nowruz">🌱 {$translate->get('PromoThemeNowruz')}</option>
+              <option value="christmas">🎄 {$translate->get('PromoThemeChristmas')}</option>
+              <option value="black_friday">🛍️ {$translate->get('PromoThemeBlackFriday')}</option>
+            </select>
+          </label>
           <div class="coupon-editor-wide">
             <p class="coupon-editor-help mb-1">کد تخفیف درصدی برای همه کاربران فعال می‌ماند؛ پورسانت ویژه برای اولین خرید کاربرانی است که در مهلت این بازه ثبت‌نام کرده‌اند. صفر یا پایان بازه یعنی بازگشت به پورسانت عادی.</p>
             <label><input type="checkbox" data-invite-notify disabled> اعلان شروع و پایان کمپین در تلگرام</label>
@@ -90,5 +102,5 @@
 </fieldset>
 {/if}
 <link rel="stylesheet" href="/assets/css/coupon-editor.css?v=1.38.53">
-<script defer src="/assets/js/coupon-editor.js?v=1.41.7"></script>
+<script defer src="/assets/js/coupon-editor.js?v=1.41.23"></script>
 {/if}
