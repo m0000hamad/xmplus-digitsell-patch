@@ -782,6 +782,20 @@ final class User extends Model
 	}
 
 	/*
+	 * A first purchase (or a signup trial without a package) must start the
+	 * plan it buys, not reserve it. Only an account already on a running plan
+	 * can park another one for later.
+	 */
+	public function canReservePlan()
+	{
+		if ((int) $this->packageid <= 0) {
+			return false;
+		}
+
+		return $this->planIsActive();
+	}
+
+	/*
 	 * The paid reservation this account is sitting on, or null. The table is
 	 * created by the migration and, as a fallback, by ReserveJob, so a missing
 	 * one must never take the dashboard down.

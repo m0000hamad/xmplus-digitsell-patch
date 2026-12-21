@@ -490,7 +490,7 @@ html[data-hs-theme="dark"] .pd-switch-state { color: #fcd34d; }
 								</div>
 							</div>
 						</div>
-					{else}
+					{elseif $user->canReservePlan()}
 						<div class="pd-card" id="reserveCard">
 							<div class="pd-card-head">
 								<span class="pd-card-emoji">🗓️</span>

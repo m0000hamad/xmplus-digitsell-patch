@@ -218,6 +218,23 @@ function reserveVoidStale(): void
         ->execute([time() - 3600]);
 }
 
+/**
+ * Reserving is for customers with a running paid plan: their current plan
+ * stays untouched until it ends. A first purchase (or an account that only
+ * has the signup trial) must buy and start the plan straight away instead of
+ * parking it as a reservation.
+ */
+function reserveCanReserve(array $user): bool
+{
+    if ((int) ($user['packageid'] ?? 0) <= 0) {
+        return false;
+    }
+
+    $expire = !empty($user['expire_in']) ? strtotime((string) $user['expire_in']) : 0;
+
+    return $expire > time();
+}
+
 // --------------------------------------------------------------------- auth
 
 /**
@@ -280,10 +297,11 @@ function reserveUserMine(): void
     $row = reserveActiveRow((int) $user['id']);
 
     done([
-        'token'    => reserveUserToken(),
-        'enabled'  => reserveEnabled() ? 1 : 0,
-        'max_days' => reserveMaxDays(),
-        'active'   => $row === null ? null : reservePresent($row),
+        'token'       => reserveUserToken(),
+        'enabled'     => reserveEnabled() ? 1 : 0,
+        'can_reserve' => reserveCanReserve($user) ? 1 : 0,
+        'max_days'    => reserveMaxDays(),
+        'active'      => $row === null ? null : reservePresent($row),
     ]);
 }
 
@@ -326,6 +344,10 @@ function reservePrepare(): void
 
     if (reserveActiveRow((int) $user['id']) !== null) {
         fail('you already have a reserved plan');
+    }
+
+    if (!reserveCanReserve($user)) {
+        fail('reservation is only available with an active paid subscription');
     }
 
     $plan = reservePlan(reserveInt($_POST['plan'] ?? 0));
