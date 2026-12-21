@@ -4,7 +4,7 @@ The reserved-plan quota could be wiped in the same minute it started. `UserJob` 
 
 Reserving is now available only to accounts with a running paid plan (`packageid > 0` and an active `expire_in`): `User::canReservePlan()` hides the reservation card on `plan/plan-details.tpl` for a first purchase or a signup-trial account, and `reserve.prepare` rejects the same case server-side. Those accounts buy and start the plan immediately instead of parking it as a reservation.
 
-PHP lint and `tools/reserve-race-test.php` (11 checks: stale wipe race, normal expiry wipe, migration repair scope) passed.
+PHP lint and `tools/reserve-race-test.php` (11 checks: stale wipe race, normal expiry wipe, migration repair scope) passed, and all 248 manifest checksums were verified locally. Published `ec66649cea40f90dfc7ca525d6e6d3be2e9c4b4a` to main and verified its immutable manifest (version 1.41.20, 248 files, 49 migrations). Installed 1.41.20 over SSH via the `xmplus` host into `/www/wwwroot/p.digitsell-shop.ir`; the installer wrote `app/Http/Models/User.php`, `app/Jobs/UserJob.php`, `app/Patch/Reserve.php` and `view/user/plan/plan-details.tpl` with backup `storage/patch/backup-20261221-070110`, ran `046_repair_reserve_quota.php` and recorded `patch_version` 1.41.20. All 248 live hashes match the manifest and the panel homepage returns HTTP 200. The repair migration restored the affected account's quota to 107,374,182,400 bytes (100 GiB) while keeping its counted 916,589,567 bytes used and its `2027-01-07 23:36:07` expiry; the authenticated updater page was not opened because this session has no browser session.
 
 ## Node 1.5.12 — AdGuard allowlist for Android TV YouTube (2026-12-20)
 
