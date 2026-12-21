@@ -31,7 +31,7 @@
             <input type="number" class="form-control" data-invite-rate min="0" max="100" step="0.01" inputmode="decimal" dir="ltr" value="0" disabled>
           </label>
           <div class="coupon-editor-wide">
-            <p class="coupon-editor-help mb-1">درصد ویژه برای اولین پرداخت با کد درصدی است و شرط ثبت‌نام جدید را فعال می‌کند. صفر یا پایان بازه یعنی بازگشت به پورسانت عادی.</p>
+            <p class="coupon-editor-help mb-1">کد تخفیف درصدی برای همه کاربران فعال می‌ماند؛ پورسانت ویژه برای اولین خرید کاربرانی است که در مهلت این بازه ثبت‌نام کرده‌اند. صفر یا پایان بازه یعنی بازگشت به پورسانت عادی.</p>
             <label><input type="checkbox" data-invite-notify disabled> اعلان شروع و پایان کمپین در تلگرام</label>
           </div>
         </div>

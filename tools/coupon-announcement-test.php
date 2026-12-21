@@ -46,6 +46,12 @@ verify_post(str_contains($plain['text'], '🎯 فقط روی اولین خرید
 verify_post(count($plain['keyboard']) === 1, 'single button');
 verify_post($plain['keyboard'][0][0]['url'] === 'https://p.example/portal/plans?offer=abc123', 'trimmed site url');
 
+$public = PromoJob::couponCampaignPost('x', 'https://p.example', ['title' => 'طرح', 'referral' => 70], ['code' => 'X0', 'credit' => 30, 'percentage' => true, 'end' => 1797931524], false, false);
+verify_post(str_contains($public['text'], '۳۰٪ تخفیف ویژه'), 'public percent');
+verify_post(str_contains($public['text'], '🎯 قابل استفاده برای همه کاربران'), 'public eligibility');
+verify_post(!str_contains($public['text'], 'تازه‌ثبت‌نام'), 'no fresh restriction on public offer');
+verify_post(str_contains($public['text'], '<b>۷۰٪</b>'), 'public referral rate');
+
 $freshOnly = PromoJob::couponCampaignPost('x', 'https://p.example', ['title' => 'طرح', 'referral' => 12.5], ['code' => 'X1', 'credit' => 12.5, 'percentage' => true, 'end' => 1797931524], true, false);
 verify_post(str_contains($freshOnly['text'], '🎯 ویژه‌ی کاربران تازه‌ثبت‌نام'), 'fresh only');
 verify_post(str_contains($freshOnly['text'], '۱۲.۵٪ تخفیف ویژه'), 'decimal percent');

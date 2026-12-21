@@ -196,6 +196,8 @@ class PromoJob
 			$lines[] = '🎯 فقط روی اولین خرید اشتراک';
 		} elseif ($fresh) {
 			$lines[] = '🎯 ویژه‌ی کاربران تازه‌ثبت‌نام';
+		} else {
+			$lines[] = '🎯 قابل استفاده برای همه کاربران';
 		}
 		$lines[] = '';
 		$lines[] = '🎟 کد تخفیف: <code>' . $e($coupon['code'] ?? '') . '</code>';

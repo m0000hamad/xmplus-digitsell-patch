@@ -49,7 +49,7 @@
           </div>
           <label class="d-block mt-3">درصد کل پورسانت دعوت در دوره تخفیف
             <input class="form-control mt-1" name="referral" type="number" step="0.01" min="0" max="100" value="0">
-            <small>صفر یعنی روال عادی. برای کد درصدی کاربران جدید، اولین خرید با این کد باید در مهلت کمپین پرداخت شود. نرخ ویژه جایگزین نرخ عادی است. اعلان تلگرام شامل شروع و پایان است.</small>
+            <small>صفر یعنی روال عادی. کد تخفیف درصدی برای همه کاربران فعال می‌ماند؛ پورسانت ویژه برای اولین خرید کاربرانی است که در مهلت کمپین ثبت‌نام کرده‌اند. نرخ ویژه جایگزین نرخ عادی است. اعلان تلگرام شامل شروع و پایان است.</small>
           </label>
           <div class="coupon-campaign-checks mt-3">
             <label class="coupon-campaign-check"><input type="checkbox" class="form-check-input" name="enabled" checked><span>{$translate->get('CouponCampaignShow')}</span></label>
@@ -58,7 +58,7 @@
           <button type="submit" class="btn btn-primary mt-3" disabled>{$translate->get('CouponCampaignSave')}</button>
         </fieldset>
         <p class="mb-0 mt-2" role="status"
-          data-referral="ابتدا کد درصدی و شرط ثبت‌نام جدید را فعال کنید و درصدی بین صفر و صد وارد کنید." data-error="{$translate->get('CouponCampaignError')|escape:'html'}"
+          data-referral="ابتدا یک کد تخفیف درصدی با بازه زمانی معتبر انتخاب کنید و درصدی بین صفر و صد وارد کنید." data-error="{$translate->get('CouponCampaignError')|escape:'html'}"
           data-timed="{$translate->get('CouponCampaignTimed')|escape:'html'}"
           data-missing="{$translate->get('CouponCampaignMissing')|escape:'html'}"
           data-duplicate="{$translate->get('CouponCampaignDuplicate')|escape:'html'}"
