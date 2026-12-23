@@ -54,6 +54,7 @@ class PromoJob
 	public function dispatch()
 	{
 		$this->ensureTables();
+		$this->disableExpiredCoupons();
 
 		$this->token = $this->setting('telegram') == 1 ? trim((string) $this->setting('telegramtoken')) : '';
 
@@ -148,17 +149,25 @@ class PromoJob
 				}
 				if ($event === 'end') {
 					$messageId = (int) ($entry['message_id'] ?? 0);
-					$text = self::couponCampaignEnd((string) $entry['title']);
-					if ($messageId > 0 && $this->editCampaignMessage($chat, $messageId, $text, null)) {
-						$current[$id]['ended'] = $entry['sent'];
-						return $current;
-					}
+					$text = self::couponCampaignEnd((string) $entry['title'], (string) ($entry['code'] ?? ''));
 					$reply = $this->api('sendMessage', [
 						'chat_id' => $chat,
 						'parse_mode' => 'HTML',
 						'text' => $text,
 					]);
 					if (!empty($reply['ok']) && !empty($reply['result']['message_id'])) {
+						$current[$id]['ended'] = $entry['sent'];
+						$current[$id]['message_id'] = (int) $reply['result']['message_id'];
+						$current[$id]['announced_hash'] = hash('sha256', $text . "\n" . json_encode(['inline_keyboard' => []], JSON_UNESCAPED_UNICODE));
+						if ($messageId > 0 && $messageId !== (int) $reply['result']['message_id']) {
+							$deleted = $this->api('deleteMessage', ['chat_id' => $chat, 'message_id' => $messageId]);
+							if (empty($deleted['ok'])) {
+								$this->editCampaignMessage($chat, $messageId, '⛔ این طرح به پایان رسید.', null);
+							}
+						}
+						return $current;
+					}
+					if ($messageId > 0 && $this->editCampaignMessage($chat, $messageId, $text, null)) {
 						$current[$id]['ended'] = $entry['sent'];
 					}
 					return $current;
@@ -290,13 +299,31 @@ class PromoJob
 		return ['text' => implode("\n", $lines), 'keyboard' => $keyboard];
 	}
 
-	/** Channel post once the referral window of a campaign has ended. */
-	public static function couponCampaignEnd(string $title): string
+	/** Channel post once the campaign window and its coupon code have ended. */
+	public static function couponCampaignEnd(string $title, string $code = ''): string
 	{
-		return '🏁 <b>' . htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</b>\n"
-			. "━━━━━━━━━━━━━━━━━\n"
-			. "⏰ مهلت تخفیف و پورسانت ویژه‌ی این طرح به پایان رسید.\n"
-			. '💳 از این پس پورسانت خریدهای جدید طبق روال عادی محاسبه می‌شود.';
+		$e = static function ($text): string {
+			return htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		};
+		$lines = [
+			'🏁 <b>' . $e($title) . '</b>',
+			'━━━━━━━━━━━━━━━━━',
+		];
+		$lines[] = trim($code) !== ''
+			? '⏰ مهلت کد تخفیف <code>' . $e($code) . '</code> و پورسانت ویژه‌ی این طرح به پایان رسید.'
+			: '⏰ مهلت تخفیف و پورسانت ویژه‌ی این طرح به پایان رسید.';
+		$lines[] = '💳 از این پس پورسانت خریدهای جدید طبق روال عادی محاسبه می‌شود.';
+		return implode("\n", $lines);
+	}
+
+	private function disableExpiredCoupons(): void
+	{
+		$now = (new \DateTimeImmutable('now', new \DateTimeZone(\App\Patch\Tehran::ZONE)))->format('Y-m-d H:i:s');
+		DB::update(
+			"UPDATE coupon SET status=0 WHERE status=1 AND expire_date IS NOT NULL
+			 AND expire_date>'1970-01-01 00:00:00' AND expire_date<=?",
+			[$now]
+		);
 	}
 
 	private function setting($name)

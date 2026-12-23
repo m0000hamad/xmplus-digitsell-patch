@@ -116,7 +116,7 @@ final class CouponCampaigns
                 || (!empty($entry['announced_end']) && $entry['announced_end']!==$coupon['end']) ? 'start' : null;
         }
         $end=$coupon['end']??($entry['announced_end']??0);
-        return !empty($entry['announced_rate']) && !empty($entry['sent']) && $end && $now>=$end
+        return array_key_exists('announced_rate', $entry) && !empty($entry['sent']) && $end && $now>=$end
             && ($entry['ended']??null)!==$entry['sent'] ? 'end' : null;
     }
 

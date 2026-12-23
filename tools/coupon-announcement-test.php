@@ -66,5 +66,8 @@ verify_post(!str_contains($amount['text'], 'اولین خرید'), 'no eligibili
 $end = PromoJob::couponCampaignEnd('دعوت <ویژه>');
 verify_post(str_contains($end, '<b>دعوت &lt;ویژه&gt;</b>'), 'end title escaped');
 verify_post(str_contains($end, 'پایان رسید'), 'end notice');
+$codedEnd = PromoJob::couponCampaignEnd('جشن شب یلدا', 'shabeyalda');
+verify_post(str_contains($codedEnd, 'کد تخفیف <code>shabeyalda</code>'), 'end code');
+verify_post(str_contains(PromoJob::couponCampaignEnd('طرح', '<b>'), '&lt;b&gt;'), 'end code escaped');
 
 echo "Coupon announcement checks passed\n";
