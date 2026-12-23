@@ -33,5 +33,5 @@
     </article>
   </template>
 </div>
-<link rel="stylesheet" href="/assets/css/coupon-campaign.css?v=1.41.13">
-<script defer src="/assets/js/coupon-campaign.js?v=1.41.13"></script>
+<link rel="stylesheet" href="/assets/css/coupon-campaign.css?v=1.41.28">
+<script defer src="/assets/js/coupon-campaign.js?v=1.41.28"></script>

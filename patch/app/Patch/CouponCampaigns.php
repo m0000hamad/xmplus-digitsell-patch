@@ -12,7 +12,13 @@ use RuntimeException;
 final class CouponCampaigns
 {
     public const SETTING = 'coupon_campaigns';
-    public const THEMES = ['classic', 'black_friday', 'nowruz', 'yalda', 'christmas'];
+    public const THEMES = [
+        'classic', 'black_friday', 'nowruz', 'yalda', 'christmas',
+        'mother', 'father', 'girl', 'boy',
+        'spring', 'summer', 'autumn', 'winter',
+        'attar', 'saadi', 'ferdowsi', 'khayyam', 'avicenna', 'razi', 'rumi', 'hafez', 'cyrus',
+        'spring_rain', 'autumn_rain', 'winter_rain', 'walking', 'winter_snow', 'rainbow',
+    ];
 
     public static function read(?string $value): array
     {

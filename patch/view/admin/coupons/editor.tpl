@@ -35,11 +35,7 @@
           </label>
           <label>طرح مناسبت
             <select class="form-select" data-invite-theme disabled>
-              <option value="classic">⭐ {$translate->get('PromoThemeClassic')}</option>
-              <option value="yalda">🍉 {$translate->get('PromoThemeYalda')}</option>
-              <option value="nowruz">🌱 {$translate->get('PromoThemeNowruz')}</option>
-              <option value="christmas">🎄 {$translate->get('PromoThemeChristmas')}</option>
-              <option value="black_friday">🛍️ {$translate->get('PromoThemeBlackFriday')}</option>
+              {include file='admin/coupons/themeoptions.tpl'}
             </select>
           </label>
           <label>گروه کاربران
@@ -109,5 +105,5 @@
 </fieldset>
 {/if}
 <link rel="stylesheet" href="/assets/css/coupon-editor.css?v=1.38.53">
-<script defer src="/assets/js/coupon-editor.js?v=1.41.27"></script>
+<script defer src="/assets/js/coupon-editor.js?v=1.41.28"></script>
 {/if}

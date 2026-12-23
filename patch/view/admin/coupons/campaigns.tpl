@@ -39,11 +39,7 @@
             <label class="col-md-6">
               {$translate->get('CouponCampaignTheme')}
               <select name="theme" class="form-select mt-1">
-                <option value="black_friday">🛍️ {$translate->get('PromoThemeBlackFriday')}</option>
-                <option value="nowruz">🌱 {$translate->get('PromoThemeNowruz')}</option>
-                <option value="yalda">🍉 {$translate->get('PromoThemeYalda')}</option>
-                <option value="christmas">🎄 {$translate->get('PromoThemeChristmas')}</option>
-                <option value="classic">🎟️ {$translate->get('PromoThemeClassic')}</option>
+                {include file='admin/coupons/themeoptions.tpl'}
               </select>
             </label>
             <label class="col-md-6">
