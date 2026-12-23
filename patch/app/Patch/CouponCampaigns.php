@@ -87,6 +87,7 @@ final class CouponCampaigns
             'end' => self::timestamp($row['expire_date'] ?? null),
             'credit' => is_numeric($credit) ? (float) $credit : null,
             'percentage' => in_array($type, ['2', 'percentage_amount', 'percentage', 'percent'], true),
+            'newuser' => (int) ($row['newuser'] ?? 0) === 1,
         ];
     }
 

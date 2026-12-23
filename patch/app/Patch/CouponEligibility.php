@@ -16,25 +16,34 @@ final class CouponEligibility
 
     public function rule(int $couponId): array
     {
-        $query = $this->db->prepare('SELECT fresh, unique_ip FROM patch_coupon_rules WHERE coupon_id = ?');
+        $query = $this->db->prepare('SELECT fresh, unique_ip, audience FROM patch_coupon_rules WHERE coupon_id = ?');
         $query->execute([$couponId]);
         $rule = $query->fetch(PDO::FETCH_ASSOC);
+        $audience = (string) ($rule['audience'] ?? 'all');
 
         return [
             'fresh' => !empty($rule['fresh']),
             'unique_ip' => !empty($rule['unique_ip']),
+            'audience' => in_array($audience, ['new', 'old'], true) ? $audience : 'all',
         ];
     }
 
-    public function store(int $couponId, bool $fresh, bool $uniqueIp): void
+    public function store(int $couponId, bool $fresh, bool $uniqueIp, ?string $audience = null): void
     {
-        if (!$fresh && !$uniqueIp) {
+        $current = $this->rule($couponId);
+        if ($audience === null) {
+            $audience = $current['audience'];
+        }
+        if (!in_array($audience, ['all', 'new', 'old'], true)) {
+            $audience = 'all';
+        }
+        if (!$fresh && !$uniqueIp && $audience === 'all') {
             $this->db->prepare('DELETE FROM patch_coupon_rules WHERE coupon_id = ?')->execute([$couponId]);
             return;
         }
-        $query = $this->db->prepare('INSERT INTO patch_coupon_rules (coupon_id, fresh, unique_ip) VALUES (?, ?, ?)
-            ON DUPLICATE KEY UPDATE fresh = VALUES(fresh), unique_ip = VALUES(unique_ip)');
-        $query->execute([$couponId, (int) $fresh, (int) $uniqueIp]);
+        $query = $this->db->prepare('INSERT INTO patch_coupon_rules (coupon_id, fresh, unique_ip, audience) VALUES (?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE fresh = VALUES(fresh), unique_ip = VALUES(unique_ip), audience = VALUES(audience)');
+        $query->execute([$couponId, (int) $fresh, (int) $uniqueIp, $audience]);
     }
 
     public function reasonForCode(string $code, int $userId): ?string

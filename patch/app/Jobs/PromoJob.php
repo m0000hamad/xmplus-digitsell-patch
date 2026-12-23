@@ -261,12 +261,17 @@ class PromoJob
 		}
 
 		$lines = ['🎉 <b>' . $e($entry['title'] ?? '') . '</b>', '━━━━━━━━━━━━━━━━━', '', $headline];
-		if ($fresh && $newuser) {
+		$audience = in_array($entry['audience'] ?? 'all', ['new', 'old'], true) ? $entry['audience'] : 'all';
+		if ($audience === 'old') {
+			$lines[] = '🎯 ویژه‌ی مشتریان قدیمی (دارای خرید قبلی)';
+		} elseif ($fresh && $newuser) {
 			$lines[] = '🎯 ویژه‌ی کاربران جدید — فقط روی اولین خرید اشتراک';
 		} elseif ($newuser) {
 			$lines[] = '🎯 فقط روی اولین خرید اشتراک';
 		} elseif ($fresh) {
 			$lines[] = '🎯 ویژه‌ی کاربران تازه‌ثبت‌نام';
+		} elseif ($audience === 'new') {
+			$lines[] = '🎯 ویژه‌ی کاربران جدید (بدون خرید قبلی)';
 		} else {
 			$lines[] = '🎯 قابل استفاده برای همه کاربران';
 		}

@@ -46,6 +46,15 @@
                 <option value="classic">🎟️ {$translate->get('PromoThemeClassic')}</option>
               </select>
             </label>
+            <label class="col-md-6">
+              گروه کاربران
+              <select name="audience" class="form-select mt-1">
+                <option value="all">همه کاربران</option>
+                <option value="new">کاربران جدید (بدون خرید قبلی)</option>
+                <option value="old">مشتریان قدیمی (دارای خرید قبلی)</option>
+              </select>
+              <small class="d-block mt-1">برای هر گروه کد جدا بسازید؛ هر کاربر فقط کد گروه خودش را می‌بیند.</small>
+            </label>
           </div>
           <label class="d-block mt-3">درصد کل پورسانت دعوت در دوره تخفیف
             <input class="form-control mt-1" name="referral" type="number" step="0.01" min="0" max="100" value="0">
@@ -161,6 +170,7 @@ document.addEventListener('DOMContentLoaded', function () {
     status.textContent = '';
     fields.title.value = entry?.title || '';
     fields.theme.value = entry?.theme || 'black_friday';
+    fields.audience.value = entry?.audience || 'all';
     fields.enabled.checked = entry ? entry.enabled : true;
     fields.referral.value = entry?.referral || 0;
     fields.notify.checked = entry ? entry.notify : true;
@@ -214,6 +224,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const id = campaign(couponId)?.[0] || '';
     const body = new URLSearchParams({
       token, id, referral: fields.referral.value || '0', coupon_id: couponId, title: fields.title.value, theme: fields.theme.value,
+      audience: fields.audience.value,
       enabled: fields.enabled.checked ? '1' : '0', notify: fields.notify.checked ? '1' : '0',
     });
     picker.disabled = editor.disabled = true;

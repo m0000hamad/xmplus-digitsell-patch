@@ -54,6 +54,11 @@ verify_post(!str_contains($public['text'], 'تازه‌ثبت‌نام'), 'no fr
 verify_post(str_contains($public['text'], '<b>۷۰٪</b>'), 'public referral rate');
 verify_post($public['keyboard'][1][0]['text'] === '👥 ۷۰٪ پاداش دعوت', 'public invite reward label');
 
+$newAudience = PromoJob::couponCampaignPost('x', 'https://p.example', ['title' => 'طرح', 'referral' => 0, 'audience' => 'new'], ['code' => 'X3', 'credit' => 30, 'percentage' => true, 'end' => 1797931524], false, false);
+verify_post(str_contains($newAudience['text'], '🎯 ویژه‌ی کاربران جدید (بدون خرید قبلی)'), 'new audience line');
+$oldAudience = PromoJob::couponCampaignPost('x', 'https://p.example', ['title' => 'طرح', 'referral' => 0, 'audience' => 'old'], ['code' => 'X4', 'credit' => 20, 'percentage' => true, 'end' => 1797931524], false, false);
+verify_post(str_contains($oldAudience['text'], '🎯 ویژه‌ی مشتریان قدیمی (دارای خرید قبلی)'), 'old audience line');
+
 $freshOnly = PromoJob::couponCampaignPost('x', 'https://p.example', ['title' => 'طرح', 'referral' => 12.5], ['code' => 'X1', 'credit' => 12.5, 'percentage' => true, 'end' => 1797931524], true, false);
 verify_post(str_contains($freshOnly['text'], '🎯 ویژه‌ی کاربران تازه‌ثبت‌نام'), 'fresh only');
 verify_post(str_contains($freshOnly['text'], '۱۲.۵٪ تخفیف ویژه'), 'decimal percent');

@@ -79,6 +79,7 @@
     const notify = editor.querySelector('[data-invite-notify]');
     const title = editor.querySelector('[data-invite-title]');
     const theme = editor.querySelector('[data-invite-theme]');
+    const audience = editor.querySelector('[data-invite-audience]');
     const status = editor.querySelector('[data-invite-status]');
     const endpoint = '/xmplus-patch.php?do=couponcampaign.';
     const id = Number(route[1] || 0);
@@ -118,7 +119,8 @@
     const initialTheme = key ? (old.theme || 'classic') : occasionTheme();
     theme.value = [...theme.options].some(option => option.value === initialTheme) ? initialTheme : 'classic';
     title.value = key ? (old.title || '') : (titles[theme.value] || titles.classic);
-    rate.disabled = notify.disabled = title.disabled = theme.disabled = false;
+    audience.value = key && ['all','new','old'].includes(old.audience) ? old.audience : 'all';
+    rate.disabled = notify.disabled = title.disabled = theme.disabled = audience.disabled = false;
     let touched = false;
     function suggestTitle() {
       const current = title.value.trim();
@@ -136,6 +138,7 @@
     notify.addEventListener('change', () => { touched = true; });
     title.addEventListener('input', () => { touched = true; });
     theme.addEventListener('change', () => { touched = true; suggestTitle(); });
+    audience.addEventListener('change', () => { touched = true; });
     summary();
     let pending;
     save.addEventListener('click', event => {
@@ -159,7 +162,7 @@
         rate.focus();
         return;
       }
-      pending = {n,code:editor.querySelector('#code').value.trim(),notify:notify.checked,title:campaignTitle,theme:theme.value};
+      pending = {n,code:editor.querySelector('#code').value.trim(),notify:notify.checked,title:campaignTitle,theme:theme.value,audience:audience.value};
       const attempt = pending;
       setTimeout(()=>{
         if (pending!==attempt) return;
@@ -197,7 +200,7 @@
           const enable=(change.n>0 && change.n!==Number(old.referral||0)) || (key ? Boolean(current.enabled) : true);
           const body=new URLSearchParams({
             token:latest.token, id:key, coupon_id:coupon.id, editor:'1', referral:String(change.n),
-            title:change.title, theme:change.theme,
+            title:change.title, theme:change.theme, audience:change.audience,
             enabled:enable && scheduleOk && percentage ? '1':'0', notify:change.notify?'1':'0'
           });
           const saved=await fetch(endpoint+'save',{method:'POST',body,keepalive:true}).then(r=>r.json());

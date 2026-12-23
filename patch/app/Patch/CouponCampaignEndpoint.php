@@ -20,6 +20,15 @@ try {
 
         invoiceBootstrap();
         $eligibility = new CouponEligibility(db());
+        $hasPurchase = null;
+        $purchased = static function () use (&$hasPurchase, $uid): bool {
+            if ($hasPurchase === null) {
+                $q = db()->prepare('SELECT EXISTS(SELECT 1 FROM orders WHERE userid=? AND status=1 AND packagetype=2)');
+                $q->execute([$uid]);
+                $hasPurchase = (bool) $q->fetchColumn();
+            }
+            return $hasPurchase;
+        };
         $offers = [];
         $next = null;
         foreach ($entries as $id => $entry) {
@@ -28,6 +37,12 @@ try {
             }
             $coupon = CouponCampaigns::schedule($entry);
             if (CouponCampaigns::isActive($entry, $coupon, $now)) {
+                $audience = $entry['audience'] ?? 'all';
+                if ($audience === 'old') {
+                    if (!$purchased()) continue;
+                } elseif ($audience === 'new' || ($audience === 'all' && !empty($coupon['newuser']))) {
+                    if ($purchased()) continue;
+                }
                 $eligible = $eligibility->reasonForCode($coupon['code'], $uid) === null;
                 if ($eligible && $eligibility->rule($coupon['id'])['fresh']) {
                     $q=db()->prepare("SELECT EXISTS(SELECT 1 FROM orders WHERE userid=? AND status=1 AND packagetype=2)
@@ -40,7 +55,7 @@ try {
                     continue;
                 }
                 $offers[] = [
-                    'id' => $id, 'title' => $entry['title'], 'theme' => $entry['theme'],
+                    'id' => $id, 'title' => $entry['title'], 'theme' => $entry['theme'], 'audience' => $audience,
                     'eligible'=>$eligible, 'referral'=>$entry['referral']??0,
                     'code' => $eligible ? $coupon['code'] : '', 'start' => $coupon['start'], 'end' => $coupon['end'],
                     'percent' => $coupon['percentage'] ? $coupon['credit'] : null,
@@ -95,9 +110,13 @@ try {
     if (!is_string($rate) || !preg_match('/^\d{1,3}(?:\.\d{1,2})?$/D',$rate) || (float)$rate>100) done(['reason'=>'referral']);
     $rate = (float)$rate;
     if ($rate>0 && $enabled && (!$coupon || !$coupon['percentage'] || $coupon['credit']<=0)) done(['reason'=>'referral']);
+    $audience = $_POST['audience'] ?? null;
+    if ($audience !== null && (!is_string($audience) || !in_array($audience, ['all', 'new', 'old'], true))) {
+        done(['reason' => 'invalid']);
+    }
     $new = $id === '';
     $id = $new ? bin2hex(random_bytes(12)) : $id;
-    $entries = CouponCampaigns::change(db(), static function (array $entries) use ($new, $id, $coupon, $couponId, $title, $theme, $enabled, $notify, $rate, $inline) {
+    $entries = CouponCampaigns::change(db(), static function (array $entries) use ($new, $id, $coupon, $couponId, $title, $theme, $audience, $enabled, $notify, $rate, $inline) {
         if (!$new && !isset($entries[$id])) {
             throw new RuntimeException('Unknown coupon campaign.');
         }
@@ -111,11 +130,17 @@ try {
             throw new RuntimeException('Coupon selection changed.');
         }
         $boundId = $coupon['id'] ?? $old['coupon_id'];
+        $audience = $audience ?? ($old['audience'] ?? 'all');
         $now = time();
         db()->prepare('UPDATE patch_referral_period SET ends=? WHERE coupon_id=? AND ends>?')->execute([$now,$boundId,$now]);
         if ($enabled && $rate>0 && $coupon['end']>$now) {
             db()->prepare('INSERT INTO patch_referral_period(coupon_id,starts,ends,bps) VALUES(?,?,?,?)')
                 ->execute([$boundId,$now,PHP_INT_MAX,(int)round($rate*100)]);
+        }
+        if ($boundId) {
+            $rules = new CouponEligibility(db());
+            $currentRule = $rules->rule((int) $boundId);
+            $rules->store((int) $boundId, $currentRule['fresh'], $currentRule['unique_ip'], $audience);
         }
         $entries[$id] = [
             'referral'=>$rate, 'ended'=>$old['ended']??null,
@@ -125,6 +150,7 @@ try {
             'code' => $coupon['code'] ?? $old['code'],
             'title' => trim($title),
             'theme' => $theme,
+            'audience' => $audience,
             'enabled' => $enabled,
             'notify' => $notify,
             'sent' => (int) ($old['coupon_id'] ?? 0) === $boundId ? ($old['sent'] ?? null) : null,
