@@ -133,6 +133,9 @@ try {
         $audience = $audience ?? ($old['audience'] ?? 'all');
         $now = time();
         db()->prepare('UPDATE patch_referral_period SET ends=? WHERE coupon_id=? AND ends>?')->execute([$now,$boundId,$now]);
+        if ($enabled && $coupon && $coupon['end']>$now && $coupon['start']>0) {
+            db()->prepare('UPDATE coupon SET status=1 WHERE id=? AND status<>1')->execute([$boundId]);
+        }
         if ($enabled && $rate>0 && $coupon['end']>$now) {
             db()->prepare('INSERT INTO patch_referral_period(coupon_id,starts,ends,bps) VALUES(?,?,?,?)')
                 ->execute([$boundId,$now,PHP_INT_MAX,(int)round($rate*100)]);

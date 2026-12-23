@@ -1,7 +1,7 @@
 {
-    "version": "1.41.28",
+    "version": "1.41.29",
     "released": "2026-12-23",
-    "notes": "طرح‌ها و مناسبت‌های کمپین کامل شد: روز مادر، روز پدر، روز دختر، روز پسر، فصل‌ها، بزرگداشت‌های فرهنگی و مناسبت‌های آب‌وهوایی به‌همراه رنگ، نقش و آیکون اختصاصی اضافه شدند.",
+    "notes": "فعال‌کردن کمپین حالا خود کد تخفیف را هم در صورت معتبر بودن بازه زمانی فعال می‌کند تا تخفیف‌های جدید مثل روز پدر غیرفعال نمانند.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -87,7 +87,7 @@
         "app/Patch/Card2Card.php": "18d0c9ddff0bd8162985abe968a250f79259a123a35c101faa3fa8979dff66f8",
         "app/Patch/CheckoutFunds.php": "6e38ecad5336f95afbe8d724d9d717eb3c6291236b044eed786ff990cbad940b",
         "app/Patch/CheckoutFundsEndpoint.php": "f35fcf0c936219a1d33b5e1bad52da1812c324c66dcfa6c2e1b4453f595d73f5",
-        "app/Patch/CouponCampaignEndpoint.php": "2474645c9a7cd91425ec3a3e30357cfcaaf4f28314cc953fddfaf6f6de33c035",
+        "app/Patch/CouponCampaignEndpoint.php": "4f4f03d95074688d5da749c873444ae6b027d10a403b9a32aae24bfa33fe8185",
         "app/Patch/CouponCampaigns.php": "d24150285a8c70877f9f890494cf7bafeae2c9ffc13f5b2cd52f339660c9f672",
         "app/Patch/CouponEligibility.php": "7fd8e6cc0b78c8c0756b14604f04f379106c5977bf8a6a0d34cfa3181cf11ff2",
         "app/Patch/CouponGuard.php": "c4329d9313c633c1adca11b88aad5e4507ff8f13fe65565af0c27efd8ef304ef",
