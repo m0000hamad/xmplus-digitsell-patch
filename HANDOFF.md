@@ -2,7 +2,7 @@
 
 The dashboard reservation card (`view/user/dashboard/reservecard.tpl`) now always shows the "activate reservation now" button while a paid reservation is waiting, even when the current plan still has traffic left. Previously the button was rendered only in the traffic-exhausted choice state, so a customer who had bought a paid reservation could not start it from the card and kept buying top-ups instead. The top-up shortcut remains limited to the traffic-exhausted choice, and the confirm dialog still warns that activating replaces the current plan; `ReserveJob::activateNow()` and `reserve.activate` already accepted any waiting reservation.
 
-`tools/reserve-choice-test.php` adds a card-template assertion for the always-visible button. Reservation choice and race tests plus PHP lint passed; `manifest.json` 1.41.30 has 249 verified checksums and 51 migrations. Published to main and installed over SSH; live hashes and health verification recorded after deployment.
+`tools/reserve-choice-test.php` adds a card-template assertion for the always-visible button. Reservation choice and race tests plus PHP lint passed; `manifest.json` 1.41.30 has 249 verified checksums and 51 migrations. Published `cb9e9152ae19c8f16d1d9848fe9971d1af2d5f37` to main and verified its immutable manifest; installed over SSH into `/www/wwwroot/p.digitsell-shop.ir` with backup `storage/patch/backup-20261226-082308`, skipped all 51 migrations, cleared the Smarty compile cache and recorded `patch_version` 1.41.30. All 249 live hashes match, the panel root and login return HTTP 200, and the live `reservecard.tpl` contains the always-rendered activation button.
 
 ## 1.41.29 - Enable the coupon when its campaign is saved enabled
 
