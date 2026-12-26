@@ -1,7 +1,7 @@
 {
-    "version": "1.41.31",
+    "version": "1.41.32",
     "released": "2026-12-26",
-    "notes": "Side-by-side green activate and red cancel reservation buttons with confirmation",
+    "notes": "Remove all-server OpenVPN profile download button",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -252,7 +252,7 @@
         "view/user/dashboard/ovpn.tpl": "fbb0e8da2e5af2256b93468f698a572a879e4ccf43d6bcab1dcdace4929b3aee",
         "view/user/dashboard/ovpnapp.tpl": "aa28ab43014a1a171da73cddb44f74dcf16cddf43ce8d0f2cb72f86e81bc5b6a",
         "view/user/dashboard/ovpnnode.tpl": "1f2105df2263c74c6e5508842af9f8a18cc905b4cad448ad99890886990f7a67",
-        "view/user/dashboard/ovpnprofiles.tpl": "4d01af4162c4956f0ee553a48374ffc6d8c356717516c27c49f1d36c2358cce5",
+        "view/user/dashboard/ovpnprofiles.tpl": "e514e2846ab4a52901196b6b675559fc3456fa3f23bae7c582801afbaf51efd2",
         "view/user/dashboard/ovpnstyle.tpl": "4008c0ac31a2029ce1314115b120dc7d5ef1016fbdbb94703e24e0fcf82a6ca7",
         "view/user/dashboard/reservecard.tpl": "ff6c88fc31c8a711c905f6df81cd89394d1905e3617cfa9752f07c14b3930f6d",
         "view/user/dashboard/servers.tpl": "3c053b9a7da68fe81d4f0f040cf11a1a2e6b41e25e4011ccf97f3da64b241f30",
