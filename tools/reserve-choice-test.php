@@ -219,6 +219,11 @@ namespace {
     // The dashboard card always offers manual activation, even while the
     // current plan still has traffic; the top-up shortcut stays choice-only.
     $card = file_get_contents(__DIR__ . '/../patch/view/user/dashboard/reservecard.tpl');
-    check(preg_match('/\{\/if\}\s*\{\/if\}\s*<button type="button" class="sub-reserve-activate"/', $card) === 1,
+    check(preg_match('/<div class="sub-reserve-actions">\s*<button type="button" class="sub-reserve-activate"/', $card) === 1,
         'reservation card shows activate button outside the traffic-exhausted choice');
+    check(preg_match('/sub-reserve-activate"[^>]*>.*?<\/button>\s*<button type="button" class="sub-reserve-cancel"/s', $card) === 1,
+        'activate and cancel buttons share one RTL action row');
+    check(strpos($card, ".sub-reserve-activate { color: #fff; background: #059669; }") !== false
+        && strpos($card, ".sub-reserve-cancel { color: #fff; background: #dc2626; }") !== false,
+        'activate button is green and cancel button is red');
 }

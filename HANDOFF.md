@@ -1,3 +1,7 @@
+## 1.41.31 - Reservation card action layout and confirmation
+
+The dashboard reservation card's actions now share one RTL row: the green "activate reservation now" button on the right and the solid red "cancel reservation" button on the left. The top-up shortcut remains a separate choice-only row. Both buttons keep the existing SweetAlert confirmation dialog before running `reserve.activate` or `reserve.cancel`; the activation confirm button is now green. `tools/reserve-choice-test.php` checks the shared RTL row and button colours, and the card's inline JavaScript passes `node --check`. Reservation tests and PHP lint passed; `manifest.json` 1.41.31 has 249 verified checksums and 51 migrations. Published to main and installed over SSH; live verification follows.
+
 ## 1.41.30 - Always offer manual reservation activation
 
 The dashboard reservation card (`view/user/dashboard/reservecard.tpl`) now always shows the "activate reservation now" button while a paid reservation is waiting, even when the current plan still has traffic left. Previously the button was rendered only in the traffic-exhausted choice state, so a customer who had bought a paid reservation could not start it from the card and kept buying top-ups instead. The top-up shortcut remains limited to the traffic-exhausted choice, and the confirm dialog still warns that activating replaces the current plan; `ReserveJob::activateNow()` and `reserve.activate` already accepted any waiting reservation.

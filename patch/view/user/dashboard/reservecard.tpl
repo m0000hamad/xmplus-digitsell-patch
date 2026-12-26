@@ -72,9 +72,11 @@
 	border: 1px solid rgba(245, 158, 11, .32);
 }
 .sub-reserve-foot { padding: 0 14px 13px; }
-.sub-reserve-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.sub-reserve-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; direction: rtl; }
+.sub-reserve-actions { display: flex; flex-wrap: wrap; gap: 8px; direction: rtl; }
 .sub-reserve-buy,
-.sub-reserve-activate {
+.sub-reserve-activate,
+.sub-reserve-cancel {
 	flex: 1 1 130px;
 	display: inline-flex;
 	align-items: center;
@@ -89,22 +91,11 @@
 	transition: filter .15s ease;
 }
 .sub-reserve-buy { color: #0f766e; background: rgba(20, 184, 166, .16); }
-.sub-reserve-activate { color: #fff; background: #4f46e5; }
+.sub-reserve-activate { color: #fff; background: #059669; }
+.sub-reserve-cancel { color: #fff; background: #dc2626; }
 .sub-reserve-buy:hover,
-.sub-reserve-activate:hover { filter: brightness(1.06); }
-.sub-reserve-cancel {
-	width: 100%;
-	border: 0;
-	cursor: pointer;
-	border-radius: 11px;
-	padding: 9px 14px;
-	font-size: 12.5px;
-	font-weight: 800;
-	color: #be123c;
-	background: rgba(244, 63, 94, .13);
-	transition: background .15s ease;
-}
-.sub-reserve-cancel:hover { background: rgba(244, 63, 94, .22); }
+.sub-reserve-activate:hover,
+.sub-reserve-cancel:hover { filter: brightness(1.07); }
 html[data-hs-theme="dark"] .sub-reserve {
 	background: linear-gradient(135deg, rgba(99, 102, 241, .2), rgba(6, 182, 212, .12));
 }
@@ -115,7 +106,8 @@ html[data-hs-theme="dark"] .sub-reserve-chip { background: rgba(255, 255, 255, .
 html[data-hs-theme="dark"] .sub-reserve-note { color: #9fb0cc; }
 html[data-hs-theme="dark"] .sub-reserve-choice { color: #fcd34d; background: rgba(245, 158, 11, .16); }
 html[data-hs-theme="dark"] .sub-reserve-buy { color: #5eead4; background: rgba(20, 184, 166, .2); }
-html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgba(244, 63, 94, .2); }
+html[data-hs-theme="dark"] .sub-reserve-activate { background: #10b981; }
+html[data-hs-theme="dark"] .sub-reserve-cancel { background: #ef4444; }
 </style>
 {/literal}
 
@@ -156,14 +148,16 @@ html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgb
 	</div>
 
 	<div class="sub-reserve-foot">
+		{if $reserveChoice}
 		<div class="sub-reserve-choices">
-			{if $reserveChoice}
 			{if $timeplan->topupCount() > 0 && $Order->getSubsciption($user->id)}
 			<button type="button" class="sub-reserve-buy" onClick="TopupOptions()">📶 {$translate->get('ReserveBuyTraffic')}</button>
 			{else}
 			<a class="sub-reserve-buy" href="/portal/plans">🛒 {$translate->get('OrderApaln')}</a>
 			{/if}
-			{/if}
+		</div>
+		{/if}
+		<div class="sub-reserve-actions">
 			<button type="button" class="sub-reserve-activate"
 				data-reserve-activate
 				data-title="{$translate->get('ReserveActivateNow')|escape:'html'}"
@@ -172,15 +166,15 @@ html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgb
 				data-yes="{$translate->get('ReserveActivateYes')|escape:'html'}"
 				data-done="{$translate->get('ReserveActivateDone')|escape:'html'}"
 				data-error="{$translate->get('ReserveActivateError')|escape:'html'}">⚡ {$translate->get('ReserveActivateNow')}</button>
+			<button type="button" class="sub-reserve-cancel"
+				data-reserve-cancel
+				data-title="{$translate->get('ReserveCancel')|escape:'html'}"
+				data-confirm="{$translate->get('ReserveCancelConfirm')|escape:'html'}"
+				data-no="{$translate->get('Close')|escape:'html'}"
+				data-yes="{$translate->get('ReserveCancelYes')|escape:'html'}"
+				data-done="{$translate->get('ReserveCancelDone')|escape:'html'}"
+				data-error="{$translate->get('ReserveCancelError')|escape:'html'}">{$translate->get('ReserveCancel')}</button>
 		</div>
-		<button type="button" class="sub-reserve-cancel"
-			data-reserve-cancel
-			data-title="{$translate->get('ReserveCancel')|escape:'html'}"
-			data-confirm="{$translate->get('ReserveCancelConfirm')|escape:'html'}"
-			data-no="{$translate->get('Close')|escape:'html'}"
-			data-yes="{$translate->get('ReserveCancelYes')|escape:'html'}"
-			data-done="{$translate->get('ReserveCancelDone')|escape:'html'}"
-			data-error="{$translate->get('ReserveCancelError')|escape:'html'}">{$translate->get('ReserveCancel')}</button>
 	</div>
 </div>
 
@@ -242,7 +236,7 @@ html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgb
 	}
 
 	bind('[data-reserve-cancel]', 'reserve.cancel', 'btn btn-danger ms-1');
-	bind('[data-reserve-activate]', 'reserve.activate', 'btn btn-dark ms-1');
+	bind('[data-reserve-activate]', 'reserve.activate', 'btn btn-success ms-1');
 })();
 </script>
 {/literal}

@@ -1,7 +1,7 @@
 {
-    "version": "1.41.30",
+    "version": "1.41.31",
     "released": "2026-12-26",
-    "notes": "Always show activate-reservation button on the dashboard reservation card",
+    "notes": "Side-by-side green activate and red cancel reservation buttons with confirmation",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -254,7 +254,7 @@
         "view/user/dashboard/ovpnnode.tpl": "1f2105df2263c74c6e5508842af9f8a18cc905b4cad448ad99890886990f7a67",
         "view/user/dashboard/ovpnprofiles.tpl": "4d01af4162c4956f0ee553a48374ffc6d8c356717516c27c49f1d36c2358cce5",
         "view/user/dashboard/ovpnstyle.tpl": "4008c0ac31a2029ce1314115b120dc7d5ef1016fbdbb94703e24e0fcf82a6ca7",
-        "view/user/dashboard/reservecard.tpl": "6ca14841e278b44555f5600a10aed3a1f6b3eeacffde0a15ada16695ced2b385",
+        "view/user/dashboard/reservecard.tpl": "ff6c88fc31c8a711c905f6df81cd89394d1905e3617cfa9752f07c14b3930f6d",
         "view/user/dashboard/servers.tpl": "3c053b9a7da68fe81d4f0f040cf11a1a2e6b41e25e4011ccf97f3da64b241f30",
         "view/user/dashboard/statistics.tpl": "4fcdef48ac1371ece42797b22d3438aaf91661993937741ebd06f2ebe8e26434",
         "view/user/dashboard/subsciption.tpl": "5d75de596a3f5bd90707d883cc30c420a76d0a6781ab8a8f2fd3dfb8e96db995",
