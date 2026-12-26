@@ -1,3 +1,9 @@
+## 1.41.30 - Always offer manual reservation activation
+
+The dashboard reservation card (`view/user/dashboard/reservecard.tpl`) now always shows the "activate reservation now" button while a paid reservation is waiting, even when the current plan still has traffic left. Previously the button was rendered only in the traffic-exhausted choice state, so a customer who had bought a paid reservation could not start it from the card and kept buying top-ups instead. The top-up shortcut remains limited to the traffic-exhausted choice, and the confirm dialog still warns that activating replaces the current plan; `ReserveJob::activateNow()` and `reserve.activate` already accepted any waiting reservation.
+
+`tools/reserve-choice-test.php` adds a card-template assertion for the always-visible button. Reservation choice and race tests plus PHP lint passed; `manifest.json` 1.41.30 has 249 verified checksums and 51 migrations. Published to main and installed over SSH; live hashes and health verification recorded after deployment.
+
 ## 1.41.29 - Enable the coupon when its campaign is saved enabled
 
 When a campaign is saved with `enabled=1` and its coupon has a valid non-expired window, `CouponCampaignEndpoint::save` now also sets `coupon.status=1` so a newly created campaign cannot be live on the banner while the underlying code stays disabled. Saving a disabled campaign leaves the coupon status unchanged.

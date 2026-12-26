@@ -215,4 +215,10 @@ namespace {
     }
     check($choiceNotice && (int) $choiceNotice->seen === 1, 'activateNow closes the old choice notice');
     check(count(array_filter($store['reserve_notice'], function ($n) { return $n->kind === 'started'; })) === 1, 'activateNow announces the started plan');
+
+    // The dashboard card always offers manual activation, even while the
+    // current plan still has traffic; the top-up shortcut stays choice-only.
+    $card = file_get_contents(__DIR__ . '/../patch/view/user/dashboard/reservecard.tpl');
+    check(preg_match('/\{\/if\}\s*\{\/if\}\s*<button type="button" class="sub-reserve-activate"/', $card) === 1,
+        'reservation card shows activate button outside the traffic-exhausted choice');
 }

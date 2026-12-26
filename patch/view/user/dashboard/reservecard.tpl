@@ -156,12 +156,13 @@ html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgb
 	</div>
 
 	<div class="sub-reserve-foot">
-		{if $reserveChoice}
 		<div class="sub-reserve-choices">
+			{if $reserveChoice}
 			{if $timeplan->topupCount() > 0 && $Order->getSubsciption($user->id)}
 			<button type="button" class="sub-reserve-buy" onClick="TopupOptions()">📶 {$translate->get('ReserveBuyTraffic')}</button>
 			{else}
 			<a class="sub-reserve-buy" href="/portal/plans">🛒 {$translate->get('OrderApaln')}</a>
+			{/if}
 			{/if}
 			<button type="button" class="sub-reserve-activate"
 				data-reserve-activate
@@ -172,7 +173,6 @@ html[data-hs-theme="dark"] .sub-reserve-cancel { color: #fda4af; background: rgb
 				data-done="{$translate->get('ReserveActivateDone')|escape:'html'}"
 				data-error="{$translate->get('ReserveActivateError')|escape:'html'}">⚡ {$translate->get('ReserveActivateNow')}</button>
 		</div>
-		{/if}
 		<button type="button" class="sub-reserve-cancel"
 			data-reserve-cancel
 			data-title="{$translate->get('ReserveCancel')|escape:'html'}"
