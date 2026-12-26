@@ -81,6 +81,13 @@ class AdguardTests(unittest.TestCase):
         self.assertEqual(a.adguard_report(1)['state'], 'ready')
         self.assertEqual(a.adguard_report(2)['state'], 'off')
 
+    def test_adguard_outbound_allows_loopback_redirect(self):
+        outbound = agent.adguard_outbound()
+        self.assertEqual(outbound['tag'], 'adguard-dns')
+        self.assertEqual(outbound['settings']['redirect'], '127.0.0.1:55353')
+        self.assertEqual(outbound['settings']['finalRules'],
+                         [{'action': 'allow', 'ip': ['geoip:private']}])
+
     def test_existing_settings_get_android_tv_allowlist_and_nxdomain(self):
         old = {'filtering': {'blocking_mode': 'default'},
                'user_rules': ['||digitsell-adguard-check.invalid^', '||custom.invalid^']}

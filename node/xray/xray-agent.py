@@ -63,7 +63,7 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.12"
+VERSION = "1.5.13"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
 GEMINI_RELAY_USER = "gemini-egress-"
@@ -116,6 +116,14 @@ _ag_module = importlib.util.module_from_spec(_ag_spec)
 _ag_spec.loader.exec_module(_ag_module)
 AdguardWorker = _ag_module.AdguardWorker
 WARP_PROXY = _warp_module.PROXY
+
+def adguard_outbound():
+    """Local AdGuard DNS. Freedom blocks private targets by default, so allow
+    the loopback redirect target explicitly or every DNS query is blackholed."""
+    return {"tag": "adguard-dns", "protocol": "freedom",
+            "settings": {"redirect": "127.0.0.1:55353",
+                         "finalRules": [{"action": "allow", "ip": ["geoip:private"]}]}}
+
 
 ETC = "/etc/digitsell-xray"
 LIB = "/usr/local/lib/digitsell-xray"
@@ -2151,8 +2159,7 @@ class Agent:
         inbounds, outbounds = [], [self.freedom("direct"), {"tag": "block", "protocol": "blackhole"}]
         levels = {"0": policy,
                   "1": {"statsUserUplink": False, "statsUserDownlink": False, "statsUserOnline": False}}
-        outbounds.append({"tag": "adguard-dns", "protocol": "freedom",
-                          "settings": {"redirect": "127.0.0.1:55353"}})
+        outbounds.append(adguard_outbound())
         outbounds.append({"tag": GEMINI_OUTBOUND, "protocol": "freedom",
                           "streamSettings": {"sockopt": {"domainStrategy": "ForceIPv4"}}})
         routes = getattr(self, "gemini_routes", {})
