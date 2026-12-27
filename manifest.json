@@ -1,7 +1,7 @@
 {
-    "version": "1.41.32",
-    "released": "2026-12-26",
-    "notes": "Remove all-server OpenVPN profile download button",
+    "version": "1.41.33",
+    "released": "2026-12-27",
+    "notes": "متن بخش دعوت دوستان در پیام تلگرام ساده و روان شد: تخفیف دوستان و درصد پورسانت دعوت‌کننده به‌صورت خودکار در همان پیام نمایش داده می‌شود.",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -72,7 +72,7 @@
         "app/Jobs/LogsJob.php": "ea55efd648c79a219dc7f67e62ffa066a4c5932432a57d889e8e2836900bc9b3",
         "app/Jobs/OvpnJob.php": "783a7184e2c3a496190114b282cc2a78a24934c54d7999dec80abce227100168",
         "app/Jobs/PaygJob.php": "ad069d4200bb06f40d2a97f86ea44e7b04b318cc94168d1a7460eecfde0726d8",
-        "app/Jobs/PromoJob.php": "a4e6653b9432c5ef56264b9699466e50a21a30dae82a1c7cf76b911ca5bd039b",
+        "app/Jobs/PromoJob.php": "94ddfb0a71b6f0d8d9aad780413a0c67aacfabd4a962355703c8cbb6d7de15c2",
         "app/Jobs/PurchaseBreakdownJob.php": "54ff1717e5b439ac4e7014d9f60aaa16a185a64a1705a4fed208f52d2da06ff5",
         "app/Jobs/ReserveJob.php": "81d77c77d77fe4b04097b06eea848e0ffecefa7376103e33f587e5a1bba05ee1",
         "app/Jobs/TgJoinJob.php": "591438cb0c724003f91e8be4307fdeb654dd6962e39833c373904638ccaca80a",

@@ -32,9 +32,10 @@ verify_post(str_contains($text, '🔥 <b>۶۰٪ تخفیف ویژه</b>'), 'perc
 verify_post(str_contains($text, 'ویژه‌ی کاربران جدید — فقط روی اولین خرید اشتراک'), 'new user first purchase');
 verify_post(str_contains($text, '🎟 کد تخفیف: <code>40&lt;leh</code>'), 'code escaped and labelled');
 verify_post(str_contains($text, '⏳ مهلت استفاده: تا ' . App\Patch\Tehran::display($coupon['end']) . ' به وقت تهران'), 'deadline');
-verify_post(str_contains($text, '👥 <b>دوستان خود را دعوت کنید و پورسانت ویژه بگیرید!</b>'), 'referral heading');
-verify_post(str_contains($text, '3️⃣ پورسانت شما: <b>۳۰٪</b> کل مبلغ پرداختی (بدون کارمزد درگاه)'), 'referral rate');
-verify_post(str_contains($text, 'اولین خریدش را با کد تخفیف بالا انجام دهد'), 'referral step');
+verify_post(str_contains($text, '👥 <b>دعوت دوستان</b>'), 'referral heading');
+verify_post(str_contains($text, 'تخفیف <b>۶۰٪</b>'), 'referral discount percent');
+verify_post(str_contains($text, '<b>۳۰٪</b> از مبلغ خریدشان (بدون کارمزد درگاه) به حساب پورسانت شما اضافه می‌شود'), 'referral commission line');
+verify_post(str_contains($text, 'این نرخ جایگزین پورسانت عادی همین خرید است و فقط تا پایان طرح معتبر است.'), 'referral replacement note');
 verify_post(count($post['keyboard']) === 2, 'two button rows');
 verify_post($post['keyboard'][0][0]['text'] === '🛒 خرید با ۶۰٪ تخفیف', 'buy label');
 verify_post($post['keyboard'][0][0]['url'] === 'https://p.example/portal/plans?offer=abc123', 'buy url');
