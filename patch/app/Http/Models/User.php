@@ -1913,25 +1913,39 @@ final class User extends Model
 	public function promoPrizePending()
 	{
 		try {
-			$ids = [];
+			$now = time();
+			$starts = [];
 			foreach (Package::promoMap() as $id => $entry) {
-				if (is_array($entry) && !empty($entry['prize']['on'])) {
-					$ids[] = (int) $id;
+				$start = (int) ($entry['started_at'] ?? 0);
+				if ($start <= 0 || $start > $now || empty($entry['prize']['on'])) {
+					continue;
+				}
+				$entry['packageid'] = (int) $id;
+				if (Package::promoRunning($entry, $now)) {
+					$starts[(int) $id] = $start;
 				}
 			}
 
-			if ($ids === []) {
+			if (!$starts) {
 				return false;
 			}
 
-			return DB::table('orders')
+			// Match each payment to its own campaign, including after a relaunch.
+			$orders = DB::table('orders')
 				->leftJoin('promo_log', 'promo_log.orderid', '=', 'orders.id')
 				->where('orders.userid', $this->id)
 				->where('orders.status', 1)
-				->whereIn('orders.packageid', $ids)
-				->where('orders.pay_date', '>=', time() - 1800)
+				->whereIn('orders.packageid', array_keys($starts))
+				->whereBetween('orders.pay_date', [$now - 1800, $now])
 				->whereNull('promo_log.id')
-				->exists();
+				->get(['orders.packageid', 'orders.pay_date']);
+
+			foreach ($orders as $order) {
+				if ((int) $order->pay_date >= $starts[(int) $order->packageid]) {
+					return true;
+				}
+			}
+			return false;
 		} catch (\Throwable $e) {
 			return false;
 		}

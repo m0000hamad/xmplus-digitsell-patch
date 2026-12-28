@@ -60,44 +60,49 @@ class ReserveJob
 	{
 		$this->ensureTables();
 
-		$row = DB::table('plan_reserve')
-			->where('userid', $userId)
-			->where('status', 1)
-			->orderBy('id', 'desc')
-			->first();
+		$started = DB::connection()->transaction(function () use ($userId) {
+			$row = DB::table('plan_reserve')
+				->where('userid', $userId)
+				->where('status', 1)
+				->orderBy('id', 'desc')
+				->first();
 
-		if (!$row) {
-			return false;
-		}
-
-		if (!empty($row->orderid)) {
-			$order = DB::table('orders')->where('id', (int) $row->orderid)->first();
-
-			if (!$order || in_array((int) $order->status, [-2, -1, 0], true)) {
-				return false;
+			if (!$row) {
+				return null;
 			}
-		}
 
-		$now = time();
-		$claim = DB::table('plan_reserve')
-			->where('id', (int) $row->id)
-			->where('status', 1)
-			->update(['status' => 2, 'activated_at' => $now]);
+			if (!empty($row->orderid)) {
+				$order = DB::table('orders')->where('id', (int) $row->orderid)->first();
 
-		if ($claim < 1) {
-			return false;
-		}
+				if (!$order || in_array((int) $order->status, [-2, -1, 0], true)) {
+					return null;
+				}
+			}
 
-		$user = DB::table('user')->where('id', $userId)->first();
+			$now = time();
+			$claim = DB::table('plan_reserve')
+				->where('id', (int) $row->id)
+				->where('status', 1)
+				->update(['status' => 2, 'activated_at' => $now]);
 
-		if (!$user) {
-			DB::table('plan_reserve')->where('id', (int) $row->id)
-				->update(['status' => 1, 'activated_at' => 0]);
-			return false;
-		}
+			if ($claim < 1) {
+				return null;
+			}
 
-		$this->startSubscription($row, $user, $now);
+			$user = DB::table('user')->where('id', $userId)->first();
 
+			if (!$user) {
+				DB::table('plan_reserve')->where('id', (int) $row->id)
+					->update(['status' => 1, 'activated_at' => 0]);
+				return null;
+			}
+
+			$this->startSubscription($row, $user, $now, false);
+			return $row;
+
+		});
+		if (!$started) return false;
+		$this->notifyStarted($started);
 		return true;
 	}
 
@@ -441,7 +446,7 @@ class ReserveJob
 		return $started;
 	}
 
-	private function startSubscription($row, $user, int $now)
+	private function startSubscription($row, $user, int $now, bool $notify = true)
 	{
 		$days = max(1, (int) $row->days);
 		$bandwidth = (int) $row->bandwidth;
@@ -488,12 +493,17 @@ class ReserveJob
 		} catch (\Throwable $error) {
 		}
 
-		echo date('Y-m-d H:i:s') . sprintf(
-			' reservation %d: started %s (%d days) for user %d, %s -> %s',
-			(int) $row->id, (string) $row->cycle, $days, (int) $row->userid,
-			(string) $user->expire_in, $expire) . PHP_EOL;
+		$row->expire_after = $expire;
+		if ($notify) $this->notifyStarted($row);
+	}
 
-		$this->announceStarted((int) $row->userid, (int) $row->id, $row, $expire, $days);
+	private function notifyStarted($row)
+	{
+		try {
+			$this->announceStarted((int) $row->userid, (int) $row->id, $row, $row->expire_after, max(1, (int) $row->days));
+		} catch (\Throwable $error) {
+			error_log('Reserve notice: '.$error->getMessage());
+		}
 	}
 
 	// ---------------------------------------------------------------- notice
@@ -570,7 +580,7 @@ class ReserveJob
 				'created'      => time(),
 			]);
 		} catch (\Throwable $error) {
-			echo date('Y-m-d H:i:s') . ' reserve notice not stored for user ' . $userId . ': ' . $error->getMessage() . PHP_EOL;
+			error_log('Reserve notice: '.$error->getMessage());
 			return;
 		}
 
@@ -656,7 +666,7 @@ class ReserveJob
 				'time'       => time(),
 			]);
 		} catch (\Throwable $error) {
-			echo date('Y-m-d H:i:s') . ' mail not queued for user ' . $user->id . ': ' . $error->getMessage() . PHP_EOL;
+			error_log('Reserve mail: '.$error->getMessage());
 		}
 	}
 

@@ -1,3 +1,9 @@
+## Panel 1.41.34 - reservation payments and promotion notices
+
+Installed the four changed PHP files on the panel. The dashboard checks the active prize campaign and each order's payment timestamp, including when a campaign restarts. Ten temporary-table cases passed and the homepage returned HTTP 200. Prize issuance and existing gift records are unchanged.
+
+Checkout accepts subscription reservations with valid plan metadata for commission spending. Cancellation restores held sources in the same transaction. Manual activation boots the panel database, commits the plan before notification and keeps job output out of JSON. Isolated full commission, refund and repeat activation checks passed. All 249 hashes verified locally. This release targets main. Confirm remote head and live patch status after push.
+
 ## Node 1.5.13 — AdGuard DNS redirect and S5 Android TV link fix (2026-12-26)
 
 Two live causes were found for the Happ Android TV failure on S5 while phones worked.

@@ -36,9 +36,13 @@ final class CheckoutFunds
         // Legacy account credit has not yet been debited. Undo its implicit
         // allocation in the preview; selection is now explicit.
         $base=$hold?$this->cents($hold['base_amount']):max(0,$this->cents($o['total_amount'])+$this->cents($o['user_balance'])-$this->cents($o['gateway_fee']));
-        $restrictedEligible=$this->commission && (int)$o['packagetype']===2;
+
         $package=$this->one('SELECT order_note FROM package WHERE id=?',[$o['packageid']]);
         $walletEligible=strpos((string)($package['order_note']??''),'"paygcharge"')===false;
+        $meta=json_decode((string)($package['order_note']??''),true)['planreserve']??null;
+        $reservation=(int)$o['packagetype']===1 && is_array($meta)
+            && (int)($meta['plan']??0)>0 && (int)($meta['days']??0)>0 && !empty($meta['cycle']);
+        $restrictedEligible=$this->commission && $walletEligible && ((int)$o['packagetype']===2 || $reservation);
         if($frozen){
             $cash=$this->cents($hold['cash_amount']);$used=$this->cents($hold['wallet_amount']);$comm=$this->cents($hold['commission_amount']);
             $wallet=(bool)$hold['use_wallet'];$commission=(bool)$hold['use_commission'];
@@ -113,6 +117,26 @@ final class CheckoutFunds
         $this->exec('INSERT INTO commission_wallet_log (userid,kind,ref,amount,balance_after,note,created) VALUES (?,?,?,?,?,?,?)',
             [$uid,$kind,$ref,$this->amount($amount),$this->amount($balance),$note,time()]);
     }
+    // Caller holds the cancellation claim in the same transaction.
+    public function returnReservationFunds(int $uid,int $orderid): void {
+        if(!$this->db->inTransaction())throw new LogicException('Cancellation transaction required');
+        $h=$this->one("SELECT * FROM checkout_funds WHERE userid=? AND orderid=? AND state IN ('spent','reserved') FOR UPDATE",[$uid,$orderid]);
+        if($h)$this->returnSources($h,$orderid);
+    }
+    private function returnSources(array $h,int $orderid): void {
+        $uid=(int)$h['userid'];$b=$this->sourceBalances($uid,true);
+        $cash=$this->cents($h['cash_amount']);$used=$this->cents($h['wallet_amount']);$comm=$this->cents($h['commission_amount']);
+        if($cash)$this->exec('UPDATE user SET money=money+? WHERE id=?',[$this->amount($cash),$uid]);
+        if($used){
+            $this->exec('UPDATE payg_wallet SET balance=balance+?,spent=spent-?,updated=? WHERE userid=?',[$this->amount($used),$this->amount($used),time(),$uid]);
+            $this->walletLog($uid,'refund','checkout-refund:'.$orderid,$used,$b['wallet']+$used,'برگشت سفارش #'.$orderid);
+        }
+        if($comm){
+            $this->exec('UPDATE commission_wallet SET balance=balance+?,spent=spent-?,updated=? WHERE userid=?',[$this->amount($comm),$this->amount($comm),time(),$uid]);
+            $this->commissionLog($uid,'refund','checkout-refund:'.$orderid,$comm,$b['commission']+$comm,'برگشت سفارش #'.$orderid);
+        }
+        $this->exec("UPDATE checkout_funds SET state='returned',updated=? WHERE orderid=?",[time(),$orderid]);
+    }
     public function reconcile(int $orderid): void {
         $this->db->beginTransaction();
         try{
@@ -121,18 +145,7 @@ final class CheckoutFunds
             if(!$o || !$h || $h['state']!=='reserved'){$this->db->commit();return;}
             if((int)$o['status']===1){$this->exec("UPDATE checkout_funds SET state='spent',updated=? WHERE orderid=?",[time(),$orderid]);}
             elseif((int)$o['status']<0){
-                $uid=(int)$h['userid'];$b=$this->sourceBalances($uid,true);
-                $cash=$this->cents($h['cash_amount']);$used=$this->cents($h['wallet_amount']);$comm=$this->cents($h['commission_amount']);
-                if($cash)$this->exec('UPDATE user SET money=money+? WHERE id=?',[$this->amount($cash),$uid]);
-                if($used){
-                    $this->exec('UPDATE payg_wallet SET balance=balance+?,spent=spent-?,updated=? WHERE userid=?',[$this->amount($used),$this->amount($used),time(),$uid]);
-                    $this->walletLog($uid,'refund','checkout-refund:'.$orderid,$used,$b['wallet']+$used,'برگشت سفارش #'.$orderid);
-                }
-                if($comm){
-                    $this->exec('UPDATE commission_wallet SET balance=balance+?,spent=spent-?,updated=? WHERE userid=?',[$this->amount($comm),$this->amount($comm),time(),$uid]);
-                    $this->commissionLog($uid,'refund','checkout-refund:'.$orderid,$comm,$b['commission']+$comm,'برگشت سفارش #'.$orderid);
-                }
-                $this->exec("UPDATE checkout_funds SET state='returned',updated=? WHERE orderid=?",[time(),$orderid]);
+                $this->returnSources($h,$orderid);
             }
             $this->db->commit();
         }catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}

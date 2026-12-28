@@ -434,12 +434,15 @@ function reserveCancel(): void
         fail('you have no reservation to cancel');
     }
 
+    require_once ROOT.'/app/Patch/CheckoutFunds.php';
+    db()->beginTransaction();
     // claim it: a zero row count means another request got there first
     $claim = db()->prepare(
-        'UPDATE plan_reserve SET status = 3, cancelled_at = ? WHERE id = ? AND status IN (0, 1)');
-    $claim->execute([time(), (int) $row['id']]);
+        'UPDATE plan_reserve SET status = 3, cancelled_at = ? WHERE id = ? AND status = ?');
+    $claim->execute([time(), (int) $row['id'], (int) $row['status']]);
 
     if ($claim->rowCount() < 1) {
+        db()->rollBack();
         fail('that reservation was already settled');
     }
 
@@ -468,6 +471,11 @@ function reserveCancel(): void
                 ->execute([$refunded, (int) $user['id']]);
         }
     }
+
+    if ((int)$row['status'] === 1 && !empty($row['orderid'])) {
+        (new CheckoutFunds(db(), false))->returnReservationFunds((int)$user['id'], (int)$row['orderid']);
+    }
+    db()->commit();
 
     // the banner had shown "your reserved plan is booked" for it; that notice
     // must not come back now that it was cancelled
@@ -502,7 +510,15 @@ function reserveActivate(): void
     $user = reserveRequireUser();
     reserveRequireUserToken();
 
-    $ok = (new \App\Jobs\ReserveJob)->activateNow((int) $user['id']);
+    define('INVOICE_CORE_ONLY', true);
+    require_once ROOT.'/app/Patch/Invoice.php';
+    try {
+        invoiceBootstrap();
+        $ok = (new \App\Jobs\ReserveJob)->activateNow((int) $user['id']);
+    } catch (Throwable $error) {
+        error_log('Reserve activation: '.$error->getMessage());
+        fail('فعال‌سازی رزرو انجام نشد. دوباره تلاش کنید.');
+    }
 
     if (!$ok) {
         $row = reserveActiveRow((int) $user['id']);
