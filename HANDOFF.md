@@ -1,3 +1,7 @@
+## Panel 1.41.35 - SSH transfer form
+
+First use pins the Ed25519 fingerprint per browser origin and IPv4/port after confirmation. Changed keys require the exact new fingerprint from a trusted console. Connection test runs a fixed remote Python effective UID check. Direct transfer generates a recovery password that the operator must save before closing the dialog. Activation remains explicit. Verified with node tools/node-transfer-ui-test.cjs (Chrome, mocked API), synthetic Python transfer tests and a mocked SSH command check. Publication and installation pending at packaging.
+
 ## Panel 1.41.34 - reservation payments and promotion notices
 
 Installed the four changed PHP files on the panel. The dashboard checks the active prize campaign and each order's payment timestamp, including when a campaign restarts. Ten temporary-table cases passed and the homepage returned HTTP 200. Prize issuance and existing gift records are unchanged.

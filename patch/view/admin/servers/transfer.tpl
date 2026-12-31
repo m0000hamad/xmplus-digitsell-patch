@@ -23,9 +23,9 @@
 </details>
 <label>عملیات
 <select class="form-select" name="op">
-<option value="inspect">شناسایی پروتکل‌ها و نودها</option>
+<option value="inspect">بررسی سرور فعلی و نمایش نودها</option>
 <option value="backup">دانلود بکاپ رمزدار</option>
-<option value="transfer">انتقال مستقیم به مقصد و آماده‌سازی</option>
+<option value="transfer">انتقال مستقیم از سرور فعلی به سرور جدید</option>
 <option value="stage">آماده‌سازی مقصد از فایل بکاپ</option>
 <option value="progress">پایش انتقال و زمان تغییر IP یا خاموشی</option>
 <option value="parallel">راه‌اندازی مقصد هم‌زمان با مبدأ (پس از ثبت پایش)</option>
@@ -49,6 +49,11 @@
 <div id="dsHosts"></div>
 <label id="dsArchive">فایل بکاپ مورد اعتماد
 <input class="form-control" type="file" accept=".dsb" name="archive"></label>
+<div id="dsRecovery" hidden>
+<label>رمز خودکار انتقال را برای راه‌اندازی بعدی ذخیره کنید
+<input class="form-control" name="recovery" readonly></label>
+<button type="button" class="btn btn-sm btn-outline-primary" id="dsCopy">کپی رمز انتقال</button>
+</div>
 <label id="dsPassword">رمز بکاپ (حداقل ۱۶ نویسه، جدا از رمز SSH)
 <input class="form-control" name="password" type="password" autocomplete="new-password" minlength="16"></label>
 <label id="dsRepeat">تکرار رمز بکاپ
@@ -59,6 +64,7 @@
 </div>
 <button class="btn btn-primary" type="submit">اجرا</button>
 <output role="status"></output>
+<button type="button" class="btn btn-primary mt-2" id="dsNext" hidden></button>
 </form>
 </dialog>
 <script>
@@ -71,32 +77,70 @@ const sides=['source','target'];
 for(const side of sides){
  const group=document.createElement('fieldset');
  group.id='ds-'+side;
- group.innerHTML='<legend>'+ (side==='source'?'مبدأ • فقط خواندن':'مقصد') +'</legend>'+
+ group.innerHTML='<legend>'+ (side==='source'?'سرور فعلی (مبدأ، فقط خواندن)':'سرور جدید (مقصد)') +'</legend>'+
  '<div class="row"><label class="col-6">IP<input class="form-control" name="'+side+'ip" required></label>'+
  '<label class="col-3">پورت<input class="form-control" type="number" min="1" max="65535" value="22" name="'+side+'port" required></label>'+
  '<label class="col-3">کاربر<input class="form-control" value="root" name="'+side+'user" required></label></div>'+
- '<button type="button" class="btn btn-sm btn-outline-primary">دریافت اثرانگشت SSH</button>'+
- '<label class="small">اثر انگشت را با کنسول دیتاسنتر مقایسه کنید.<input class="form-control" readonly name="'+side+'fingerprint"></label>'+
- '<label><input type="checkbox" required name="'+side+'verified"> اثرانگشت را تأیید کردم</label>'+
- '<select aria-label="روش ورود" class="form-select" name="'+side+'method"><option value="password">رمز SSH</option><option value="panel">کلید اختصاصی پنل</option><option value="key">فایل کلید خصوصی بدون رمز</option></select>'+
- '<input class="form-control mt-2" aria-label="رمز SSH" type="password" autocomplete="new-password" name="'+side+'secret">'+
- '<input class="form-control mt-2" aria-label="فایل کلید" type="file" name="'+side+'key" hidden>';
+ '<select aria-label="روش ورود" class="form-select" name="'+side+'method"><option value="password">رمز SSH</option><option value="panel">کلید اختصاصی پنل</option><option value="key">فایل کلید خصوصی بدون رمز</option><option value="paste">چسباندن کلید خصوصی بدون رمز</option></select>'+
+ '<input class="form-control mt-2" placeholder="رمز ورود به سرور" aria-label="رمز SSH" type="password" autocomplete="new-password" name="'+side+'secret">'+
+ '<input class="form-control mt-2" aria-label="فایل کلید" type="file" name="'+side+'key" hidden>'+
+ '<textarea class="form-control mt-2" name="'+side+'paste" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false" rows="4" hidden></textarea>'+
+ '<button type="button" class="btn btn-sm btn-outline-primary mt-2">تست اتصال SSH</button>'+
+ '<span class="small mx-2" role="status"></span>';
  byId('dsHosts').appendChild(group);
  const f=k=>field(side+k);
- const reset=()=>{f('fingerprint').value=''; f('verified').checked=false;};
- ['ip','port'].forEach(k=>f(k).oninput=reset);
+ const status=group.querySelector('span');
+ group.oninput=()=>{status.textContent='';};
  f('method').onchange=()=>{
-   f('secret').hidden=f('method').value!=='password'; f('key').hidden=f('method').value!=='key';
-   f('key').value=f('secret').value='';
+   status.textContent='';
+   for(const k of ['secret','key','paste']){
+     f(k).hidden=f('method').value!==(k==='secret'?'password':k);
+     f(k).value='';
+   }
  };
  group.querySelector('button').onclick=()=>task(async()=>{
-   reset();
-   f('fingerprint').value=await api({action:'fingerprint',host:{ip:f('ip').value.trim(),port:f('port').value}});
-   out.textContent='اثر انگشت را پیش از ورود اطلاعات تأیید کنید.';
+   status.textContent='در حال بررسی…';
+   try{
+     await api({action:'test',host:await connection(side)});
+     status.textContent='اتصال و دسترسی مدیریتی تأیید شد';
+     out.textContent='';
+   }catch(e){status.textContent=e.message;throw e;}
  });
+}
+async function connection(side){
+ const f=k=>field(side+k), label=side==='source'?'مبدأ':'مقصد';
+ const ip=f('ip').value.trim(), port=String(Number(f('port').value)), user=f('user').value.trim();
+ const method=f('method').value;
+ if(!ip||!f('port').checkValidity()||!user)throw Error('آدرس، پورت و کاربر '+label+' را بررسی کنید.');
+ const secret=method==='key'?await f('key').files[0]?.text():method==='paste'?f('paste').value.trim():f('secret').value;
+ if(method!=='panel'&&!secret)throw Error('رمز یا کلید SSH '+label+' را وارد کنید.');
+ if(['paste','key'].includes(method)&&!/^-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/.test(secret.trim()))throw Error('کلید خصوصی را با خط BEGIN و END وارد کنید.');
+ const address=ip+':'+port, key='dsMove.host.'+address;
+ out.textContent='در حال بررسی هویت '+label+'…';
+ const fingerprint=await api({action:'fingerprint',host:{ip,port}});
+ if(!/^SHA256:[A-Za-z0-9+/]{43}$/.test(fingerprint))throw Error('هویت سرور دریافت نشد.');
+ const saved=localStorage.getItem(key);
+ if(saved&&saved!==fingerprint){
+   if(prompt('هویت سرور تغییر کرده است. اطلاعات ورود ارسال نشد. فقط در صورت تعویض سرور، شناسه جدید را از کنسول دیتاسنتر وارد کنید.\n'+address+'\nssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub')?.trim()!==fingerprint)
+     throw Error('اتصال به دلیل تغییر هویت سرور متوقف شد.');
+ }else if(!saved&&!confirm('اولین اتصال به '+label+' را تأیید می‌کنید؟\n'+user+'@'+address+'\nبرای اطمینان، شناسه زیر را با کنسول دیتاسنتر مقایسه کنید.\n'+fingerprint))
+   throw Error('اتصال لغو شد.');
+ if(saved!==fingerprint)localStorage.setItem(key,fingerprint);
+ return {ip,port,user,method:method==='paste'?'key':method,secret,fingerprint};
+}
+function describe(nodes){
+ return Object.entries(nodes).map(([k,v])=>k+' • '+v.join(', ')).join('\n');
+}
+let prepared;
+function nextStep(op,label){
+ const button=byId('dsNext');
+ button.textContent=label;
+ button.hidden=false;
+ button.onclick=()=>{field('op').value=op;display();box.scrollTop=0;};
 }
 function display(){
  const op=field('op').value;
+ byId('dsNext').hidden=true;
  clearInterval(timer);
  byId('dsMonitor').hidden=op!=='progress';
  byId('dsParallel').hidden=op!=='parallel';
@@ -106,8 +150,13 @@ function display(){
    el.disabled=el.hidden=op==='progress'||(side==='source'?['stage','activate','parallel'].includes(op):['inspect','backup'].includes(op));
  }
  byId('dsArchive').hidden=op!=='stage';
- byId('dsPassword').hidden=['inspect','progress'].includes(op);
- byId('dsRepeat').hidden=!['transfer','backup'].includes(op);
+ byId('dsPassword').hidden=['inspect','progress','transfer'].includes(op);
+ byId('dsRecovery').hidden=op!=='transfer';
+ if(op==='transfer'&&!field('recovery').value)
+   field('recovery').value=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+ if(['parallel','activate'].includes(op)&&prepared)field('password').value=prepared.password;
+ else if(prepared&&field('password').value===prepared.password)field('password').value='';
+ byId('dsRepeat').hidden=op!=='backup';
  byId('dsOffline').hidden=op!=='activate';
  field('offline').checked=false;
  field('password').disabled=byId('dsPassword').hidden;
@@ -115,6 +164,7 @@ function display(){
  if(op==='progress'){
    field('xray').value=field('openvpn').value='';
    field(node.kind).value=node.id;
+   if(prepared)for(const k of ['xray','openvpn'])field(k).value=(prepared.nodes[k]||[]).join(' ');
    byId('dsReport').textContent='';
    byId('dsRegister').hidden=byId('dsConfirm').hidden=byId('dsEnd').hidden=true;
    task(()=>monitor('progress'));
@@ -122,6 +172,10 @@ function display(){
  }
 }
 field('op').onchange=display;
+byId('dsCopy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(field('recovery').value);out.textContent='رمز کپی شد. آن را در جای امن نگه دارید.';}
+ catch{field('recovery').select();out.textContent='رمز انتخاب شد. آن را کپی کنید.';}
+};
 async function api(payload,file){
  if(location.protocol!=='https:') throw Error('اتصال HTTPS لازم است.');
  const url='/xmplus-patch.php?do=migration.';
@@ -139,7 +193,20 @@ async function api(payload,file){
  if(!response.headers.get('content-type')?.includes('json'))throw Error('پاسخ سرور دریافت نشد. پیش از تلاش مجدد وضعیت مقصد را بررسی کنید.');
  const result=await response.json();
  if(!result.ok){
-   const errors={'SSH unavailable or missing Ed25519 host key':'پنل به پورت SSH دسترسی ندارد یا کلید میزبان Ed25519 ارائه نشد. IP، پورت و فایروال را بررسی کنید.',
+   const errors={
+   'SSH fingerprint changed':'هویت سرور هنگام اتصال تغییر کرد. اتصال متوقف شد.',
+   'public SSH address required':'آدرس IPv4 عمومی و پورت SSH را وارد کنید.',
+   'check SSH details and prerequisites':'آدرس IPv4 و تنظیمات SSH را بررسی کنید.',
+   'selected node not on source':'نود انتخابی روی این مبدأ پیدا نشد.',
+   'no Digitsell agents found':'هیچ نود دیجیتسل روی مبدأ پیدا نشد.',
+   'wrong password or damaged backup':'رمز انتقال یا بکاپ اشتباه است یا فایل آسیب دیده است.',
+   'a migration is already staged':'مقصد قبلاً آماده شده است. مرحله راه‌اندازی را انتخاب کنید.',
+   'destination is not empty':'مقصد خالی نیست. یک سرور خالی انتخاب کنید.',
+   'same source and destination':'آدرس مبدأ و مقصد باید متفاوت باشد.',
+   'SSH authentication failed':'ورود رد شد. نام کاربر، رمز یا کلید و مجاز بودن روش ورود را بررسی کنید.',
+   'SSH privileges required':'از root یا کاربری با sudo بدون رمز استفاده کنید.',
+   'Python required':'روی سرور Python 3 نصب کنید.',
+   'SSH unavailable or missing Ed25519 host key':'پنل به پورت SSH دسترسی ندارد یا کلید میزبان Ed25519 ارائه نشد. IP، پورت و فایروال را بررسی کنید.',
    'panel SSH key unavailable':'کلید اختصاصی هنوز روی میزبان پنل نصب نشده است.',
    'SSH or remote operation failed':'ورود SSH یا اجرای دستور روی سرور ناموفق بود. روش ورود و دسترسی root را بررسی کنید.'};
    throw Error(errors[result.error]||result.error);
@@ -148,7 +215,7 @@ async function api(payload,file){
 }
 async function task(fn){
  if(busy)return;
- busy=true;form.inert=true;out.textContent='در حال اجرا…';
+ busy=true;form.inert=true;byId('dsNext').hidden=true;out.textContent='در حال اجرا…';
  try{await fn();}catch(e){out.textContent=e.message;}finally{busy=false;form.inert=false;}
 }
 byId('dsGetPublic').onclick=()=>task(async()=>{
@@ -200,7 +267,7 @@ byId('dsEndDeleted').onclick=()=>{
 form.onsubmit=e=>{
  e.preventDefault();
  task(async()=>{
-   const action=field('op').value, password=action==='inspect'?'':field('password').value;
+   const action=field('op').value, password=action==='inspect'?'':action==='transfer'?field('recovery').value:field('password').value;
    if(action==='progress')return monitor('progress');
    if(action!=='inspect' && password.length<16)throw Error('رمز بکاپ کوتاه است.');
    if(!byId('dsRepeat').hidden && password!==field('repeat').value)throw Error('رمزها یکسان نیستند.');
@@ -211,28 +278,36 @@ form.onsubmit=e=>{
    if(action==='stage'&&!file)throw Error('فایل بکاپ را انتخاب کنید.');
    for(const side of sides){
      if(byId('ds-'+side).hidden)continue;
-     const f=k=>field(side+k), info={};
-     for(const k of ['ip','port','user','method','fingerprint'])info[k]=f(k).value.trim();
-     if(!info.fingerprint||!f('verified').checked)throw Error('اثر انگشت را بررسی کنید.');
-     info.secret=info.method==='key'?await f('key').files[0]?.text():f('secret').value;
-     if(info.method!=='panel'&&!info.secret)throw Error('رمز یا کلید SSH را وارد کنید.');
-     payload[side]=info;
+     payload[side]=await connection(side);
    }
    if(['transfer','backup'].includes(action)){
      out.textContent='در حال شناسایی نودها…';
      const found=await api({...node,action:'inspect',source:payload.source});
-     if(!confirm('همه این نودها در بکاپ قرار می‌گیرند. ادامه می‌دهید؟\n'+JSON.stringify(found)))return;
+     const message=action==='transfer'?'رمز انتقال را ذخیره کرده‌اید؟ همه نودهای زیر روی مقصد آماده می‌شوند. مبدأ روشن می‌ماند.':'از همه نودهای زیر بکاپ گرفته شود؟';
+     if(!confirm(message+'\n'+describe(found))){out.textContent='عملیات لغو شد.';return;}
+     if(action==='transfer'){
+       out.textContent='در حال آزمون دسترسی مقصد…';
+       await api({action:'test',host:payload.target});
+     }
    }
    out.textContent=action==='activate'?'در حال راه‌اندازی و بررسی سرویس‌ها…':'در حال پردازش… این پنجره را باز نگه دارید.';
    const result=await api(payload,file);
-   if(action==='parallel'){out.textContent='مقصد راه‌اندازی شد. پیش از تغییر IP گزینهٔ پایش را انتخاب کنید.';return;}
-   out.textContent=({inspect:'نودهای شناسایی‌شده',backup:'دانلود بکاپ آغاز شد.',stage:'مقصد آماده است. سرویس‌ها هنوز فعال نیستند.',transfer:'انتقال انجام شد. سرویس‌ها هنوز فعال نیستند.',activate:'سرویس‌ها فعال‌اند. اتصال کاربران را بررسی کنید.'})[action]+
-    (result?'\n'+Object.entries(result).map(([k,v])=>k+' • '+v.join(', ')).join('\n'):'');
+   if(action==='inspect')nextStep('transfer','ادامه با افزودن سرور جدید');
+   if(['transfer','stage'].includes(action)){
+     prepared={password,nodes:result};
+     field('old').value=payload.source?.ip||'';
+     field('new').value=payload.target.ip;
+     if(result.wireguard)nextStep('activate','بررسی شرایط راه‌اندازی مستقل');
+     else nextStep('progress','ادامه با پایش انتقال');
+   }
+   if(action==='parallel'){out.textContent='مقصد راه‌اندازی شد. پیش از تغییر IP گزینهٔ پایش را انتخاب کنید.';nextStep('progress','پایش انتقال');return;}
+   out.textContent=({inspect:'نودهای شناسایی‌شده',backup:'دانلود بکاپ آغاز شد.',stage:'مقصد آماده است. سرویس‌ها هنوز فعال نیستند.',transfer:'مقصد آماده و هنوز غیرفعال است. '+(result?.wireguard?'برای راه‌اندازی، بازیابی مستقل را انتخاب کنید.':'برای ادامه، پایش انتقال را انتخاب کنید.'),activate:'سرویس‌ها فعال‌اند. اتصال کاربران را بررسی کنید.'})[action]+
+    (result?'\n'+describe(result):'');
  });
 };
 box.querySelector('.btn-close').onclick=()=>{if(!busy)box.close();};
 box.oncancel=e=>{if(busy)e.preventDefault();};
-box.onclose=()=>{clearInterval(timer);form.reset();out.textContent='';};
+box.onclose=()=>{prepared=null;clearInterval(timer);form.reset();out.textContent='';};
 function decorate(){
  document.querySelectorAll('table tbody tr').forEach(row=>{
    if(row.querySelector('[data-ds-move]'))return;

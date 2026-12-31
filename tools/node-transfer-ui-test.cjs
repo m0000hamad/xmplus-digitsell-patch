@@ -1,0 +1,56 @@
+const {chromium}=require('playwright'), assert=require('node:assert/strict');
+const tpl=require('node:fs').readFileSync('patch/view/admin/servers/transfer.tpl','utf8');
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true});
+ try{
+ const p=await browser.newPage();
+ p.setDefaultTimeout(3500);
+ p.on('pageerror',console.error);
+ let changed=false, calls=[], dialogs=0;
+ p.on('dialog',d=>{dialogs++;return d.type()==='prompt'?d.dismiss():d.accept()});
+ await p.route('**/*',async r=>{
+   if(r.request().isNavigationRequest())return r.fulfill({contentType:'text/html; charset=utf-8',body:'<table><tbody><tr><td id="status_25"></td></tr></tbody></table>'+tpl});
+   if(r.request().method()==='GET')return r.fulfill({json:{ok:true,token:'fixture'}});
+   const data=JSON.parse(r.request().postData().split('\r\n\r\n')[1].split('\r\n')[0]);
+   calls.push(data);
+   const result={fingerprint:'SHA256:'+(changed?'B':'A').repeat(43),test:true,progress:{empty:true}}[data.action]||{xray:[25,26]};
+   return r.fulfill({json:{ok:true,result}});
+ });
+ await p.goto('https://panel.invalid/');
+ const field=n=>p.locator('[name="'+n+'"]'), op=n=>field('op').selectOption(n);
+ const test=()=>p.locator('#ds-source button').click();
+ const idle=()=>p.waitForSelector('#dsMove form:not([inert])');
+ await p.click('[data-ds-move]');
+ await field('sourceip').fill('192.0.2.1');
+ await field('sourcesecret').fill('fixture');
+ await test();await idle();
+ assert.equal(calls.at(-1)?.action,'test');
+ assert.equal(calls[0].host.secret,undefined);
+ await p.click('#dsMove [type=submit]');await idle();
+ await p.click('#dsNext');
+ assert.equal(await field('op').inputValue(),'transfer');
+ await field('targetip').fill('192.0.2.2');
+ await field('targetmethod').selectOption('paste');
+ await field('targetpaste').fill('-----BEGIN OPENSSH PRIVATE KEY-----\nfixture\n-----END OPENSSH PRIVATE KEY-----');
+ await p.click('#dsMove [type=submit]');await idle();
+ assert.equal(calls.at(-1).action,'transfer');
+ assert.equal(calls.at(-1).target.method,'key');
+ assert.equal(dialogs,3);
+ const pw=calls.at(-1).password;
+ assert.equal(pw.length,32);
+ await p.click('#dsNext');await idle();
+ assert.equal(await field('xray').inputValue(),'25 26');
+ await op('parallel');
+ assert.equal(await field('password').inputValue(),pw);
+ await op('inspect');
+ changed=true;await test();await idle();
+ assert.equal(calls.at(-1).action,'fingerprint');
+ assert.equal(dialogs,4);
+ assert(!JSON.stringify(await p.evaluate(()=>Object.values(localStorage))).includes('fixture'));
+ await p.click('#dsMove .btn-close');
+ await p.waitForTimeout(80);
+ assert.equal(await field('sourcesecret').inputValue(),'');
+ assert.equal(await field('recovery').inputValue(),'');
+ console.log('Transfer browser checks passed');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -77,7 +77,12 @@ def connect(info, action, request, src=None, output=None):
             cmd += ["-o", "PreferredAuthentications=password"]
         program = Path(__file__).with_name("digitsell.py").read_text()
         remote = ("sudo -n " if user != "root" else "") + "python3 -I -c " + shlex.quote(program)
-        cmd += [user + "@" + ip, remote + " " + action + " --remote"]
+        if action == "test":
+            remote = ("sudo -n " if user != "root" else "") + "python3 -I -c " + shlex.quote(
+                "import os,sys; sys.exit(77) if os.geteuid() else print('true')")
+        else:
+            remote += " " + action + " --remote"
+        cmd += [user + "@" + ip, remote]
         with tempfile.TemporaryFile() as stream:
             stream.write(json.dumps(request).encode() + b"\n")
             if src:
@@ -93,6 +98,12 @@ def connect(info, action, request, src=None, output=None):
                 # The SSH peer cannot inject keys, log output or HTML into the panel.
                 reason = result.stderr.decode(errors="replace").strip().splitlines()
                 last = reason[-1] if reason else ""
+                if result.returncode == 255 and "Permission denied" in last:
+                    raise Invalid("SSH authentication failed")
+                if result.returncode == 77 or last.startswith("sudo:"):
+                    raise Invalid("SSH privileges required")
+                if result.returncode == 127 and "python3" in last:
+                    raise Invalid("Python required")
                 messages = ("selected node not on source", "wrong destination archive", "destination is not empty",
                             "destination path occupied", "CPU architecture mismatch", "VPN already active",
                             "a migration is already staged", "wrong password or damaged backup", "no Digitsell agents found",
@@ -113,6 +124,9 @@ def main():
         return panel_public_key()
     if action == "fingerprint":
         return lookup(payload["host"])[1]
+    if action == "test":
+        check(connect(payload["host"], action, {}) is True, "SSH or remote operation failed")
+        return True
     check(action in ("inspect", "backup", "transfer", "stage", "activate"), "invalid operation")
     request = {key: payload.get(key) for key in ("password", "kind", "id", "offline", "overlap")}
     check(request["kind"] in KINDS and int(request["id"]) > 0, "invalid node")
