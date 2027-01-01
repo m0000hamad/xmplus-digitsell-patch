@@ -63,7 +63,7 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.16"
+VERSION = "1.5.17"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
 GEMINI_RELAY_USER = "gemini-egress-"
@@ -91,7 +91,14 @@ def gemini_listener(spec):
     return next((variant for variant in profile_specs(spec) if variant["port"].isdigit()), None)
 
 
-def gemini_peer_outbound(source, target, peer):
+def vless_settings(peer, user, flat):
+    endpoint = {"address": peer["address"], "port": peer["port"]}
+    if flat:
+        return dict(endpoint, **user)
+    return {"vnext": [dict(endpoint, users=[user])]}
+
+
+def gemini_peer_outbound(source, target, peer, flat=False):
     user = {"id": peer["key"], "encryption": "none"}
     if peer.get("flow"):
         user["flow"] = peer["flow"]
@@ -102,7 +109,7 @@ def gemini_peer_outbound(source, target, peer):
         if peer.get("host"):
             stream["wsSettings"]["host"] = peer["host"]
     return {"tag": gemini_relay_tag(source, target), "protocol": "vless",
-            "settings": {"vnext": [{"address": peer["address"], "port": peer["port"], "users": [user]}]},
+            "settings": vless_settings(peer, user, flat),
             "streamSettings": stream}
 
 # The installer ships this module beside the agent.
@@ -914,7 +921,7 @@ def build_inbound(spec, clients, cert, fallbacks=None, trusted_xff=None):
     return inbound
 
 
-def relay_outbound(spec, sub, email):
+def relay_outbound(spec, sub, email, flat=False):
     """The relay (chain) outbound for one account: the next node, logged in
     as that same account, the way XMPlus builds it."""
     relay = spec["relay"]
@@ -925,7 +932,7 @@ def relay_outbound(spec, sub, email):
         user = {"id": uuid, "encryption": "none"}
         if relay["flow"]:
             user["flow"] = relay["flow"]
-        settings = {"vnext": [{"address": relay["address"], "port": relay["port"], "users": [user]}]}
+        settings = vless_settings(relay, user, flat)
     elif kind == "vmess":
         settings = {"vnext": [{"address": relay["address"], "port": relay["port"], "users": [{"id": uuid, "security": "auto"}]}]}
     elif kind == "trojan":
@@ -1440,6 +1447,8 @@ class Agent:
     def __init__(self, conf):
         self.conf = conf
         self.xray = conf["xray"]
+        version = re.match(r"^v?(\d+)\.(\d+)\.(\d+)", xray_version(self.xray) or "")
+        self.flat_vless = bool(version and tuple(map(int, version.groups())) >= (26, 12, 31))
         self.state_path = os.path.join(conf["state_dir"], "state.json")
         self.panels = {}
         for node in conf["nodes"]:
@@ -2216,6 +2225,8 @@ class Agent:
             out["sendThrough"] = send_through
         return out
 
+    flat_vless = False
+
     def build_config(self, specs=None, clients=None):
         specs = self.specs if specs is None else specs
         clients = self.clients if clients is None else clients
@@ -2234,7 +2245,7 @@ class Agent:
             spec = specs[node_id]
             route = routes.get(node_id, {})
             if route.get("target") and route.get("peer"):
-                outbounds.append(gemini_peer_outbound(node_id, int(route["target"]), route["peer"]))
+                outbounds.append(gemini_peer_outbound(node_id, int(route["target"]), route["peer"], self.flat_vless))
             fallbacks = self.node_conf.get(node_id, {}).get("fallbacks")
             node_clients = [clients.get(node_id, {})[e] for e in sorted(clients.get(node_id, {}))]
             gemini_profile = gemini_listener(spec) if self.certs.get(node_id) else None
@@ -2256,7 +2267,7 @@ class Agent:
                 for email in sorted(clients.get(node_id, {})):
                     sub = self.subs.get(node_id, {}).get(email)
                     if sub:
-                        out = relay_outbound(spec, sub, email)
+                        out = relay_outbound(spec, sub, email, self.flat_vless)
                         if out:
                             outbounds.append(out)
 
@@ -2426,6 +2437,9 @@ class Agent:
     def apply_full(self, specs, clients, sub_rows, first):
         """Write the whole config and restart Xray, unless the config on disk
         is already exactly this and Xray runs it (the agent was restarted)."""
+        if not specs and self.conf.get("nodes"):
+            self.applied_fp = None
+            raise XrayError("no usable nodes; preserving the last Xray configuration")
         old_specs, old_clients, old_subs = self.specs, self.clients, self.subs
         self.specs, self.clients, self.subs = specs, clients, sub_rows
         config = self.build_config()
@@ -2449,8 +2463,12 @@ class Agent:
                 else:
                     specs.pop(node_id, None)
                     clients.pop(node_id, None)
+            if not specs:
+                self.specs, self.clients, self.subs = old_specs, old_clients, old_subs
+                self.applied_fp = None
+                raise XrayError("all node settings rejected; preserving the last Xray configuration")
             config = self.build_config()
-            error = self.test_config(config) if specs else None
+            error = self.test_config(config)
             if error:
                 log("Xray still refuses the config; leaving it as it runs now:\n    %s" % error)
                 self.specs, self.clients, self.subs = old_specs, old_clients, old_subs
@@ -2610,7 +2628,7 @@ class Agent:
             target = as_int(route.get("target"))
             peer = route.get("peer")
             if target and isinstance(peer, dict):
-                outbound = gemini_peer_outbound(node_id, target, peer)
+                outbound = gemini_peer_outbound(node_id, target, peer, self.flat_vless)
                 peers[outbound["tag"]] = outbound
         clients = {}
         for node_id in sorted(self.specs):
@@ -2696,7 +2714,7 @@ class Agent:
         outbounds = []
         for email in emails:
             sub = rows.get(email)
-            out = relay_outbound(spec, sub, email) if sub else None
+            out = relay_outbound(spec, sub, email, self.flat_vless) if sub else None
             if out:
                 outbounds.append(out)
         if not outbounds:
@@ -3196,6 +3214,13 @@ def cmd_check(conf, render_only=False):
             if spec["security"] == "tls" and spec["certmode"] != "none":
                 crt, key = agent.lego_paths(spec["cert_domain"]) if spec["certmode"] in ("http", "tls", "dns") else \
                     (os.path.join(ETC, "certs", spec["cert_domain"] + ".crt"), os.path.join(ETC, "certs", spec["cert_domain"] + ".key"))
+                node = agent.node_conf.get(node_id, {})
+                cert = agent.conf["cert"]
+                if (node.get("cert_issue_mode") or spec["certmode"]) == "file":
+                    for pair in [(node.get("cert_file"), node.get("key_file")), (cert.get("file"), cert.get("key"))]:
+                        if all(path and os.path.isfile(path) for path in pair):
+                            crt, key = pair
+                            break
                 agent.certs[node_id] = (crt, key)
         print(dumps(agent.build_config()), end="")
     return 0 if ok else 1

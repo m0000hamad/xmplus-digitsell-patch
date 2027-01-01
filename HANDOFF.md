@@ -1,3 +1,7 @@
+## Xray agent 1.5.17 - VLESS relay compatibility
+
+Xray 26.12.31 rejected settings.vnext on the VLESS Gemini outbound. The agent now uses flat VLESS settings for this core and newer versions in both disk and live relay operations, retaining legacy formatting on earlier cores. If all nodes fail validation or loading, keep the disk config and retry on the next sync. Render honors file-mode certificate overrides. 52 agent tests passed. Deployed to S3 with verified backup. Both split ports listening, agent and core active. HTTPS to Gemini via the configured S5 outbound returned 200. No panel files changed.
+
 ## Xray installer - automatic nftables dependency
 
 Fresh installs, menu updates and dxray update use the same package block. When nft is missing, install nftables via apt-get, dnf or yum and verify the binary before replacing agent files. No explicit firewall reload or service enable. Bash syntax and mocked present, missing, failed and incomplete install tests passed for all three managers. Agent version unchanged. No panel changes or live node updates.

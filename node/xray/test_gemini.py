@@ -31,15 +31,35 @@ class GeminiTests(unittest.TestCase):
         self.assertEqual(allow['domain'], agent.GEMINI_DOMAIN_RULE)
         self.assertEqual(deny['outboundTag'], 'block')
         self.assertEqual(direct['outboundTag'], agent.GEMINI_OUTBOUND)
+        outbound = agent.gemini_peer_outbound(59, 58, peer)
+        self.assertEqual(outbound['settings']['vnext'][0]['users'][0]['id'], key)
+        flat = agent.gemini_peer_outbound(59, 58, dict(peer, flow='xtls-rprx-vision'), True)
+        self.assertEqual(flat['settings'], {'address': peer['address'], 'port': 443, 'id': key,
+                                           'flow': 'xtls-rprx-vision', 'encryption': 'none'})
         self.assertEqual(source['inboundTag'], ['n59'])
         self.assertEqual(source['domain'], agent.GEMINI_DOMAIN_RULE)
-        outbound = agent.gemini_peer_outbound(59, 58, peer)
         self.assertEqual(source['outboundTag'], outbound['tag'])
         self.assertEqual(outbound['streamSettings']['tlsSettings'], {'serverName': 'example.test'})
         self.assertEqual(outbound['streamSettings']['wsSettings'], {'path': '/relay'})
         instance.gemini_routes[59].pop('peer')
         self.assertFalse(any(rule['ruleTag'] == 'gemini-ipv4-n59' for rule in instance.gemini_rules()))
         self.assertEqual(instance.gemini_rules()[-1]['ruleTag'], 'gemini-ipv4-n58')
+
+    def test_rejected_only_node_never_replaces_disk_config(self):
+        instance = agent.Agent.__new__(agent.Agent)
+        instance.conf = {'nodes': [{'id': 59}]}
+        instance.specs, instance.clients, instance.subs, instance.errors = {}, {}, {}, {}
+        instance.build_config = Mock(return_value={})
+        instance.test_config = Mock(return_value='invalid relay')
+        instance.write_config = Mock()
+        instance.xray_restart = Mock()
+        for specs in ({}, {59: {'rules': []}}):
+            with self.assertRaises(agent.XrayError):
+                instance.apply_full(specs, {}, {}, True)
+            self.assertIsNone(instance.applied_fp)
+            self.assertEqual(instance.specs, {})
+        instance.write_config.assert_not_called()
+        instance.xray_restart.assert_not_called()
 
     def test_relay_outbound_is_added_and_removed_hot_without_blocking(self):
         instance = agent.Agent.__new__(agent.Agent)
