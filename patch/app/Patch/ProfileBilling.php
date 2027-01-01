@@ -91,10 +91,10 @@ final class ProfileBilling
                 if (!$user) continue;
                 $db->prepare('UPDATE user SET u=u+?, d=d+?, total_data_used=total_data_used+?, t=? WHERE id=?')
                     ->execute([$row['u'], $row['d'], $row['u'] + $row['d'], time(), $row['uid']]);
-                if ($logging) $db->prepare('INSERT INTO trafficlog(userid,username,serverid,email,u,d,servername,rate,total,datetime) VALUES(?,?,?,?,?,?,?,?,?,?)')
+                if ($logging) $db->prepare('INSERT INTO trafficlog(userid,username,serverid,email,u,d,servername,rate,total,datetime,payg_profile) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
                     ->execute([$row['uid'], $user['username'], $node, $user['email'], $row['u'], $row['d'],
                         trim((string) ($profileNames[$row['slot']] ?? '')) ?: ($server['name'] . ' [link ' . $row['slot'] . ']'),
-                        $row['rate'], $row['u'] + $row['d'], time()]);
+                        $row['rate'], $row['u'] + $row['d'], time(), $row['slot']]);
             }
             $db->prepare('UPDATE servers SET bandwidth=bandwidth+? WHERE id=?')->execute([$rawTotal, $node]);
             $db->commit();

@@ -114,6 +114,23 @@ function paygServers(): array
             'price'   => array_key_exists($id, $rates) ? $rates[$id] : $default,
             'down'    => (int) $row['alive'] !== 1 || $age > 300,
         ];
+
+        $config = json_decode((string) setting('server_profile_billing_' . $id, ''), true);
+        if (!empty($config['enabled']) && !empty($config['ports'][2])) {
+            $names = json_decode((string) setting('server_profile_names_' . $id, ''), true);
+            $main = count($list) - 1;
+            foreach ([1, 2] as $slot) {
+                $key = $slot === 1 ? $id : 1000000 + $id;
+                $name = trim((string) ($names[$slot] ?? '')) ?: $row['name'];
+                $list[$main + $slot - 1] = array_replace($list[$main], [
+                    'id' => $key,
+                    'name' => $name . ' (' . (int) $config['ports'][$slot] . ') ×' . (float) ($config['rates'][$slot] ?? 1),
+                    'custom' => array_key_exists($key, $rates),
+                    'price' => $rates[$key] ?? $list[$main]['price'],
+                    'parent' => $slot === 2 ? $id : null,
+                ]);
+            }
+        }
     }
 
     // OpenVPN servers, under the virtual ids their traffic is logged with
@@ -184,9 +201,9 @@ function paygLedgerServerJoin(): string
         }
     }
 
-    return 'LEFT JOIN servers s ON s.id = l.serverid'
+    return 'LEFT JOIN servers s ON s.id = CASE WHEN l.serverid >= 1000000 THEN l.serverid - 1000000 ELSE l.serverid END'
         . ($ovpn ? ' LEFT JOIN ovpn_node o ON l.serverid > 900000 AND l.serverid < 950000 AND o.id = l.serverid - 900000' : '')
-        . ($wg ? ' LEFT JOIN wg_node w ON l.serverid > 950000 AND w.id = l.serverid - 950000' : '');
+        . ($wg ? ' LEFT JOIN wg_node w ON l.serverid > 950000 AND l.serverid < 1000000 AND w.id = l.serverid - 950000' : '');
 }
 
 function paygLedgerServerName(): string
@@ -194,12 +211,12 @@ function paygLedgerServerName(): string
     $join = paygLedgerServerJoin();
 
     if (strpos($join, 'ovpn_node') === false && strpos($join, 'wg_node') === false) {
-        return 's.name';
+        return "IF(l.serverid >= 1000000, CONCAT(s.name, ' · 2'), s.name)";
     }
 
     // explicit collation on every side: the panel's servers table may not share
     // the new tables', and COALESCE refuses a mix
-    $parts = ["CONVERT(s.name USING utf8mb4) COLLATE utf8mb4_general_ci"];
+    $parts = ["CONVERT(IF(l.serverid >= 1000000, CONCAT(s.name, ' · 2'), s.name) USING utf8mb4) COLLATE utf8mb4_general_ci"];
 
     if (strpos($join, 'ovpn_node') !== false) {
         $parts[] = "CONVERT(CONCAT('OpenVPN · ', o.name) USING utf8mb4) COLLATE utf8mb4_general_ci";

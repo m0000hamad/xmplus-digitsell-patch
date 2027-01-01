@@ -416,6 +416,15 @@ class PaygJob
 				'down'    => (int) $server->alive !== 1 || $age > self::STALE_NODE,
 				'enabled' => (int) $server->status === 1,
 			];
+
+			// Profile 2 has its own ledger key. Keep pending usage billable after a toggle.
+			$config = json_decode((string) $this->setting('server_profile_billing_' . $id, ''), true);
+			$key = 1000000 + $id;
+			$list[$key] = [
+				'price' => (float) ($rates[$key] ?? $list[$id]['price']),
+				'down' => $list[$id]['down'],
+				'enabled' => $list[$id]['enabled'] && !empty($config['enabled']) && !empty($config['ports'][2]),
+			];
 		}
 
 		try {
@@ -499,18 +508,18 @@ class PaygJob
 		$upper = min($upper, $from + 3600);
 
 		$rows = DB::select(
-			"SELECT t.userid, t.serverid, SUM(t.u + t.d) AS bytes
+			"SELECT t.userid, CASE WHEN t.payg_profile = 2 THEN 1000000 + t.serverid ELSE t.serverid END AS billing_id, SUM(t.u + t.d) AS bytes
 			   FROM trafficlog t
 			   JOIN payg_wallet w ON w.userid = t.userid
 			  WHERE t.datetime > ? AND t.datetime <= ?
 			    AND w.mode <> 'plan' AND t.datetime > w.since
-			  GROUP BY t.userid, t.serverid",
+			  GROUP BY t.userid, billing_id",
 			[$from, $upper]);
 
 		$byUser = [];
 		foreach ($rows as $row) {
 			if ((float) $row->bytes > 0) {
-				$byUser[(int) $row->userid][(int) $row->serverid] = (float) $row->bytes;
+				$byUser[(int) $row->userid][(int) $row->billing_id] = (float) $row->bytes;
 			}
 		}
 

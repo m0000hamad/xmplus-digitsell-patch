@@ -1,7 +1,7 @@
 {
-    "version": "1.41.38",
+    "version": "1.41.39",
     "released": "2027-01-01",
-    "notes": "غیرفعال‌سازی و فعال‌سازی مجدد IPv6 از قبل فعال روی سرور",
+    "notes": "قیمت مستقل برای لینک اصلی و تونل در کیف پول مصرفی",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -53,6 +53,7 @@
         "046_repair_reserve_quota.php",
         "047_referral_public_discount.php",
         "048_coupon_audience.php",
+        "049_payg_profile.php",
         "20261105_ticket_lifecycle.php"
     ],
     "files": {
@@ -71,7 +72,7 @@
         "app/Jobs/GiftCardNotifyJob.php": "8b9d1d517e33c2e5ac515649fc26b1910879c69f5eb202f454f71296a0ea45b0",
         "app/Jobs/LogsJob.php": "ea55efd648c79a219dc7f67e62ffa066a4c5932432a57d889e8e2836900bc9b3",
         "app/Jobs/OvpnJob.php": "783a7184e2c3a496190114b282cc2a78a24934c54d7999dec80abce227100168",
-        "app/Jobs/PaygJob.php": "ad069d4200bb06f40d2a97f86ea44e7b04b318cc94168d1a7460eecfde0726d8",
+        "app/Jobs/PaygJob.php": "02941f165ac23579932c8aab26443c3133d78bbdebff3e7c07d2f4fed667d85e",
         "app/Jobs/PromoJob.php": "94ddfb0a71b6f0d8d9aad780413a0c67aacfabd4a962355703c8cbb6d7de15c2",
         "app/Jobs/PurchaseBreakdownJob.php": "54ff1717e5b439ac4e7014d9f60aaa16a185a64a1705a4fed208f52d2da06ff5",
         "app/Jobs/ReserveJob.php": "02acdf537a8d6142a301d9a76bb4f76fa654a2434b0c7b745d1341c50ff5fd4a",
@@ -104,8 +105,8 @@
         "app/Patch/NodeTransfer.php": "5b2a35bc9e34d47c4f580864b2fbca99e3ad898a7174d8b26346f7ad0c437bc1",
         "app/Patch/NodeTransition.php": "822fb709d0a36ec370d291b81adea1ded997d2cb1c08e6e2e8cd087721a92b66",
         "app/Patch/Ovpn.php": "f8daefea13eb1a13e3930946bd33371e61cc3f02c212a335f384e100a0929fe8",
-        "app/Patch/Payg.php": "ff81072f4a0729770f5ad34e4918a8c50164cca7bcc72b19a41daf5c5d3e4246",
-        "app/Patch/ProfileBilling.php": "a80d4883e21cbecbd0bfffa62c9fc3daa109ae72afc74aad0d6aa6786296e02a",
+        "app/Patch/Payg.php": "53a8c333da620a7f2b6b1973ce71679bee05d94aea917c7af97dc43118f90d72",
+        "app/Patch/ProfileBilling.php": "f04bd61d21e01be7710cdc0fa9d36ae773642853f66d1a99da2dfe764d3f8cfa",
         "app/Patch/Promo.php": "4cd67ef444734f2b9a5cfafd91b98ab18b984fe38671fd8182ed811ab35288ba",
         "app/Patch/PurchaseBreakdown.php": "ff9a119c772dd19bbd208a2dab1fe99aa137f96b5b6a750f1563ac9bff715ef6",
         "app/Patch/Reserve.php": "f5a2c9e992c68283d8e9efa05454d33109c6c0540952fcc68714fc0ccb2cba7f",
@@ -196,7 +197,7 @@
         "view/admin/settings/c2csettings.tpl": "1a0a8887153a756a37de26b7acac016d45f7323b597895b71c8b9eafd641c9f6",
         "view/admin/settings/ovpnsettings.tpl": "efed9132916efe2dfeed4c8ac0f4514004e6435c5519b627ed506b19d6813270",
         "view/admin/settings/patchsettings.tpl": "5b07b8229b8eea9fa768ddd39fc875725a8fecd4fc485a451c7f47e3658705e9",
-        "view/admin/settings/paygsettings.tpl": "831ed07d81cc048f62a9057709bbc5e77cd66ca731c54786811bad92a1354e82",
+        "view/admin/settings/paygsettings.tpl": "d2d32453208e68f07a74af32d7990e47e02bc8f958e663651dfe7180e81b46cd",
         "view/admin/settings/promochannel.tpl": "e12005913c39ce72431c38838b696afdb8a663481b4748821215c68a78810c49",
         "view/admin/settings/reservesettings.tpl": "978ad674aade7cd836115b47ce7a46e7ae66bfc65e17f57adfd6f44d40e4ca1a",
         "view/admin/settings/settings.tpl": "24c3ce764bf05dd392bb80ff9e7d21ac3f2ca250ed11a74f476d6c335b1cfe80",

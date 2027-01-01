@@ -461,7 +461,7 @@ var groups = [];
 				return '<tr><td>' + esc(s.name) + ' <small class="text-muted">#' + s.id + '</small></td>'
 					+ '<td>' + esc(state) + '</td>'
 					+ '<td><input type="text" class="form-control form-control-sm pa-rate" dir="ltr" data-id="' + s.id + '"'
-					+ ' value="' + (s.custom ? esc(shown(s.price)) : '') + '" placeholder="' + esc(W.defaultP) + ' ' + num(shown(data.settings.payg_default_price)) + '"></td></tr>';
+					+ ' value="' + (s.custom ? esc(shown(s.price)) : '') + '" placeholder="' + (s.parent ? 'نرخ اصلی #' + s.parent : esc(W.defaultP) + ' ' + num(shown(data.settings.payg_default_price))) + '"></td></tr>';
 			}).join('');
 
 			var c = data.commission || {};

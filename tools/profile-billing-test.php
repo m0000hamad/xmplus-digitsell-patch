@@ -10,7 +10,7 @@ if ($native) {
 $ddl = 'CREATE TABLE settings(name VARCHAR(191) PRIMARY KEY,value TEXT);
 CREATE TABLE servers(id INTEGER PRIMARY KEY,name TEXT,bandwidth INTEGER DEFAULT 0);
 CREATE TABLE user(id INTEGER PRIMARY KEY,username TEXT,email TEXT,u INTEGER DEFAULT 0,d INTEGER DEFAULT 0,total_data_used INTEGER DEFAULT 0,t INTEGER);
-CREATE TABLE trafficlog(userid INTEGER,username TEXT,serverid INTEGER,email TEXT,u INTEGER,d INTEGER,servername TEXT,rate REAL,total INTEGER,datetime INTEGER);
+CREATE TABLE trafficlog(userid INTEGER,username TEXT,serverid INTEGER,email TEXT,u INTEGER,d INTEGER,servername TEXT,rate REAL,total INTEGER,datetime INTEGER,payg_profile INTEGER DEFAULT 1);
 CREATE TABLE profile_traffic_batch(node_id INTEGER,batch_id VARCHAR(32),digest VARCHAR(64),created_at INTEGER,PRIMARY KEY(node_id,batch_id));
 INSERT INTO servers(id,name) VALUES(25,"Fixture"); INSERT INTO user(id,username,email) VALUES(7,"fixture","fixture@example.invalid")';
 $db->exec($native ? str_replace('CREATE TABLE','CREATE TEMPORARY TABLE',$ddl) : $ddl);
@@ -28,6 +28,7 @@ $user = $db->query('SELECT u,d,total_data_used FROM user WHERE id=7')->fetch(PDO
 check(array_map('intval',$user)===[500,750,1250], 'profile 1 at 1x and profile 2 at 4x debit the same quota exactly');
 check((int)$db->query('SELECT bandwidth FROM servers WHERE id=25')->fetchColumn()===500, 'node bandwidth keeps unweighted bytes');
 check($db->query('SELECT rate FROM trafficlog ORDER BY rate')->fetchAll(PDO::FETCH_COLUMN)==[1,4], 'native traffic logs preserve the applied rates');
+check($db->query('SELECT payg_profile FROM trafficlog ORDER BY rate')->fetchAll(PDO::FETCH_COLUMN)==[1,2], 'distinct billing slots');
 check($db->query('SELECT servername FROM trafficlog ORDER BY rate')->fetchAll(PDO::FETCH_COLUMN)===['Port One','Port Two'], 'traffic logs preserve each profile port name');
 check(ProfileBilling::charge($db,$body)['duplicate'] && (int)$db->query('SELECT total_data_used FROM user')->fetchColumn()===1250, 'retry after lost HTTP acknowledgement never charges twice');
 $changed=$body;$changed['data'][0]['u']=101;
