@@ -1,7 +1,7 @@
 {
-    "version": "1.41.37",
+    "version": "1.41.38",
     "released": "2027-01-01",
-    "notes": "فعال‌سازی IPv6 از طریق خود نود، نمایش آدرس و مسیر پیش‌فرض و بازگردانی تنظیمات قبلی",
+    "notes": "غیرفعال‌سازی و فعال‌سازی مجدد IPv6 از قبل فعال روی سرور",
     "migrations": [
         "001_commission_log.php",
         "002_traffic_daily.php",
@@ -97,7 +97,7 @@
         "app/Patch/EmailAction.php": "a2033d1eafec3cceab8fe43cfab921b58a0b149d2dcb40fe9855ae3ee0fd2303",
         "app/Patch/Gemini.php": "1bca521ee19b9d766f0361518823cd0770aa1531b03653069d078aab43b81d3e",
         "app/Patch/Invoice.php": "f5975d82366a0157e0e04a1181aaa7cc2b43d86dee703e6db92b7974fd12d92b",
-        "app/Patch/NativeIPv6.php": "fe956a981419e2ae11940e6f1c8efac2c5a41a7184f665c50eff9e51c720993e",
+        "app/Patch/NativeIPv6.php": "0fd8fe184988227347267b4ff776429cd943c47b8f325996bd50ef71ad7c5a1e",
         "app/Patch/NodeApi.php": "f1f7777b86d3143e0900858f5fcb0e5dd20f2a305c7eac64e16642f517fe271c",
         "app/Patch/NodeKey.php": "ab67bacaa6f708d2d29ffef76f1c1c06b5fbd02668a36cf422ce95f983bf281f",
         "app/Patch/NodeOnline.php": "4d22096f1c11af61f1b160c11ed9004443ea55fc4848d0075baf6c6b441f267c",
@@ -185,7 +185,7 @@
         "view/admin/servers/adguard.tpl": "8338280555243c71170ef02d14699f89219f751d4fc6c45457911e8dc83f0004",
         "view/admin/servers/gemini.tpl": "fc1483bd30ab1dabf908abb9c07593c416314b5e409d3bc1ff853f3d8f7a8bea",
         "view/admin/servers/index.tpl": "52ba6630a95cbcf7948c1327dd1547e63bd12ff1218107d1d4713d5e62cf10b1",
-        "view/admin/servers/ipv6.tpl": "f64c13115a4f2e83e6fe0aea5852b90d1b9e6613d9d37100a2e80c1a0f1de6b9",
+        "view/admin/servers/ipv6.tpl": "1dc46609ab7e4dfe5964ddecd8922ecedce0593d92730a0bc19b5b1419823587",
         "view/admin/servers/profiledomains.tpl": "ed3af1ea4fca0ec2113aaa678ffd902af04c29ff6deae165e45fae741c9879a4",
         "view/admin/servers/profileonline.tpl": "321fdc23c64caaa7af09aa5d7a7b9b543163f0943b979c11a183b2d424be1b2f",
         "view/admin/servers/subinforows.tpl": "a742e9f62f73f87698bf05d8bf3d2f5f7bb69c630d68233cb3506a7a7389e601",

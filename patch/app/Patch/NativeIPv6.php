@@ -20,6 +20,7 @@ function native6Sync(string $node, $raw): ?array
             'address' => filter_var($raw['address'] ?? '', FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ?: '',
             'enabled' => !empty($raw['enabled']), 'route' => !empty($raw['route']),
             'managed' => !empty($raw['managed']), 'error' => substr((string)($raw['error'] ?? ''), 0, 16),
+            'toggle' => !empty($raw['toggle']), 'off' => !empty($raw['off']),
             'ack' => substr((string)($raw['ack'] ?? ''), 0, 24),
         ];
         $old = json_decode((string)setting('ipv6_state_'.$node), true) ?: [];
@@ -65,7 +66,10 @@ function native6Admin(): void
                 $op = $_POST['op'] ?? '';
                 if (!$live || $pending || !preg_match('/^[0-9a-f]{24}$/D', $s['host'] ?? '')
                     || ($_POST['host'] ?? '') !== $s['host']
-                    || !in_array($op,['enable','restore'],true)
+                    || !in_array($op,['enable','restore','disable','resume'],true)
+                    || (in_array($op,['disable','resume'],true) && empty($s['toggle']))
+                    || (($op==='resume') !== !empty($s['off']))
+                    || ($op==='disable' && empty($s['enabled']))
                     || ($op==='restore' && empty($s['managed']))) fail('وضعیت نود تغییر کرده است. دوباره بررسی کنید.');
                 putSetting('ipv6_cmd_'.$key,json_encode(['op'=>$op,'host'=>$s['host'],
                     'nonce'=>bin2hex(random_bytes(12)),'expires'=>time()+300]));
