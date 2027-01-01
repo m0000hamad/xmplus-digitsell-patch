@@ -1,3 +1,7 @@
+## Xray agent 1.5.18 - single listening port speed
+
+The native server speedlimit now controls aggregate Mbps in each direction on the local listening port. Zero removes policing. Ranges remain excluded. Split listeners ignore native speedlimit even when their own limits are zero. Speed-only edits update nftables without restarting Xray. Existing positive native values become effective on upgrade, including traffic sharing the listener with relays. No panel changes. 53 unit tests passed. Isolated Linux nftables test verified creation and removal. Live check pending.
+
 ## Xray agent 1.5.17 - VLESS relay compatibility
 
 Xray 26.12.31 rejected settings.vnext on the VLESS Gemini outbound. The agent now uses flat VLESS settings for this core and newer versions in both disk and live relay operations, retaining legacy formatting on earlier cores. If all nodes fail validation or loading, keep the disk config and retry on the next sync. Render honors file-mode certificate overrides. 52 agent tests passed. Deployed to S3 with verified backup. Both split ports listening, agent and core active. HTTPS to Gemini via the configured S5 outbound returned 200. No panel files changed.

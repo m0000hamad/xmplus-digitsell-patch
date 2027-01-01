@@ -15,6 +15,21 @@ class ProfileTests(unittest.TestCase):
         return {'id': 25, 'tag': 'n25', 'port': '443', 'profile_billing': {
             'enabled': True, 'ports': {'1': 443, '2': 8443}, 'revision': 'a' * 64}}
 
+    def test_single_listener_uses_native_limit_and_split_ignores_it(self):
+        spec = {"port": "8443", "speedlimit": 20, "network": "raw", "type": "vless"}
+        rules = m.port_speed_rules({73: spec})
+        self.assertEqual(len(rules), 2)
+        self.assertIn("tcp th dport 8443 limit rate over 2500000 bytes/second", rules[0])
+        self.assertIn("tcp th sport 8443 limit rate over 2500000 bytes/second", rules[1])
+        for value in (0, -1):
+            self.assertEqual(m.port_speed_rules({73: dict(spec, speedlimit=value)}), [])
+        self.assertEqual(m.port_speed_rules({73: dict(spec, port="8443-8445")}), [])
+        spec["profile_billing"] = self.spec()["profile_billing"]
+        self.assertEqual(m.port_speed_rules({73: spec}), [])
+        spec["profile_billing"]["speeds"] = {"1": 0, "2": 8}
+        self.assertEqual(len(m.port_speed_rules({73: spec})), 2)
+        self.assertIn("1000000 bytes/second", m.port_speed_rules({73: spec})[0])
+
     def test_speed_rules(self):
         spec = self.spec()
         self.assertEqual(m.port_speed_rules({25: spec}), [])

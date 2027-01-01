@@ -63,7 +63,7 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.17"
+VERSION = "1.5.18"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
 GEMINI_RELAY_USER = "gemini-egress-"
@@ -563,8 +563,8 @@ def node_warnings(spec):
         notes.append("allowInsecure is on: current Xray clients refuse links with it (the option was removed) - turn it off, the certificate is real")
     for pattern in spec.get("bad_rules") or []:
         notes.append("block rule %r skipped - not a valid regular expression" % pattern)
-    if spec["speedlimit"] and not spec.get("profile_billing"):
-        notes.append("speed limit %s Mbps is not applied (official Xray has no per-user speed limit)" % spec["speedlimit"])
+    if spec["speedlimit"] and not spec.get("profile_billing") and "-" in spec["port"]:
+        notes.append("aggregate speed limits require a single listening port or split profiles")
     if spec["security"] == "none" and spec["type"] in ("vless", "trojan") and spec["network"] not in ("ws", "xhttp", "grpc", "httpupgrade"):
         notes.append("%s without TLS or REALITY sends everything readable" % spec["type"])
     return notes
@@ -597,14 +597,18 @@ def port_speed_rules(specs):
     rules = []
     for _, spec in sorted(specs.items()):
         billing = spec.get("profile_billing") or {}
-        if not billing.get("enabled"):
+        if billing.get("enabled"):
+            # A zero or unset split cap never inherits the native node limit.
+            limits = [(int(billing["ports"][slot]), billing.get("speeds", {}).get(slot, 0))
+                      for slot in ("1", "2")]
+        elif spec.get("speedlimit", 0) > 0 and str(spec["port"]).isdigit():
+            limits = [(int(spec["port"]), spec["speedlimit"])]
+        else:
             continue
         proto = "udp" if spec.get("network") == "kcp" else "tcp"
         if spec.get("type") == "shadowsocks":
             proto = "{ tcp, udp }"
-        for slot in ("1", "2"):
-            speed = billing.get("speeds", {}).get(slot, 0)
-            port = int(billing["ports"][slot])
+        for port, speed in limits:
             if type(speed) is not int or not 0 <= speed <= 1000000 or not 1 <= port <= 65535:
                 raise ValueError("invalid port speed settings")
             if not speed:
@@ -2393,6 +2397,7 @@ class Agent:
         # Policing changes do not require restarting Xray.
         structural = copy.deepcopy(new_specs)
         for spec in structural.values():
+            spec.pop("speedlimit", None)
             (spec.get("profile_billing") or {}).pop("speeds", None)
         panel_fp = fingerprint({"specs": structural, "certs": {str(k): list(self.certs.get(k) or []) for k in new_specs},
                                 "exits": {str(k): v[0] for k, v in new_exits.items()},
@@ -2414,7 +2419,10 @@ class Agent:
         self.limits = new_limits
         for node_id, spec in self.specs.items():
             current = spec.get("profile_billing") or {}
-            desired = new_specs.get(node_id, {}).get("profile_billing") or {}
+            incoming = new_specs.get(node_id, {})
+            if not current and not incoming.get("profile_billing") and spec.get("port") == incoming.get("port"):
+                spec["speedlimit"] = incoming.get("speedlimit", 0)
+            desired = incoming.get("profile_billing") or {}
             if current and current.get("revision") == desired.get("revision"):
                 current["speeds"] = desired.get("speeds", {})
         try:
