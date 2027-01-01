@@ -1,4 +1,4 @@
-"""Admin-only bridge. No shell interpolation of browser inputs, no stored SSH credentials."""
+"""Admin-only SSH bridge. Private credentials are used in a temporary directory only."""
 import base64
 import hashlib
 import ipaddress
@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import socket
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,22 @@ import tempfile
 from digitsell import check, Invalid, LIMIT, MAGIC, KINDS
 
 PANEL_KEY = Path("/var/lib/digitsell-migration/ssh/id_ed25519")
+
+
+def private_key(path, text):
+    check(isinstance(text, str) and len(text) <= 16384 and "\0" not in text, "invalid private key")
+    text = text.replace("\r\n", "\n").strip() + "\n"
+    check(re.fullmatch(r"-----BEGIN ((?:OPENSSH |RSA |EC )?PRIVATE KEY)-----\n"
+                       r"[a-zA-Z0-9+/=\n]+-----END \1-----\n", text), "invalid private key")
+    path.write_text(text)
+    try:
+        key = subprocess.check_output(["ssh-keygen", "-y", "-P", "", "-f", str(path)],
+                                      stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5).split()
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        raise Invalid("invalid private key")
+    check(len(key) >= 2 and key[0] in (b"ssh-ed25519", b"ssh-rsa", b"ecdsa-sha2-nistp256",
+                                      b"ecdsa-sha2-nistp384", b"ecdsa-sha2-nistp521"), "invalid private key")
+    return b" ".join(key[:2]).decode("ascii")
 
 
 def panel_public_key():
@@ -35,13 +52,37 @@ def host(info):
 
 def lookup(info):
     ip, port = host(info)
-    result = subprocess.run(["ssh-keyscan", "-T", "12", "-p", port, "-t", "ed25519", ip],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=18)
-    check(result.returncode == 0 and result.stdout, "SSH unavailable or missing Ed25519 host key")
-    line = result.stdout.decode("ascii").strip()
-    name, kind, value = line.split()
-    check(name == (ip if port == "22" else "[" + ip + "]:" + port) and kind == "ssh-ed25519", "invalid host key")
-    digest = hashlib.sha256(base64.b64decode(value, validate=True)).digest()
+    try:
+        result = subprocess.run(["ssh-keyscan", "-T", "9", "-p", port, "-t", "ed25519", ip],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=13)
+    except subprocess.TimeoutExpired:
+        raise Invalid("SSH handshake timeout")
+    except OSError:
+        raise Invalid("SSH tools unavailable")
+    # OpenSSH can emit banner comments on stdout. Never put them into known_hosts.
+    rows = [r.split() for r in result.stdout.splitlines() if r.strip() and not r.lstrip().startswith(b"#")]
+    if result.returncode or not rows:
+        try:
+            with socket.create_connection((ip, int(port)), timeout=4):
+                pass
+        except (socket.timeout, TimeoutError):
+            raise Invalid("SSH port timeout")
+        except ConnectionRefusedError:
+            raise Invalid("SSH port refused")
+        except OSError:
+            raise Invalid("SSH network unreachable")
+        raise Invalid("SSH host key unavailable")
+    check(len(rows) == 1 and len(rows[0]) == 3, "invalid host key")
+    name = ip if port == "22" else "[" + ip + "]:" + port
+    addr, kind, encoded = rows[0]
+    check(addr == name.encode() and kind == b"ssh-ed25519", "invalid host key")
+    try:
+        blob = base64.b64decode(encoded, validate=True)
+    except ValueError:
+        raise Invalid("invalid host key")
+    check(len(blob) == 51 and blob.startswith(b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20"), "invalid host key")
+    line = name + " ssh-ed25519 " + encoded.decode("ascii")
+    digest = hashlib.sha256(blob).digest()
     return line, "SHA256:" + base64.b64encode(digest).decode().rstrip("=")
 
 
@@ -59,8 +100,10 @@ def connect(info, action, request, src=None, output=None):
         if info["method"] == "panel":
             panel_public_key()
             secret = PANEL_KEY
+        elif info["method"] == "key":
+            private_key(secret, info["secret"])
         else:
-            check(info["method"] in ("password", "key") and info["secret"] and "\0" not in info["secret"], "SSH credential required")
+            check(info["method"] == "password" and info["secret"] and "\0" not in info["secret"], "SSH credential required")
             secret.write_text(info["secret"].rstrip("\r\n") + "\n")
         env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
         cmd = ["ssh", "-F", "/dev/null", "-T", "-p", port, "-o", "ConnectTimeout=12",
@@ -120,6 +163,9 @@ def main():
     os.umask(0o077)
     payload = json.loads(sys.stdin.buffer.readline(65537))
     action = payload["action"]
+    if action == "keySave":
+        with tempfile.TemporaryDirectory() as d:
+            return private_key(Path(d) / "key", payload.get("secret"))
     if action == "publickey":
         return panel_public_key()
     if action == "fingerprint":

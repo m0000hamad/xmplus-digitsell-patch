@@ -16,7 +16,7 @@
 </div>
 <p class="small mt-3">همه نودهای دیجیتسل روی این ماشین با هم منتقل می‌شوند. مبدأ تغییر نمی‌کند. برای مقصد از سرور خالی Debian یا Ubuntu با Python 3 و OpenSSL استفاده کنید.</p>
 <form autocomplete="off">
-<details class="mb-3"><summary>کلید عمومی اختصاصی پنل برای اتصال SSH</summary>
+<details class="mb-3"><summary>گزینهٔ اختیاری برای نصب کلید عمومی پنل روی سرور</summary>
 <p class="small mt-2">افزودن این کلید به authorized_keys به مدیران پنل امکان بکاپ و انتقال با آن حساب را می‌دهد. فقط روی سرورهای مورد اعتماد استفاده کنید. کلید خصوصی پنل در سرور پنل می‌ماند.</p>
 <button type="button" class="btn btn-sm btn-outline-primary" id="dsGetPublic">نمایش کلید عمومی پنل</button>
 <textarea class="form-control mt-2" dir="ltr" rows="3" readonly hidden id="dsPublic" aria-label="کلید عمومی پنل"></textarea>
@@ -74,6 +74,24 @@ const box=document.getElementById('dsMove'), form=box.querySelector('form'), out
 const field=n=>form.elements.namedItem(n), byId=id=>document.getElementById(id);
 let node, busy=false, timer, signature;
 const sides=['source','target'];
+let keys=[];
+function fillKeys(){
+ for(const side of sides){
+   const select=field(side+'saved'), previous=select.value;
+   select.replaceChildren(new Option('کلید را انتخاب کنید',''));
+   for(const key of keys)select.add(new Option(key.label,key.id));
+   if(keys.some(k=>k.id===previous))select.value=previous;
+   select.onchange();
+ }
+}
+async function readKey(side){
+ const f=k=>field(side+k);
+ const file=f('key').files[0];
+ if(f('method').value==='key'&&file?.size>16384)throw Error('فایل کلید بزرگ است.');
+ const text=(f('method').value==='key'?await file?.text():f('paste').value)?.trim();
+ if(!text||!/^-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/.test(text))throw Error('کلید خصوصی را با خط BEGIN و END وارد کنید.');
+ return text;
+}
 for(const side of sides){
  const group=document.createElement('fieldset');
  group.id='ds-'+side;
@@ -81,11 +99,17 @@ for(const side of sides){
  '<div class="row"><label class="col-6">IP<input class="form-control" name="'+side+'ip" required></label>'+
  '<label class="col-3">پورت<input class="form-control" type="number" min="1" max="65535" value="22" name="'+side+'port" required></label>'+
  '<label class="col-3">کاربر<input class="form-control" value="root" name="'+side+'user" required></label></div>'+
- '<select aria-label="روش ورود" class="form-select" name="'+side+'method"><option value="password">رمز SSH</option><option value="panel">کلید اختصاصی پنل</option><option value="key">فایل کلید خصوصی بدون رمز</option><option value="paste">چسباندن کلید خصوصی بدون رمز</option></select>'+
+ '<label>روش ورود به سرور<select class="form-select" name="'+side+'method"><option value="paste">کلید خصوصی SSH (متن)</option><option value="key">کلید خصوصی SSH (فایل)</option><option value="saved">کلیدهای ذخیره‌شده من</option><option value="password">رمز SSH</option><option value="panel">کلید اختصاصی پنل</option></select></label>'+
  '<input class="form-control mt-2" placeholder="رمز ورود به سرور" aria-label="رمز SSH" type="password" autocomplete="new-password" name="'+side+'secret">'+
  '<input class="form-control mt-2" aria-label="فایل کلید" type="file" name="'+side+'key" hidden>'+
- '<textarea class="form-control mt-2" name="'+side+'paste" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false" rows="4" hidden></textarea>'+
- '<button type="button" class="btn btn-sm btn-outline-primary mt-2">تست اتصال SSH</button>'+
+ '<textarea class="form-control mt-2" name="'+side+'paste" aria-label="متن کلید خصوصی" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false" autocapitalize="off" rows="4" hidden></textarea>'+
+ '<div class="my-2" data-add hidden><small>کلید بدون گذرواژه را وارد کنید. برای استفادهٔ مجدد، نامی انتخاب و کلید را ذخیره کنید.</small>'+
+ '<div class="d-flex gap-2 my-2"><input class="form-control" dir="auto" placeholder="نام کلید (اختیاری برای ورود)" name="'+side+'label" maxlength="60">'+
+ '<button type="button" class="btn btn-outline-primary text-nowrap" data-save>ذخیره کلید خصوصی</button></div></div>'+
+ '<div data-saved hidden><select class="form-select mt-2" aria-label="انتخاب کلید ذخیره‌شده" name="'+side+'saved"></select>'+
+ '<div data-public hidden><label>کلید عمومی متناظر برای authorized_keys سرور<textarea class="form-control" name="'+side+'public" rows="2" readonly></textarea></label>'+
+ '<button type="button" class="btn btn-outline-danger btn-sm" data-delete>حذف کلید از پنل</button></div></div>'+
+ '<button type="button" data-test class="btn btn-sm btn-outline-primary mt-2">تست اتصال SSH</button>'+
  '<span class="small mx-2" role="status"></span>';
  byId('dsHosts').appendChild(group);
  const f=k=>field(side+k);
@@ -93,12 +117,37 @@ for(const side of sides){
  group.oninput=()=>{status.textContent='';};
  f('method').onchange=()=>{
    status.textContent='';
+   group.querySelector('[data-add]').hidden=!['paste','key'].includes(f('method').value);
+   group.querySelector('[data-saved]').hidden=f('method').value!=='saved';
    for(const k of ['secret','key','paste']){
      f(k).hidden=f('method').value!==(k==='secret'?'password':k);
      f(k).value='';
    }
  };
- group.querySelector('button').onclick=()=>task(async()=>{
+ f('saved').onchange=()=>{
+   const item=keys.find(k=>k.id===f('saved').value);
+   group.querySelector('[data-public]').hidden=!item;
+   f('public').value=item?.public||'';
+   status.textContent='';
+ };
+ group.querySelector('[data-save]').onclick=()=>task(async()=>{
+   const label=f('label').value.trim(), secret=await readKey(side);
+   if(!label)throw Error('برای ذخیره، نام کلید را وارد کنید.');
+   const item=await api({action:'keySave',label,secret});
+   if(!keys.some(k=>k.id===item.id))keys.push(item);
+   fillKeys();
+   f('method').value='saved';f('method').onchange();
+   f('label').value='';f('saved').value=item.id;f('saved').onchange();
+   status.textContent='کلید ذخیره و انتخاب شد.';out.textContent='';
+ });
+ group.querySelector('[data-delete]').onclick=()=>task(async()=>{
+   const keyId=f('saved').value;
+   if(!keyId||!confirm('این کلید از پنل حذف شود؟ کلید عمومی روی سرورها باقی می‌ماند.')){out.textContent='';return;}
+   await api({action:'keyDelete',keyId});
+   keys=keys.filter(k=>k.id!==keyId);fillKeys();
+   out.textContent='کلید از پنل حذف شد.';
+ });
+ group.querySelector('[data-test]').onclick=()=>task(async()=>{
    status.textContent='در حال بررسی…';
    try{
      await api({action:'test',host:await connection(side)});
@@ -112,9 +161,10 @@ async function connection(side){
  const ip=f('ip').value.trim(), port=String(Number(f('port').value)), user=f('user').value.trim();
  const method=f('method').value;
  if(!ip||!f('port').checkValidity()||!user)throw Error('آدرس، پورت و کاربر '+label+' را بررسی کنید.');
- const secret=method==='key'?await f('key').files[0]?.text():method==='paste'?f('paste').value.trim():f('secret').value;
- if(method!=='panel'&&!secret)throw Error('رمز یا کلید SSH '+label+' را وارد کنید.');
- if(['paste','key'].includes(method)&&!/^-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/.test(secret.trim()))throw Error('کلید خصوصی را با خط BEGIN و END وارد کنید.');
+ const secret=['key','paste'].includes(method)?await readKey(side):method==='password'?f('secret').value:undefined;
+ const keyId=method==='saved'?f('saved').value:undefined;
+ if(method==='saved'&&!keyId)throw Error('ابتدا یک کلید خصوصی ذخیره و انتخاب کنید.');
+ if(method==='password'&&!secret)throw Error('رمز SSH '+label+' را وارد کنید.');
  const address=ip+':'+port, key='dsMove.host.'+address;
  out.textContent='در حال بررسی هویت '+label+'…';
  const fingerprint=await api({action:'fingerprint',host:{ip,port}});
@@ -126,7 +176,7 @@ async function connection(side){
  }else if(!saved&&!confirm('اولین اتصال به '+label+' را تأیید می‌کنید؟\n'+user+'@'+address+'\nبرای اطمینان، شناسه زیر را با کنسول دیتاسنتر مقایسه کنید.\n'+fingerprint))
    throw Error('اتصال لغو شد.');
  if(saved!==fingerprint)localStorage.setItem(key,fingerprint);
- return {ip,port,user,method:method==='paste'?'key':method,secret,fingerprint};
+ return {ip,port,user,method:method==='paste'?'key':method,keyId,secret,fingerprint};
 }
 function describe(nodes){
  return Object.entries(nodes).map(([k,v])=>k+' • '+v.join(', ')).join('\n');
@@ -194,6 +244,11 @@ async function api(payload,file){
  const result=await response.json();
  if(!result.ok){
    const errors={
+   'SSH storage unavailable':'ذخیره‌سازی کلید روی پنل در دسترس نیست. ورود مستقیم همچنان ممکن است.',
+   'invalid private key':'فایل یا متن کلید خصوصی معتبر و بدون گذرواژه لازم است.',
+   'SSH key name required':'نام کوتاهی برای کلید وارد کنید.',
+   'SSH key name taken':'این نام قبلاً استفاده شده است.',
+   'SSH key missing':'کلید انتخابی پیدا نشد. پنجره را دوباره باز کنید.',
    'SSH fingerprint changed':'هویت سرور هنگام اتصال تغییر کرد. اتصال متوقف شد.',
    'public SSH address required':'آدرس IPv4 عمومی و پورت SSH را وارد کنید.',
    'check SSH details and prerequisites':'آدرس IPv4 و تنظیمات SSH را بررسی کنید.',
@@ -206,7 +261,13 @@ async function api(payload,file){
    'SSH authentication failed':'ورود رد شد. نام کاربر، رمز یا کلید و مجاز بودن روش ورود را بررسی کنید.',
    'SSH privileges required':'از root یا کاربری با sudo بدون رمز استفاده کنید.',
    'Python required':'روی سرور Python 3 نصب کنید.',
-   'SSH unavailable or missing Ed25519 host key':'پنل به پورت SSH دسترسی ندارد یا کلید میزبان Ed25519 ارائه نشد. IP، پورت و فایروال را بررسی کنید.',
+   'SSH port timeout':'پورت SSH از سمت پنل پاسخ نداد. هنوز رمز یا کلید آزمایش نشده است. پورت و دسترسی IP پنل را بررسی کنید.',
+   'SSH port refused':'اتصال رد شد. پورت و فعال بودن سرویس SSH را بررسی کنید.',
+   'SSH network unreachable':'از پنل به این آدرس مسیر شبکه در دسترس نیست.',
+   'SSH host key unavailable':'پورت باز است ولی شناسه Ed25519 میزبان دریافت نشد. سرویس SSH روی این پورت را بررسی کنید.',
+   'SSH handshake timeout':'زمان دریافت شناسه SSH به پایان رسید. ورود انجام نشد.',
+   'SSH tools unavailable':'ابزار SSH روی پنل قابل اجرا نیست.',
+   'invalid host key':'پاسخ هویت میزبان معتبر نیست. اتصال متوقف شد.',
    'panel SSH key unavailable':'کلید اختصاصی هنوز روی میزبان پنل نصب نشده است.',
    'SSH or remote operation failed':'ورود SSH یا اجرای دستور روی سرور ناموفق بود. روش ورود و دسترسی root را بررسی کنید.'};
    throw Error(errors[result.error]||result.error);
@@ -322,6 +383,15 @@ function decorate(){
      byId('dsMoveTitle').textContent='بکاپ و انتقال • '+node.kind+' #'+node.id;
      for(const op of ['progress','parallel'])field('op').querySelector('[value="'+op+'"]').disabled=node.kind==='wireguard';
      form.reset();sides.forEach(s=>field(s+'method').onchange());display();box.showModal();
+     keys=[];fillKeys();
+     task(async()=>{
+       keys=await api({action:'keyList'});fillKeys();
+       if(keys.length)for(const s of sides){
+         field(s+'method').value='saved';field(s+'method').onchange();
+         if(keys.length===1){field(s+'saved').value=keys[0].id;field(s+'saved').onchange();}
+       }
+       out.textContent='';
+     });
    };
    (control?control.parentElement:row.lastElementChild).appendChild(btn);
  });

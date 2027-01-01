@@ -564,7 +564,7 @@ if (strpos($action, 'c2c.') === 0) {
     fail('unknown card-to-card action');
 }
 
-requireAdmin();
+$patchAdminId = requireAdmin();
 
 if ($action === 'migration.notices') {
     session_write_close();

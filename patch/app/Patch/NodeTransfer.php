@@ -6,6 +6,24 @@ $body = $_POST['request'] ?? '';
 if (!is_string($body) || strlen($body) > 60000) fail('invalid request size');
 $request = json_decode($body, true);
 if (!is_array($request)) fail('invalid request');
+require_once ROOT . '/app/Patch/TransferKeys.php';
+$action = $request['action'] ?? '';
+$vault = null;
+if (in_array($action, ['keyList', 'keySave', 'keyDelete'], true)) {
+    $vault = new TransferKeys($patchAdminId);
+    if ($action === 'keyList') done(['result' => $vault->all()]);
+    if ($action === 'keyDelete') {
+        $vault->remove($request['keyId'] ?? '');
+        done(['result' => true]);
+    }
+    if (!is_string($request['secret'] ?? null) || strlen($request['secret']) > 16384) fail('invalid private key');
+    $request['secret'] = trim(str_replace("\r\n", "\n", $request['secret'])) . "\n";
+}
+foreach (['source', 'target', 'host'] as $side) {
+    if (($request[$side]['method'] ?? '') !== 'saved') continue;
+    if (!$vault) $vault = new TransferKeys($patchAdminId);
+    $vault->useKey($request[$side]);
+}
 $upload = null;
 if (($request['action'] ?? '') === 'stage') {
     $file = $_FILES['archive'] ?? [];
@@ -47,4 +65,7 @@ fclose($pipes[1]);
 $status = proc_close($proc);
 if ($status !== 0 || !is_array($data)) fail('migration bridge unavailable');
 if (empty($data['ok'])) fail($data['error'] ?? 'operation failed');
+if ($action === 'keySave') {
+    done(['result' => $vault->save($request['label'] ?? '', $data['result'], $request['secret'])]);
+}
 done(['result' => $data['result']]);

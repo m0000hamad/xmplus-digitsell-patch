@@ -1,6 +1,12 @@
+## Panel 1.41.36 - Per-admin SSH keys and host detection
+
+Admins can explicitly save an unencrypted OpenSSH private key by name and select it independently on each side. The SSH bridge validates it with ssh-keygen, exposes only the public key and uses temporary files for login. PHP stores authenticated ciphertext bound to the authenticated admin ID. Provision config/ssh-vault outside public as root with PHP group 0750, an independent random 32-byte master file root with PHP group 0640 and keys/ owned by PHP 0700. Requires PHP sodium. Keep the master out of source control and secure its backup separately. The existing server-managed identity is untouched. Direct upload, paste and password remain available without provisioning.
+
+OpenSSH banner comments on stdout no longer prevent a valid Ed25519 host key being read. Strict host checks remain. Timeout, refusal and missing key now report separately. Synthetic host parsing, Chrome transfer UI, isolated PHP storage and migration tests passed. Publication and live verification pending at packaging.
+
 ## Panel 1.41.35 - SSH transfer form
 
-First use pins the Ed25519 fingerprint per browser origin and IPv4/port after confirmation. Changed keys require the exact new fingerprint from a trusted console. Connection test runs a fixed remote Python effective UID check. Direct transfer generates a recovery password that the operator must save before closing the dialog. Activation remains explicit. Verified with node tools/node-transfer-ui-test.cjs (Chrome, mocked API), synthetic Python transfer tests and a mocked SSH command check. Publication and installation pending at packaging.
+First use pins the Ed25519 fingerprint per browser origin and IPv4/port after confirmation. Changed keys require the exact new fingerprint from a trusted console. Connection test runs a fixed remote Python effective UID check. Direct transfer generates a recovery password that the operator must save before closing the dialog. Activation remains explicit. Verified with node tools/node-transfer-ui-test.cjs (Chrome, mocked API), synthetic Python transfer tests and a mocked SSH command check. Published b363ba2 on main. Immutable manifest and all 249 installed hashes verified. Authenticated installed/latest both 1.41.35. Login and /admin/servers returned 200 with the new transfer UI present. No customer migration performed.
 
 ## Panel 1.41.34 - reservation payments and promotion notices
 
