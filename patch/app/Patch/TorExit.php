@@ -79,6 +79,8 @@ function torexitSync(): void
         'INSERT INTO torexit_node (server_id, report_json, seen_at) VALUES (?, ?, ?)
          ON DUPLICATE KEY UPDATE report_json = VALUES(report_json), seen_at = VALUES(seen_at)');
 
+    require_once __DIR__ . '/NativeIPv6.php';
+    $ipv6 = new stdClass();
     $ids = [];
     foreach ($body['nodes'] as $id => $report) {
         $id = (int) $id;
@@ -100,6 +102,9 @@ function torexitSync(): void
             if (empty($watch['approved']) || $now-($watch['old']['at']??0)<90) continue;
         }
         $save->execute([$id, $json, $now]);
+        if (!$transition && isset($report['ipv6'])) {
+            $ipv6->{(string)$id} = native6Sync('xray-'.$id, $report['ipv6']);
+        }
         if (is_array($report['adguard'] ?? null)) {
             $ag = $report['adguard'];
             putSetting('adguard_report_' . $id, json_encode([
@@ -139,7 +144,7 @@ function torexitSync(): void
     $adguardWanted = new stdClass();
     foreach ($ids as $id) $adguardWanted->{(string) $id} = adguardEnabled($id);
     [$geminiWanted, $geminiRoutes] = geminiSyncRoutes($ids);
-    done(['nodes' => $wanted, 'warp' => $warpWanted, 'adguard' => $adguardWanted,
+    done(['ipv6' => $ipv6, 'nodes' => $wanted, 'warp' => $warpWanted, 'adguard' => $adguardWanted,
         'gemini' => $geminiWanted, 'geminiRoutes' => $geminiRoutes, 'now' => $now]);
 }
 

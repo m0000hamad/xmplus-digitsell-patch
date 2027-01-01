@@ -565,6 +565,10 @@ if (strpos($action, 'c2c.') === 0) {
 }
 
 $patchAdminId = requireAdmin();
+if ($action === 'ipv6.admin') {
+    require_once ROOT . '/app/Patch/NativeIPv6.php';
+    native6Admin();
+}
 
 if ($action === 'migration.notices') {
     session_write_close();

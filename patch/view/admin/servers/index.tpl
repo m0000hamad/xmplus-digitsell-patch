@@ -71,6 +71,7 @@
 			<div class="col-12">
 				{* exit location (country) per Xray server, carried out by the node's agent through tor-geo *}
 				{include file='admin/settings/torexitsettings.tpl'}
+                {include file='admin/servers/ipv6.tpl'}
                 {include file='admin/servers/warp.tpl'}
                 {include file='admin/servers/adguard.tpl'}
                 {include file='admin/servers/gemini.tpl'}

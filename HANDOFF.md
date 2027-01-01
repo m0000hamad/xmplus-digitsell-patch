@@ -1,8 +1,12 @@
+## Panel 1.41.37 - Native IPv6 via agent sync
+
+Xray 1.5.14, OpenVPN 1.6.1 and WireGuard 1.2.1 include an optional IPv6 worker. The server page offers the pinned 931fe46 agent update for active systemd installs. It backs up and restarts the running agents. No automatic remote upgrades. The panel queues an explicit five-minute command bound to the reporting boot and interface. The worker changes only the primary IPv4 uplink's IPv6 sysctls for SLAAC. The override in /etc/sysctl.d/99-zz-digitsell-ipv6.conf preserves previous values for restore. Shared machine settings affect all co-located nodes. No address allocation, static provisioning, firewall or subscription changes. Public address and default route indicators do not assert connectivity. Synthetic state, browser and WARP checks passed. Publication and live verification pending at packaging.
+
 ## Panel 1.41.36 - Per-admin SSH keys and host detection
 
 Admins can explicitly save an unencrypted OpenSSH private key by name and select it independently on each side. The SSH bridge validates it with ssh-keygen, exposes only the public key and uses temporary files for login. PHP stores authenticated ciphertext bound to the authenticated admin ID. Provision config/ssh-vault outside public as root with PHP group 0750, an independent random 32-byte master file root with PHP group 0640 and keys/ owned by PHP 0700. Requires PHP sodium. Keep the master out of source control and secure its backup separately. The existing server-managed identity is untouched. Direct upload, paste and password remain available without provisioning.
 
-OpenSSH banner comments on stdout no longer prevent a valid Ed25519 host key being read. Strict host checks remain. Timeout, refusal and missing key now report separately. Synthetic host parsing, Chrome transfer UI, isolated PHP storage and migration tests passed. Publication and live verification pending at packaging.
+OpenSSH banner comments on stdout no longer prevent a valid Ed25519 host key being read. Strict host checks remain. Timeout, refusal and missing key now report separately. Synthetic host parsing, Chrome transfer UI, isolated PHP storage and migration tests passed. Published 990505e on main. Immutable manifest and all 250 live hashes matched. Authenticated installed/latest 1.41.36. Login and server list returned 200. Live temporary key save, matching public key, list and delete verified with no residual identity. Host lookup succeeded against the panel itself. The test target responded to the laptop but TCP timed out from the panel before authentication.
 
 ## Panel 1.41.35 - SSH transfer form
 

@@ -274,7 +274,9 @@ function geminiVpnHeartbeat(string $kind, int $nodeId, array $body): void
             $peer = geminiReadyPeer(geminiVpnToken($kind, $nodeId), $preference['key'], $targetNode);
         }
     }
-    done(['gemini' => [
+    require_once __DIR__ . '/NativeIPv6.php';
+    $ipv6 = native6Sync($kind.'-'.$nodeId, $body['ipv6'] ?? null);
+    done(['ipv6' => $ipv6, 'gemini' => [
         'enabled' => $enabled,
         'target' => $target,
         'direct' => $enabled && !$target,
