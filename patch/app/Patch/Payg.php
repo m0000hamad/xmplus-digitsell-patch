@@ -826,6 +826,18 @@ function paygAdminSave(): void
     requireAdmin();
     requireToken();
 
+    if (isset($_POST['sub_origin']) || isset($_POST['sub_origin_ip'])) {
+        require_once __DIR__ . '/SubscriptionOrigin.php';
+        $oldOrigin = (string) setting('sub_origin', '');
+        $oldIp = (string) setting('sub_origin_ip', '127.0.0.1');
+        $origin = rtrim(trim((string) ($_POST['sub_origin'] ?? $oldOrigin)), '/');
+        $ip = trim((string) ($_POST['sub_origin_ip'] ?? $oldIp));
+        if ($origin !== $oldOrigin || $ip !== $oldIp) {
+            $error = \App\Patch\SubscriptionOrigin::validate($origin, $ip);
+            if ($error !== null) fail($error);
+        }
+    }
+
     $numbers = [
         'payg_min_charge'    => [0, PAYG_MAX_CHARGE],
         'payg_charge_step'   => [1, PAYG_MAX_CHARGE],
@@ -879,22 +891,8 @@ function paygAdminSave(): void
         putSetting('payg_allowed_groups', (string) json_encode($allowedGroups));
     }
 
-    // where SubInfo.php fetches the panel's own /link/ from
-    if (isset($_POST['sub_origin'])) {
-        $origin = rtrim(trim((string) $_POST['sub_origin']), '/');
-        if ($origin !== '' && !preg_match('~^https?://[A-Za-z0-9.-]+(:\d+)?$~', $origin)) {
-            fail('the panel address must look like https://my.example.com');
-        }
-        putSetting('sub_origin', $origin);
-    }
-
-    if (isset($_POST['sub_origin_ip'])) {
-        $ip = trim((string) $_POST['sub_origin_ip']);
-        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) === false) {
-            fail('the origin IP is not an IP address');
-        }
-        putSetting('sub_origin_ip', $ip);
-    }
+    if (isset($_POST['sub_origin'])) putSetting('sub_origin', $origin);
+    if (isset($_POST['sub_origin_ip'])) putSetting('sub_origin_ip', $ip);
 
     foreach (['payg_enabled', 'payg_outage_free', 'payg_show_toman', 'payg_banner', 'commission_wallet_enabled',
               'sub_info_enabled'] as $name) {

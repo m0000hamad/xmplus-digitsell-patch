@@ -1,3 +1,7 @@
+## Panel 1.41.40 - Verify pinned subscription TLS before saving
+
+Git-only release to main by owner request. Live panel deliberately left on 1.41.39. No migration. For multiple public domains configure one HTTPS origin whose certificate matches at the pinned IP. Changing either setting checks TLS before writes, without sending HTTP. Blank origin, unpinned DNS, HTTP and unchanged pairs skip this check. Existing installs must correct stale settings manually if certificates rotate. Custom HTTPS ports and IPv6 pinning share one resolver. Local TLS fixture, PAYG, profile, combined and info-row tests passed.
+
 ## Panel 1.41.39 - Independent PAYG prices for split links
 
 Enabled two-port profiles display both configured names, ports and multipliers. Slot 1 retains its native rate. Slot 2 uses ledger and rate key 1000000 + node ID, inheriting slot 1 unless explicitly priced (including zero). Existing logs remain on the native key. Migration 049 adds a slot to trafficlog so future reports remain distinguishable after renames or equal multipliers. PAYG uses already weighted bytes. No customer settings changed. SQLite profile billing and PAYG grouping tests passed. Published 3c141f9 to main and verified immutable manifest and all 252 hashes. Authenticated panel updater installed 1.41.39, installed/latest match. Reloaded live PAYG table shows S2, S3 and S4 tunnel rows. No live debit test.

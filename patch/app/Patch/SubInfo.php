@@ -209,7 +209,9 @@ function subinfoFetch(string $url): ?array
         ];
 
         if ($pinned && $host !== '' && strpos($url, 'https://') === 0) {
-            $options[CURLOPT_RESOLVE] = [$host . ':443:' . $pin];
+            require_once __DIR__ . '/SubscriptionOrigin.php';
+            $options[CURLOPT_PROXY] = '';
+            $options[CURLOPT_RESOLVE] = [\App\Patch\SubscriptionOrigin::resolve($url, $pin)];
         }
 
         curl_setopt_array($handle, $options);
