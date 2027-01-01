@@ -491,7 +491,7 @@ echo | openssl s_client -connect 127.0.0.1:PORT -servername دامنه 2>/dev/nu
 </ul>
 <h2 dir="rtl">محدودیت‌ها</h2>
 <ul dir="rtl">
-<li>محدودیت سرعت پنل (speedlimit) اعمال نمی‌شود؛ <code>check</code> برای نودی که دارد هشدار می‌دهد.</li>
+<li>از نسخهٔ ۱.۵.۱۶ در حالت دوپورت، سقف سرعت مجموع کاربران هر پورت در هر جهت جداست. صفر یعنی نامحدود. نصب و آپدیت با <code>dxray update</code> در صورت نبودن <code>nft</code> بستهٔ <code>nftables</code> را خودکار نصب می‌کند. محدودیت سرعت هر کاربر پشتیبانی نمی‌شود.</li>
 <li>mKCP با <code>seed</code> / <code>header</code>: Xray جدید این‌ها را به finalmask برده؛ کلاینت‌هایی که seed دارند وصل
   نمی‌شوند.</li>
 <li>HTTP/2 و QUIC به‌عنوان transport از Xray حذف شده‌اند؛ <code>check</code> این را می‌گوید و نود بالا

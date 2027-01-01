@@ -153,18 +153,23 @@ done
 # ---------------------------------------------------------------- packages
 
 say "installing packages"
+# The agent manages its own table. Do not start or reload the system firewall.
+export PATH="$PATH:/usr/sbin:/sbin"
 if command -v apt-get >/dev/null; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq >/dev/null || true
     apt-get install -y -qq curl unzip tar openssl python3 python3-yaml ca-certificates iproute2 >/dev/null
+    command -v nft >/dev/null || apt-get install -y -qq nftables >/dev/null || die "failed to install nftables"
     if [ -n "$FROM" ]; then apt-get install -y -qq python3-yaml >/dev/null || true; fi
 elif command -v dnf >/dev/null || command -v yum >/dev/null; then
     PM=$(command -v dnf || command -v yum)
     "$PM" install -y -q curl unzip tar openssl python3 python3-pyyaml ca-certificates iproute >/dev/null
+    command -v nft >/dev/null || "$PM" install -y -q nftables >/dev/null || die "failed to install nftables"
     if [ -n "$FROM" ]; then "$PM" install -y -q python3-pyyaml >/dev/null || true; fi
 else
-    die "no apt, dnf or yum here; install curl unzip tar openssl python3 by hand and run again"
+    die "no apt, dnf or yum here; install curl unzip tar openssl python3 nftables by hand and run again"
 fi
+command -v nft >/dev/null || die "nft is missing after installing nftables"
 command -v python3 >/dev/null || die "python3 is missing"
 command -v systemctl >/dev/null || die "systemd is needed"
 

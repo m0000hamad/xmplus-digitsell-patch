@@ -500,7 +500,7 @@ does not point to this server's IP (or to a CDN with the right origin). `dxray d
 
 ## Limitations
 
-- The panel's speed limit is not applied; `check` warns for a node that has one.
+- Split profiles support aggregate Mbps caps per port and direction since agent 1.5.16. Zero means unlimited. Installation and `dxray update` install nftables automatically if nft is missing. The installer does not reload the host firewall. Native per-user speed limits remain unsupported.
 - mKCP with `seed` / `header`: new Xray moved these to finalmask; clients that have a seed
   cannot connect.
 - HTTP/2 and QUIC transports were removed from Xray; `check` says so and the node does not come
