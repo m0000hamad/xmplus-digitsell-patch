@@ -49,7 +49,7 @@ import gemini_dns
 import ipv6_control
 import gemini_relay
 
-VERSION = "1.6.1"
+VERSION = "1.6.2"
 
 DEFAULT_CONFIG = "/etc/digitsell-ovpn/agent.json"
 AUTH_CACHE_SECONDS = 6 * 3600
@@ -694,7 +694,7 @@ class Agent:
         except Exception as error:
             log("gemini sync failed:", error)
             return
-        ipv6_control.apply(answer.get("ipv6"))
+        ipv6_control.apply(answer.get("ipv6"), self.config["panel"])
         payload = answer.get("gemini") or {}
         desired = payload.get("enabled") is True
         target = int(payload.get("target") or 0) if desired else 0

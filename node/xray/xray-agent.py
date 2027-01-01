@@ -63,7 +63,7 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.14"
+VERSION = "1.5.15"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
 GEMINI_RELAY_USER = "gemini-egress-"
@@ -2031,7 +2031,7 @@ class Agent:
                 continue
             if isinstance(answer.get("ipv6"), dict):
                 for node_id in ids:
-                    ipv6_control.apply(answer["ipv6"].get(str(node_id)))
+                    ipv6_control.apply(answer["ipv6"].get(str(node_id)), self.panels[node_id].base)
             if isinstance(answer.get("adguard"), dict):
                 for node_id in ids:
                     value = answer["adguard"].get(str(node_id))
