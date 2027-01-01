@@ -1,6 +1,6 @@
 ## Xray agent 1.5.18 - single listening port speed
 
-The native server speedlimit now controls aggregate Mbps in each direction on the local listening port. Zero removes policing. Ranges remain excluded. Split listeners ignore native speedlimit even when their own limits are zero. Speed-only edits update nftables without restarting Xray. Existing positive native values become effective on upgrade, including traffic sharing the listener with relays. No panel changes. 53 unit tests passed. Isolated Linux nftables test verified creation and removal. Live check pending.
+The native server speedlimit now controls aggregate Mbps in each direction on the local listening port. Zero removes policing. Ranges remain excluded. Split listeners ignore native speedlimit even when their own limits are zero. Speed-only edits update nftables without restarting Xray. Existing positive native values become effective on upgrade, including traffic sharing the listener with relays. No panel changes. 53 unit tests passed. Isolated Linux nftables test verified creation and removal. Published c10679a. Verified S5 with a backup and Xray config check. Both nftables directions match the native panel cap, both services active, Xray PID unchanged and established connections present. No saturation test.
 
 ## Xray agent 1.5.17 - VLESS relay compatibility
 
