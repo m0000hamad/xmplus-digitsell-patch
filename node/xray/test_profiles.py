@@ -15,6 +15,17 @@ class ProfileTests(unittest.TestCase):
         return {'id': 25, 'tag': 'n25', 'port': '443', 'profile_billing': {
             'enabled': True, 'ports': {'1': 443, '2': 8443}, 'revision': 'a' * 64}}
 
+    def test_speed_rules(self):
+        spec = self.spec()
+        self.assertEqual(m.port_speed_rules({25: spec}), [])
+        spec["profile_billing"]["speeds"] = {"1": 10, "2": 20}
+        rules = m.port_speed_rules({25: spec})
+        self.assertEqual(len(rules), 4)
+        self.assertIn("dport 443 limit rate over 1250000 bytes/second", rules[0])
+        self.assertIn("sport 8443 limit rate over 2500000 bytes/second", rules[3])
+        spec["profile_billing"]["speeds"]["1"] = 0
+        self.assertEqual(len(m.port_speed_rules({25: spec})), 2)
+
     def test_two_ports_keep_same_credential_and_separate_counter_names(self):
         variants = m.profile_specs(self.spec())
         self.assertEqual([v['port'] for v in variants], ['443', '8443'])

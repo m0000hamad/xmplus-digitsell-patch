@@ -21,11 +21,17 @@ document.addEventListener('DOMContentLoaded', function () {
   // Retain the native value for the encoded save handler, without a third UI field.
   address.closest('.row').hidden = true;
   const endpoint = '/xmplus-patch.php?do=subprofiles.domains.';
-  let token = ''; const inputs = {}, names = {}, ports = {}, rates = {};
+  let token = ''; const inputs = {}, names = {}, ports = {}, rates = {}, speeds = {};
+  const shared = document.getElementById('speedlimit');
+  const speedHint = document.createElement('p'); speedHint.className = 'small text-muted';
+  billingHint.after(speedHint);
   const nativeName = document.getElementById('name');
   const nativeNameLabel = document.querySelector('label[for="name"]');
   if (nativeNameLabel) nativeNameLabel.textContent = 'نام سرور در پنل';
   function showPorts() {
+    if (shared && shared.closest('.row')) shared.closest('.row').hidden = enabled.checked;
+    speedHint.hidden = !enabled.checked;
+    Object.values(speeds).forEach(field => field.parentElement.hidden = !enabled.checked);
     ['port', 'listeningport', 'server_rate'].forEach(id => {
       const field = document.getElementById(id); if (field) field.closest('.row').hidden = enabled.checked;
     });
@@ -35,7 +41,16 @@ document.addEventListener('DOMContentLoaded', function () {
     .then(r => r.json()).then(data => {
       if (!data.ok) throw new Error(data.error); token = data.token;
       enabled.checked = !!data.billing.enabled;
-      showPorts();
+      speedHint.textContent = 'سقف مجموع کاربران هر پورت در هر جهت، برحسب Mbps است. صفر یعنی نامحدود. ' +
+        (data.agent && data.agent.speed_error ? 'خطا در اعمال سرعت روی سرور؛ گزارش عامل را بررسی کنید.' :
+         data.agent && data.agent.port_speed && data.agent.at * 1000 > Date.now() - 180000 ? 'پس از ذخیره در همگام‌سازی بعدی اعمال می‌شود.' :
+         'برای اعمال سرعت، عامل Xray نسخه ۱.۵.۱۶ و nftables لازم است.');
+      if (!data.billing.speeds && shared && Number(shared.value) > 0) {
+        const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn btn-sm btn-light ms-2';
+        copy.textContent = 'کپی مقدار مشترک (' + shared.value + ' Mbps) برای هر دو پورت';
+        copy.onclick = () => Object.values(speeds).forEach(field => field.value = shared.value);
+        speedHint.appendChild(copy);
+      }
       [1, 2].forEach(slot => {
         const profile = data.profiles[slot - 1];
         const group = document.createElement('fieldset'); group.className = 'border rounded p-3 mb-3';
@@ -52,33 +67,39 @@ document.addEventListener('DOMContentLoaded', function () {
         input.placeholder = 'sub.example.com'; input.value = data.domains[slot] || address.value;
         input.required = true;
         inputs[slot] = input; label.appendChild(input); group.appendChild(label); fields.appendChild(group);
-        [['پورت این لینک', ports, 'ports', 1, 65535, 1], ['ضریب ترافیک این لینک', rates, 'rates', 0, 1000, 0.01]].forEach(([text, target, key, min, max, step]) => {
+        [['پورت این لینک', ports, 'ports', 1, 65535, 1], ['ضریب ترافیک این لینک', rates, 'rates', 0, 1000, 0.01], ['محدودیت سرعت این پورت (Mbps)', speeds, 'speeds', 0, 1000000, 1]].forEach(([text, target, key, min, max, step]) => {
           const label = document.createElement('label'); label.className = 'd-block mb-2'; label.textContent = text;
           const field = document.createElement('input'); field.type = 'number'; field.className = 'form-control mt-1'; field.dir = 'ltr'; field.min = min; field.max = max; field.step = step;
           field.value = data.billing[key] && data.billing[key][slot] != null ? data.billing[key][slot] : (key === 'rates' ? (slot === 1 ? 1 : 4) : '');
+          if (key === 'speeds' && !data.billing.speeds) field.value = '0';
+          if (key === 'speeds') field.defaultValue = field.value;
           target[slot] = field; label.appendChild(field); group.appendChild(label);
         });
         if (profile && !profile.servers.includes(Number(match[1]))) {
           const note = document.createElement('div'); note.className = 'small text-muted mb-2';
           note.textContent = 'این سرور در انتخاب سرورهای این لینک نیست؛ ابتدا آن را در تنظیمات لینک‌های اتصال انتخاب کنید.'; group.appendChild(note);
         }
-      }); save.disabled = false;
+      }); showPorts(); save.disabled = false;
     }).catch(e => {status.textContent = 'بارگذاری انجام نشد: ' + e.message;});
   save.addEventListener('click', async function () {
     for (const input of [...Object.values(inputs), ...Object.values(names)]) {
       if (!input.value.trim()) { input.value = ''; input.reportValidity(); return; }
     }
     if (enabled.checked) {
-      for (const field of [...Object.values(ports), ...Object.values(rates)]) {
-        field.required = true; if (!field.reportValidity()) return;
+      for (const field of [...Object.values(ports), ...Object.values(rates), ...Object.values(speeds)]) {
+        if (!field.value || !field.reportValidity()) { field.focus(); status.textContent = 'مقدار هر فیلد را بررسی کنید.'; return; }
       }
     }
     save.disabled = true; status.textContent = 'در حال ذخیره…';
     try {
       const billing = {enabled: enabled.checked, ports: {1: ports[1].value, 2: ports[2].value}, rates: {1: rates[1].value, 2: rates[2].value}};
+      if (enabled.checked && (speeds[1].defaultValue !== speeds[1].value || speeds[2].defaultValue !== speeds[2].value))
+        billing.speeds = {1: speeds[1].value, 2: speeds[2].value};
       const body = new URLSearchParams({token, server_id: match[1], domains: JSON.stringify({1: inputs[1].value, 2: inputs[2].value}), names: JSON.stringify({1: names[1].value, 2: names[2].value}), billing: JSON.stringify(billing)});
       const data = await (await fetch(endpoint + 'save', {method: 'POST', credentials: 'same-origin', body})).json();
-      if (!data.ok) throw new Error(data.error); status.textContent = 'تنظیمات هر دو لینک ذخیره شد.';
+      if (!data.ok) throw new Error(data.error);
+      if (billing.speeds) Object.values(speeds).forEach(field => field.defaultValue = field.value);
+      status.textContent = 'تنظیمات هر دو لینک ذخیره شد.';
     } catch (e) {status.textContent = e.message;} finally {save.disabled = false;}
   });
 });

@@ -17,6 +17,10 @@ $db->exec($native ? str_replace('CREATE TABLE','CREATE TEMPORARY TABLE',$ddl) : 
 function check($value, string $message): void { if (!$value) throw new RuntimeException($message); echo "PASS $message\n"; }
 function rejected(callable $work): bool { try { $work(); } catch (Throwable $e) { return true; } return false; }
 $config = ProfileBilling::normalize(['enabled' => true, 'ports' => [1 => 443, 2 => 8443], 'rates' => [1 => 1, 2 => 4]]);
+$split = ProfileBilling::normalize($config + ['speeds' => [1 => '3080', 2 => '0']]);
+check($split['speeds'] === [1 => 3080, 2 => 0] && $split['revision'] === $config['revision'], 'independent caps preserve billing revision');
+foreach ([-1, 1.2, '1e9', [], null, 1000001] as $bad)
+    check(rejected(fn() => ProfileBilling::normalize($config + ['speeds' => [1 => $bad, 2 => 10]])), 'invalid speed rejected');
 $key = 'server_profile_billing_history_25_' . $config['revision'];
 $db->prepare('INSERT INTO settings VALUES(?,?)')->execute([$key, json_encode($config)]);
 $db->prepare('INSERT INTO settings VALUES(?,?)')->execute(['server_profile_names_25', json_encode([1 => 'Port One', 2 => 'Port Two'])]);

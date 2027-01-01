@@ -1,3 +1,7 @@
+## Panel 1.41.41 - Independent port speeds
+
+Xray agent 1.5.16 needs nftables (nft on PATH with NET_ADMIN). Split profiles start unlimited. Copy the native value or enter integer Mbps per port and save links. Zero removes policing. Each direction has its own aggregate bucket across IPv4 and IPv6. Excess packets drop, so measured throughput can be lower. Use dedicated local listener ports. The agent owns inet digitsell_xray_speed, rebuilt atomically after configuration changes. Disable limits before uninstalling the agent. Speed edits preserve billing revisions and do not require Xray restarts. No migration. Tested PHP endpoints, mocked Chrome, agent profiles and isolated Linux nft rule installation/removal. Publication and live checks pending at packaging.
+
 ## Panel 1.41.40 - Verify pinned subscription TLS before saving
 
 Git-only release to main by owner request. Live panel deliberately left on 1.41.39. No migration. For multiple public domains configure one HTTPS origin whose certificate matches at the pinned IP. Changing either setting checks TLS before writes, without sending HTTP. Blank origin, unpinned DNS, HTTP and unchanged pairs skip this check. Existing installs must correct stale settings manually if certificates rotate. Custom HTTPS ports and IPv6 pinning share one resolver. Local TLS fixture, PAYG, profile, combined and info-row tests passed.

@@ -24,6 +24,16 @@ final class ProfileBilling
         if ($enabled && $ports[1] === $ports[2]) throw new InvalidArgumentException('پورت دو لینک باید متفاوت باشد.');
         $out = ['enabled' => $enabled, 'ports' => $ports, 'rates' => $rates];
         $out['revision'] = hash('sha256', json_encode($out));
+        // Speed changes must not invalidate usage already in flight.
+        if (array_key_exists('speeds', $value)) {
+            if (!is_array($value['speeds'])) throw new InvalidArgumentException('سرعت معتبر نیست.');
+            foreach ([1, 2] as $slot) {
+                $speed = $value['speeds'][$slot] ?? null;
+                if ((!is_int($speed) && !is_string($speed)) || !preg_match('/^[0-9]{1,7}$/D', (string) $speed)
+                    || (int) $speed > 1000000) throw new InvalidArgumentException('سرعت هر پورت باید عدد صحیح بین صفر و ۱۰۰۰۰۰۰ باشد.');
+                $out['speeds'][$slot] = (int) $speed;
+            }
+        }
         return $out;
     }
 

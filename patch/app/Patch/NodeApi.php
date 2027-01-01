@@ -107,7 +107,8 @@ switch ($nodeApiAction) {
         if (!$node || !$q->fetchColumn()) fail('Unknown node');
         if (($body['capability'] ?? '') !== 'profile-billing-v1') fail('Unsupported profile agent');
         $reserved = array_values(array_unique(array_filter(array_map('intval', (array) ($body['reserved_ports'] ?? [])), static function ($port) { return $port > 0 && $port <= 65535; })));
-        putSetting('profile_agent_' . $node, json_encode(['at' => time(), 'capability' => 'profile-billing-v1', 'reserved_ports' => $reserved]));
+        putSetting('profile_agent_' . $node, json_encode(['at' => time(), 'capability' => 'profile-billing-v1', 'reserved_ports' => $reserved,
+            'port_speed' => !empty($body['port_speed']), 'speed_error' => !empty($body['speed_error'])]));
         done(['billing' => ProfileBilling::read((string) setting('server_profile_billing_' . $node, '{}'))]);
     case 'node.online':
         patchRequireNodeKey();

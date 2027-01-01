@@ -84,6 +84,13 @@ putSetting('profile_agent_11',json_encode(['at'=>time(),'capability'=>'profile-b
 check(runDomains('save',array_replace($named,['billing'=>json_encode($billing)]))['ok'], 'capable agent permits two ports and independent multipliers');
 $stored=json_decode(setting('server_profile_billing_11'),true);
 check(json_decode(setting('server_profile_billing_history_11_'.$stored['revision']),true)===$stored, 'immutable billing revision saved atomically with current settings');
+$capped = $billing + ['speeds'=>[1=>30,2=>0]];
+check(!runDomains('save',array_replace($named,['billing'=>json_encode($capped)]))['ok'], 'unsupported agent rejects speed changes');
+putSetting('profile_agent_11',json_encode(['at'=>time(),'capability'=>'profile-billing-v1','port_speed'=>true]));
+check(runDomains('save',array_replace($named,['billing'=>json_encode($capped)]))['ok'], 'capable agent accepts speed changes');
+check(runDomains('save',array_replace($named,['billing'=>json_encode($billing)]))['ok'], 'legacy form preserves caps');
+$stored=json_decode(setting('server_profile_billing_11'),true);
+check($stored['speeds']===$capped['speeds'], 'both port speeds retained');
 $billing['ports'][2]=443;
 check(!runDomains('save',array_replace($named,['billing'=>json_encode($billing)]))['ok'] && json_decode(setting('server_profile_billing_11'),true)===$stored, 'conflicting ports preserve the previous working configuration');
 $billing['ports'][2]=8443;

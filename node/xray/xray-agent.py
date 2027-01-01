@@ -63,7 +63,7 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.15"
+VERSION = "1.5.16"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
 GEMINI_RELAY_USER = "gemini-egress-"
@@ -556,7 +556,7 @@ def node_warnings(spec):
         notes.append("allowInsecure is on: current Xray clients refuse links with it (the option was removed) - turn it off, the certificate is real")
     for pattern in spec.get("bad_rules") or []:
         notes.append("block rule %r skipped - not a valid regular expression" % pattern)
-    if spec["speedlimit"]:
+    if spec["speedlimit"] and not spec.get("profile_billing"):
         notes.append("speed limit %s Mbps is not applied (official Xray has no per-user speed limit)" % spec["speedlimit"])
     if spec["security"] == "none" and spec["type"] in ("vless", "trojan") and spec["network"] not in ("ws", "xhttp", "grpc", "httpupgrade"):
         notes.append("%s without TLS or REALITY sends everything readable" % spec["type"])
@@ -584,6 +584,61 @@ def profile_email(email, spec):
         return email
     parts = email.split('|')
     return '|'.join([parts[0], 'p%d:%s' % (slot, spec['profile_revision'])] + parts[1:])
+
+
+def port_speed_rules(specs):
+    rules = []
+    for _, spec in sorted(specs.items()):
+        billing = spec.get("profile_billing") or {}
+        if not billing.get("enabled"):
+            continue
+        proto = "udp" if spec.get("network") == "kcp" else "tcp"
+        if spec.get("type") == "shadowsocks":
+            proto = "{ tcp, udp }"
+        for slot in ("1", "2"):
+            speed = billing.get("speeds", {}).get(slot, 0)
+            port = int(billing["ports"][slot])
+            if type(speed) is not int or not 0 <= speed <= 1000000 or not 1 <= port <= 65535:
+                raise ValueError("invalid port speed settings")
+            if not speed:
+                continue
+            # One bucket per direction across both IP families. Exclude outgoing
+            # connections that happen to use the same local ephemeral port.
+            for hook, direction, field in (("input", "original", "dport"), ("output", "reply", "sport")):
+                rules.append("add rule inet digitsell_xray_speed %s ct direction %s meta l4proto %s "
+                             "th %s %d limit rate over %d bytes/second burst %d bytes counter drop"
+                             % (hook, direction, proto, field, port, speed * 125000, max(65536, speed * 6250)))
+    return rules
+
+
+def sync_port_speeds(specs, previous):
+    rules = port_speed_rules(specs)
+    nft = shutil.which("nft")
+    if not nft:
+        if rules or previous:
+            raise RuntimeError("nftables is required for port speed limits")
+        return []
+    def run(*args, **kwargs):
+        result = subprocess.run([nft, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                universal_newlines=True, timeout=5, **kwargs)
+        if result.returncode:
+            raise RuntimeError(result.stderr[:300])
+        return result.stdout
+    table = "inet digitsell_xray_speed"
+    if not rules and previous == []:
+        return []
+    exists = "table " + table in run("list", "tables").splitlines()
+    if exists and previous == rules and rules:
+        return rules
+    batch = ["delete table " + table] if exists else []
+    if rules:
+        batch.append("add table " + table)
+        for hook in ("input", "output"):
+            batch.append("add chain %s %s { type filter hook %s priority 10; policy accept; }" % (table, hook, hook))
+        batch.extend(rules)
+    if batch:
+        run("-f", "-", input="\n".join(batch) + "\n")
+    return rules
 
 
 def profile_specs(spec):
@@ -1526,6 +1581,8 @@ class Agent:
                         ends = variant['port'].split('-')
                         reserved.update(range(int(ends[0]), int(ends[-1]) + 1))
             answer = panel.patch_call('node.profileconfig', {'node_id': node_id, 'capability': 'profile-billing-v1',
+                                                           'port_speed': bool(shutil.which('nft')),
+                                                           'speed_error': getattr(self, 'speed_error', False),
                                                            'reserved_ports': sorted(reserved - {0})})
             st['profile_billing'] = answer.get('billing') or {}
         except PanelError:
@@ -2322,7 +2379,11 @@ class Agent:
                                                        source or "default"))
         self.exit_current = new_exits
         self.state["exit_current"] = {str(k): [v[0], v[1]] for k, v in new_exits.items()}
-        panel_fp = fingerprint({"specs": new_specs, "certs": {str(k): list(self.certs.get(k) or []) for k in new_specs},
+        # Policing changes do not require restarting Xray.
+        structural = copy.deepcopy(new_specs)
+        for spec in structural.values():
+            (spec.get("profile_billing") or {}).pop("speeds", None)
+        panel_fp = fingerprint({"specs": structural, "certs": {str(k): list(self.certs.get(k) or []) for k in new_specs},
                                 "exits": {str(k): v[0] for k, v in new_exits.items()},
                                 "adguard": self.adguard_rules(new_specs)})
         restarted_elsewhere = self.xray_identity is not None and self.xray_ident() != self.xray_identity
@@ -2340,6 +2401,18 @@ class Agent:
             self.apply_users(new_clients, sub_rows)
             relays_ok, relays_changed, relays_restart = self.apply_gemini_relays()
         self.limits = new_limits
+        for node_id, spec in self.specs.items():
+            current = spec.get("profile_billing") or {}
+            desired = new_specs.get(node_id, {}).get("profile_billing") or {}
+            if current and current.get("revision") == desired.get("revision"):
+                current["speeds"] = desired.get("speeds", {})
+        try:
+            if len(self.specs) == len(self.conf["nodes"]):
+                self.speed_rules = sync_port_speeds(self.specs, getattr(self, "speed_rules", None))
+                self.speed_error = False
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            self.speed_error = True
+            log("port speed limits failed: %s" % error)
         gemini_wanted = self.gemini_nodes(self.gemini_rules())
         if relays_restart:
             self.applied_fp = None
