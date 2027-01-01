@@ -810,6 +810,13 @@ for f in xray-agent.py digitsell-xray uninstall.sh node-manager.py warp-worker.p
         curl -fsSL --retry 3 -o "$TMP/$f" "$REPO_RAW/node/xray/$f" || die "cannot download $f from $REPO_RAW"
     fi
 done
+if [ -f "$HERE/../ipv6_control.py" ] && [ "${DIGITSELL_FROM_REPO:-0}" != "1" ]; then
+    cp "$HERE/../ipv6_control.py" "$TMP/ipv6_control.py"
+else
+    curl -fsSL --retry 3 -o "$TMP/ipv6_control.py" "$REPO_RAW/node/ipv6_control.py" || die "cannot download IPv6 helper"
+fi
+python3 -m py_compile "$TMP/ipv6_control.py" || die "invalid IPv6 helper"
+install -m 644 "$TMP/ipv6_control.py" "$LIB/ipv6_control.py"
 python3 -m py_compile "$TMP/xray-agent.py" || die "the downloaded agent is broken"
 python3 -m py_compile "$TMP/node-manager.py" || die "the downloaded node manager is broken"
 install -m 755 "$TMP/node-manager.py" "$LIB/node-manager.py"

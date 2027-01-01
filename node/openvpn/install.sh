@@ -346,7 +346,7 @@ fi
 echo "==> agent"
 fetch ovpn-agent.py "$AGENT_DIR/ovpn-agent.py"
 chmod 755 "$AGENT_DIR/ovpn-agent.py"
-for shared in gemini_dns.py gemini_relay.py; do
+for shared in gemini_dns.py gemini_relay.py ipv6_control.py; do
     if [ -f "$SELF_DIR/../$shared" ]; then
         cp "$SELF_DIR/../$shared" "$AGENT_DIR/$shared"
     else

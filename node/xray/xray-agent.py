@@ -63,7 +63,7 @@ import urllib.parse
 import urllib.request
 import uuid as uuidlib
 
-VERSION = "1.5.13"
+VERSION = "1.5.14"
 GEMINI_OUTBOUND = "google-ai-ipv4"
 GEMINI_RULE_PREFIX = "gemini-ipv4-n"
 GEMINI_RELAY_USER = "gemini-egress-"
@@ -107,6 +107,12 @@ def gemini_peer_outbound(source, target, peer):
 
 # The installer ships this module beside the agent.
 import importlib.util
+_v6_path = os.path.join(os.path.dirname(__file__), "ipv6_control.py")
+if not os.path.isfile(_v6_path):
+    _v6_path = os.path.join(os.path.dirname(__file__), "..", "ipv6_control.py")
+_v6_spec = importlib.util.spec_from_file_location("ipv6_control", _v6_path)
+ipv6_control = importlib.util.module_from_spec(_v6_spec)
+_v6_spec.loader.exec_module(ipv6_control)
 _warp_spec = importlib.util.spec_from_file_location("warp_worker", os.path.join(os.path.dirname(__file__), "warp-worker.py"))
 _warp_module = importlib.util.module_from_spec(_warp_spec)
 _warp_spec.loader.exec_module(_warp_module)
@@ -1958,6 +1964,7 @@ class Agent:
         want = self.exit_wants.get(node_id)
         report = {
             "warp": self.warp_report(node_id),
+            "ipv6": ipv6_control.report(),
             "adguard": self.adguard_report(node_id),
             "gemini": self.gemini_report(node_id),
             "agent": VERSION,
@@ -2022,6 +2029,9 @@ class Agent:
             except PanelError as error:
                 problems.append(str(error))
                 continue
+            if isinstance(answer.get("ipv6"), dict):
+                for node_id in ids:
+                    ipv6_control.apply(answer["ipv6"].get(str(node_id)))
             if isinstance(answer.get("adguard"), dict):
                 for node_id in ids:
                     value = answer["adguard"].get(str(node_id))

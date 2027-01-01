@@ -204,7 +204,7 @@ sysctl -q -p /etc/sysctl.d/99-digitsell-wg.conf 2>/dev/null || {
 echo "==> agent"
 fetch wg-agent.py "$AGENT_DIR/wg-agent.py"
 chmod 755 "$AGENT_DIR/wg-agent.py"
-for shared in gemini_dns.py gemini_relay.py; do
+for shared in gemini_dns.py gemini_relay.py ipv6_control.py; do
     if [ -f "$SELF_DIR/../$shared" ]; then
         cp "$SELF_DIR/../$shared" "$AGENT_DIR/$shared"
     else

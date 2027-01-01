@@ -1,0 +1,52 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import ipv6_control as v
+
+
+class TestIPv6(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        mock = patch.multiple(v, PROC=base, CONF=base/'settings.conf', _cache=(0, {}))
+        mock.start()
+        self.addCleanup(mock.stop)
+        (base/'eth0').mkdir()
+        self.old = {k: int(k == "disable_ipv6") for k in v.VALUES}
+        v.write("eth0", self.old)
+
+    def test_roundtrip(self):
+        v.change("eth0", True)
+        v.change("eth0", True)
+        self.assertEqual(v.state("eth0"), v.VALUES)
+        self.assertEqual(v.original("eth0"), self.old)
+        v.change("eth0", False)
+        self.assertEqual(v.state("eth0"), self.old)
+        self.assertFalse(v.CONF.exists())
+
+    def test_external_change(self):
+        v.change("eth0", True)
+        v.write("eth0", self.old)
+        with self.assertRaises(ValueError):
+            v.change("eth0", False)
+
+    @patch.object(v, "identity", return_value="different")
+    @patch.object(v, "uplink", return_value="eth0")
+    def test_wrong_host(self, *args):
+        v.apply(dict(host="wrong", op="enable", nonce="1"*24))
+        self.assertFalse(v.CONF.exists())
+        self.assertEqual(v.state("eth0"), self.old)
+
+    @patch.object(v, "identity", return_value="a"*24)
+    @patch.object(v, "ip")
+    def test_report(self, ip, _):
+        ip.side_effect = [[{"dev":"eth0"}], [{"addr_info":[{"local":"2606:4700:4700::1111"}]}], [{}]]
+        v.write("eth0", v.VALUES)
+        self.assertTrue(v.report()["route"])
+        self.assertTrue(v.report()["address"])
+
+
+if __name__ == "__main__":
+    unittest.main()
