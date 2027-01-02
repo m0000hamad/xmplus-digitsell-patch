@@ -1,6 +1,8 @@
 <?php
 namespace App\Jobs;
 
+require_once dirname(__DIR__) . '/Patch/WalletProfiles.php';
+
 use App\Http\Models\Package;
 use App\Http\Models\Queue;
 use Illuminate\Database\Capsule\Manager as DB;
@@ -53,11 +55,8 @@ class PaygJob
 	/* while on balance, expire_in is kept at least this far ahead */
 	const KEEP_AHEAD = 86400;
 
-	/* a plan closer than this to its expiry counts as ended */
-	const PLAN_MARGIN = 180;
-
 	/* seconds a freshly paid plan is given to reach the user's quota */
-	const PLAN_GRACE = 600;
+	const PLAN_GRACE = \WalletProfiles::GRACE;
 
 	/* charge packages nobody bought are deleted after this long */
 	const MINTED_TTL = 86400;
@@ -508,12 +507,7 @@ class PaygJob
 		$upper = min($upper, $from + 3600);
 
 		$rows = DB::select(
-			"SELECT t.userid, CASE WHEN t.payg_profile = 2 THEN 1000000 + t.serverid ELSE t.serverid END AS billing_id, SUM(t.u + t.d) AS bytes
-			   FROM trafficlog t
-			   JOIN payg_wallet w ON w.userid = t.userid
-			  WHERE t.datetime > ? AND t.datetime <= ?
-			    AND w.mode <> 'plan' AND t.datetime > w.since
-			  GROUP BY t.userid, billing_id",
+			\WalletProfiles::usageSql(),
 			[$from, $upper]);
 
 		$byUser = [];
@@ -531,7 +525,8 @@ class PaygJob
 		DB::connection()->transaction(function () use ($byUser, $servers, $default, $outageFree, $day, $upper) {
 			foreach ($byUser as $userId => $perServer) {
 				$wallet = $this->lockWallet($userId);
-				$balance = (float) $wallet->balance;
+				if ($wallet->mode === 'plan' || $this->newSubscription($userId, (int) $wallet->since)) continue;
+                $balance = (float) $wallet->balance;
 				$gifted = (float) $wallet->gifted;
 				$total = 0.0;
 
@@ -584,25 +579,34 @@ class PaygJob
 
 	private function transitions()
 	{
-		$rows = DB::table('payg_wallet as w')
-			->join('user as usr', 'usr.id', '=', 'w.userid')
-			->where(function ($query) {
-				$query->where('w.mode', '<>', 'plan')->orWhere('w.balance', '>', 0);
-			})
-			->select('w.userid', 'w.balance', 'w.mode', 'w.since', 'w.auto', 'w.last_used',
-				'usr.transfer_enable', 'usr.u as used_up', 'usr.d as used_down', 'usr.expire_in',
-				'usr.server_group',
-				DB::raw("EXISTS (SELECT 1 FROM orders o WHERE o.userid = usr.id AND o.status = 1 AND o.packagetype = 2) AS had_plan"))
-			->get();
+        $ids = DB::table('payg_wallet')->where('mode', '<>', 'plan')->orWhere('balance', '>', 0)->pluck('userid');
+        foreach ($ids as $id) {
+            try {
+                // Reload under lock. A purchase committed since the batch started
+                // must win over any pending wallet quota or expiration update.
+                $this->pendingNotices = [];
+                DB::connection()->transaction(function () use ($id) {
+                    $row = DB::table('payg_wallet as w')
+                        ->join('user as usr', 'usr.id', '=', 'w.userid')
+                        ->where('w.userid', $id)
+                        ->select('w.userid', 'w.balance', 'w.mode', 'w.since', 'w.auto', 'w.last_used',
+                            'usr.transfer_enable', 'usr.u as used_up', 'usr.d as used_down', 'usr.expire_in',
+                            'usr.server_group', 'usr.iplimit',
+                            DB::raw("EXISTS (SELECT 1 FROM orders o WHERE o.userid = usr.id AND o.status = 1 AND o.packagetype = 2) AS had_plan"))
+                        ->lockForUpdate()->first();
+                    if ($row) $this->step($row);
+                });
+                $notices = $this->pendingNotices;
+                $this->pendingNotices = null;
+                foreach ($notices as $notice) $this->notify(...$notice);
+            } catch (\Throwable $error) {
+                $this->pendingNotices = null;
+                echo date('Y-m-d H:i:s') . " user $id: " . $error->getMessage() . PHP_EOL;
+            }
+        }
+    }
 
-		foreach ($rows as $row) {
-			try {
-				$this->step($row);
-			} catch (\Throwable $error) {
-				echo date('Y-m-d H:i:s') . ' user ' . $row->userid . ': ' . $error->getMessage() . PHP_EOL;
-			}
-		}
-	}
+    private $pendingNotices;
 
 	private function step($row)
 	{
@@ -614,7 +618,7 @@ class PaygJob
 		$now = time();
 
 		if ($row->mode === 'plan') {
-			$planLive = $expire > $now + self::PLAN_MARGIN && (float) $row->transfer_enable > $used;
+			$planLive = $expire > $now && (float) $row->transfer_enable > $used;
 
 			if ($planLive || !$auto || $balance <= 0) {
 				return;
@@ -712,6 +716,11 @@ class PaygJob
 
 	private function prepareGroup($row)
 	{
+        // The selected profile IDs authorize wallet connections independently
+        // of group membership. Keep the old fallback for unprofiled installs.
+        $profiles = (string) $this->setting('sub_profiles', '[]');
+        if (\SubscriptionProfiles::read($profiles)) return (bool) \WalletProfiles::ids($profiles);
+
 		$allowed = json_decode((string) $this->setting('payg_allowed_groups', '[]'), true);
 		$allowed = is_array($allowed) ? array_values(array_unique(array_map('intval', $allowed))) : [];
 		$current = (int) $row->server_group;
@@ -958,6 +967,10 @@ class PaygJob
 	 */
 	private function notify($userId, $kind, $ref, $title, $text, $always)
 	{
+        if (is_array($this->pendingNotices)) {
+            $this->pendingNotices[] = func_get_args();
+            return;
+        }
 		try {
 			DB::table('payg_notice')->insert([
 				'userid'  => $userId,

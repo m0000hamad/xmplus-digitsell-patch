@@ -1,3 +1,12 @@
+# Wallet access (1.41.44)
+
+Group selection applies to paid plans. During funded automatic PAYG service,
+both enabled source profiles and their optional combined link are available
+without assigning a default group. Only selected active servers and their
+required relay transports receive this wallet access. A paid package returns
+the account to its package group. Expiry or exhaustion returns the account
+to funded automatic service via the scheduled job. Disabled links stay off.
+
 # Optional combined link (1.38.9)
 
 In Admin -> Settings -> لینک‌های اتصال, enable **نمایش لینک اشتراک ترکیبی**,
@@ -8,7 +17,7 @@ automatically during installation.
 
 Its membership updates automatically from the two configured links. Subscribers
 receive only the enabled source links allowed for their own subscription group;
-a combined link cannot grant another group's servers or bypass native access.
+a combined link follows the same entitlement rules as its sources.
 The same native node may appear twice when the source profiles use different
 hostnames or ports; each preserves its original connection and billing
 variant. Identical entries appear once. No customer/node configuration changes

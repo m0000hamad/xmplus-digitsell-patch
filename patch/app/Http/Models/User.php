@@ -26,11 +26,18 @@ final class User extends Model
     private static $reserveLinkedFor = 0;
     private $todayUsage;
 
+    private function profileAccount(): array
+    {
+        require_once dirname(__DIR__, 2) . '/Patch/WalletProfiles.php';
+        return \WalletProfiles::account(DB::connection('default')->getPdo(), (int) $this->id,
+            (int) $this->server_group, $this->paygEnabled());
+    }
+
     public function serverProfileCards($servers): array
     {
         require_once dirname(__DIR__, 2) . '/Patch/ServerProfileCards.php';
         $config = new \App\Provider\ConfigProvider;
-        return \ServerProfileCards::expand($servers, $config->get(), ['server_group' => $this->server_group]);
+        return \ServerProfileCards::expand($servers, $config->get(), $this->profileAccount());
     }
 
     public function subscriptionProfiles(): array
@@ -40,13 +47,14 @@ final class User extends Model
         $profiles = \SubscriptionProfiles::read((string) $config->get('sub_profiles'));
         if (!$profiles) return [['id' => 0, 'name' => '', 'description' => '']];
         $result = [];
+        $account = $this->profileAccount();
         foreach ($profiles as $i => $profile) {
-            if (\SubscriptionProfiles::allowed($profile, ['server_group' => $this->server_group])) {
+            if (\SubscriptionProfiles::allowed($profile, $account)) {
                 $result[] = ['id' => $i + 1, 'name' => $profile['name'], 'description' => $profile['description'] ?? ''];
             }
         }
         $combined = \SubscriptionProfiles::combined((string) $config->get('sub_profiles_combined'));
-        if (\SubscriptionProfiles::resolve($profiles, '3', ['server_group' => $this->server_group], $combined)) {
+        if (\SubscriptionProfiles::resolve($profiles, '3', $account, $combined)) {
             $result[] = ['id' => 3, 'name' => $combined['name'], 'description' => $combined['description']];
         }
         return $result;

@@ -72,6 +72,7 @@
 				<label class="form-label" for="pa_payg_warn_days">{$translate->get('PaygAdmWarnDays')}</label>
 				<input type="text" class="form-control" id="pa_payg_warn_days" dir="ltr">
 			</div>
+            <div class="col-12 small text-muted">با فعال بودن لینک‌های اشتراک، مصرف خودکار از موجودی به همهٔ لینک‌های فعال دسترسی می‌دهد. تا وقتی بسته زمان و حجم دارد، فقط گروه بسته فعال است. تنظیمات گروه زیر برای حالت بدون لینک فعال است.</div>
 			<div class="col-md-6">
 				<label class="form-label" for="pa_payg_allowed_groups">{$translate->get('PaygAdmAllowedGroups')}</label>
 				<select class="form-select" id="pa_payg_allowed_groups" multiple size="5"></select>

@@ -378,7 +378,10 @@ if (isset($_GET['profile'])) {
     $accounts = $q->fetchAll();
     $secret = (string) setting('sub_profiles_secret', '');
     if (count($accounts) !== 1 || $secret === '') subinfoBail($subToken);
-    $subProfile = SubscriptionProfiles::resolve($profiles, $slot, $accounts[0],
+    require_once __DIR__ . '/WalletProfiles.php';
+    $account = WalletProfiles::account(db(), (int) $accounts[0]['id'], (int) $accounts[0]['server_group'],
+        setting('payg_enabled', '0') == 1);
+    $subProfile = SubscriptionProfiles::resolve($profiles, $slot, $account,
         SubscriptionProfiles::combined((string) setting('sub_profiles_combined', '{}')));
     if (!$subProfile) subinfoBail($subToken);
     $until = (string) (time() + 60);

@@ -88,7 +88,8 @@ final class SubscriptionProfiles
 
     public static function allowed(array $profile, array $user): bool
     {
-        return !empty($profile['enabled']) && in_array((int) ($user['server_group'] ?? 0), $profile['groups'] ?? [], true);
+        return empty($user['blocked']) && !empty($profile['enabled'])
+            && (!empty($user['wallet']) || in_array((int) ($user['server_group'] ?? 0), $profile['groups'] ?? [], true));
     }
 
     public static function read(string $json): array
@@ -135,12 +136,24 @@ final class SubscriptionProfiles
             || (int) $until < time() || (int) $until > time() + 90
             || !hash_equals(hash_hmac('sha256', $slot . ':' . $until . ':' . $match[1], $secret), $mac)) return;
         $profiles = self::read((string) ($settings['sub_profiles'] ?? '[]'));
+        $wallet = false;
+        $group = 0;
         $profile = $profiles[(int) $slot - 1] ?? [];
-        if ($slot === '3') {
-            $user = \Illuminate\Database\Capsule\Manager::table('user')->where('token', $match[1])->first(['server_group']);
+        if ($slot === '3' || !empty($settings['payg_enabled'])) {
+            $user = \Illuminate\Database\Capsule\Manager::table('user')->where('token', $match[1])->first(['id','server_group']);
             if (!$user) return;
-            $profile = self::resolve($profiles, $slot, (array) $user, self::combined((string) ($settings['sub_profiles_combined'] ?? '{}')));
+            $user = (array) $user;
+            if (!empty($settings['payg_enabled'])) {
+                require_once __DIR__ . '/WalletProfiles.php';
+                $user = WalletProfiles::account(\Illuminate\Database\Capsule\Manager::connection('default')->getPdo(),
+                    (int) $user['id'], (int) $user['server_group'], true);
+                $wallet = !empty($user['wallet']);
+                $group = (int) ($user['server_group'] ?? 0);
+            }
+            $profile = self::resolve($profiles, $slot, $user, self::combined((string) ($settings['sub_profiles_combined'] ?? '{}')));
             if (!$profile) return;
+        }
+        if ($slot === '3') {
             foreach (self::sources($profiles, (array) $user) as $index => $source) {
                 $sourceSlot = $index + 1;
                 foreach ($source['servers'] as $id) {
@@ -163,8 +176,10 @@ final class SubscriptionProfiles
         $dependencies = array_map('intval', \Illuminate\Database\Capsule\Manager::table('servers')
             ->whereIn('id', $ids)->where('relay_type', 2)->pluck('relayid')->all());
         self::$installed = true;
-        \App\Http\Models\Server::addGlobalScope('digitsell_subscription_profile', static function ($query) use ($ids, $dependencies, $slot) {
-            $query->whereIn('servers.id', self::queryIds($ids, $dependencies, $query->getQuery()->wheres ?? []));
+        \App\Http\Models\Server::addGlobalScope('digitsell_subscription_profile', static function ($query) use ($ids, $dependencies, $slot, $wallet, $group) {
+            $selected = self::queryIds($ids, $dependencies, $query->getQuery()->wheres ?? []);
+            if ($wallet && $selected === $ids) WalletProfiles::project($query, $ids, $group);
+            $query->whereIn('servers.id', $selected);
             header('X-Digitsell-Profile-Applied: ' . $slot);
         });
     }

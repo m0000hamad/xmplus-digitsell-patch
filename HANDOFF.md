@@ -1,3 +1,13 @@
+## 1.41.44 - Funded wallet subscription profiles
+
+Publish only. The owner will install via Settings. No customer records, live charges, account changes or live installation verified. Prior main 1.41.43 was published as d46ef21867e23ecd64cd47891f89ac3a7a3d39dd.
+
+With PAYG and automatic use enabled, the minute job grants a funded wallet quota when time or data expires. Configured profile servers replace the legacy default-group prerequisite. The package group stays unchanged. Dashboard, token endpoint, signed native serializer and both XMPlus feeds use temporary access to enabled selections including the optional combined link. Selected relay transports can authenticate but do not become separate subscription entries. Existing status, suspension, verification, IP limit and quota gates remain. No change to OpenVPN/WireGuard membership, rates or multipliers.
+
+A settled type-2 order after the start of wallet use (including the existing ten-minute payment grace) restores package group authorization before the next tick. The job locks each account while switching and defers notifications until commit. Wallet usage excludes purchases and a valid package is no longer treated as expired three minutes early. The prior safeguard for a newly paid plan can delay wallet fallback until ten minutes after purchase. Existing users need no second charge. Check scheduler and node refresh after installation.
+
+Offline SQLite wallet-profiles, payg-profile, profile-billing, subscription endpoint, model, combined, cards and guard tests passed. Deployment checks still needed for the native encrypted serializer, refresh of actual clients, and authenticated installed/latest versions.
+
 ## 1.41.43 - Use the checked server's current name for subscription configs
 
 1.41.42 published on main at 1611400be981fd663717662499920b64aa92f8b6. Its migration missed standalone aliases and suggestions left after a profile title change. The profile model now reads the native server label directly for both name and remark. Country prefixes are suppressed for authenticated profiles, while combined duplicate labels retain numeric disambiguation. Profile titles stay in the subscription header. The link editor no longer offers an independent name. Domain saves preserve historical alias settings. No billing or group access changes. Verified local direct and relay model cases, URI labels, cards, endpoint, combined scope, info rows and billing fixtures. Native installation and authenticated live checks pending at packaging.
