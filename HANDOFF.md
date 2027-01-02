@@ -1,3 +1,7 @@
+## 1.41.42 - Independent subscription labels
+
+Blank per-link names inherit the current server name. Link titles no longer seed config names. Migration 050 recognizes matching native suggestions or two old suggestions sharing a base and matching both current link titles. Other custom labels remain. Ambiguous old labels can be cleared in the link editor. Previous suggestions remain in legacyDefaults until the next explicit names save. Panel cards display the port only in the UI. Combined duplicate names still receive numeric suffixes. Local endpoint, combined, card and scope suites passed. Publication and live checks pending at packaging.
+
 ## Xray agent 1.5.18 - single listening port speed
 
 The native server speedlimit now controls aggregate Mbps in each direction on the local listening port. Zero removes policing. Ranges remain excluded. Split listeners ignore native speedlimit even when their own limits are zero. Speed-only edits update nftables without restarting Xray. Existing positive native values become effective on upgrade, including traffic sharing the listener with relays. No panel changes. 53 unit tests passed. Isolated Linux nftables test verified creation and removal. Published c10679a. Verified S5 with a backup and Xray config check. Both nftables directions match the native panel cap, both services active, Xray PID unchanged and established connections present. No saturation test.

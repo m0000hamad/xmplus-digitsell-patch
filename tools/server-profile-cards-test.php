@@ -11,8 +11,8 @@ $settings = ['sub_profiles'=>json_encode([$a,$a]),
     'server_profile_names_11'=>'{"1":"First <name>","2":"Second"}'];
 $rows = ServerProfileCards::expand($cards, $settings, ['server_group'=>2]);
 check(count($rows) === 3, 'two distinct cards and untouched unmapped server; no extra node access');
-check($rows[0]['link'] === 'vless://fixture@first.invalid:2052?security=tls&sni=tls.invalid&type=ws&path=%2Fsocket#' . rawurlencode('First <name> (2052)'), 'first card preserves native credentials and transport');
-check($rows[1]['link'] === 'vless://fixture@second.invalid:2053?security=tls&sni=tls.invalid&type=ws&path=%2Fsocket#Second%20%282053%29', 'second card has its own address, port and label');
+check($rows[0]['link'] === 'vless://fixture@first.invalid:2052?security=tls&sni=tls.invalid&type=ws&path=%2Fsocket#' . rawurlencode('First <name>'), 'first card preserves native credentials and transport');
+check($rows[1]['link'] === 'vless://fixture@second.invalid:2053?security=tls&sni=tls.invalid&type=ws&path=%2Fsocket#Second', 'second card has its own address, port and label');
 check($rows[2] === $cards[1] && $rows[1]['online'] === 1, 'native metadata and unmapped cards retained');
 check(ServerProfileCards::expand($cards,$settings,['server_group'=>4]) === $cards, 'other group gets no profile overrides');
 $settings['sub_profiles'] = json_encode([$a, ['enabled'=>false]+$a]);

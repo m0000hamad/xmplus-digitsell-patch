@@ -152,7 +152,7 @@ final class SubscriptionProfiles
                     self::$variants[(int) $id][$sourceSlot] = [
                         'port' => !empty($billing['enabled']) ? ($billing['ports'][$sourceSlot] ?? null) : null,
                         'address' => ($domains[$sourceSlot] ?? '') ?: null,
-                        'name' => ($names[$sourceSlot] ?? '') ?: null];
+                        'name' => isset($names[$sourceSlot]) && is_string($names[$sourceSlot]) && $names[$sourceSlot] !== '' ? $names[$sourceSlot] : null];
                 }
             }
         }

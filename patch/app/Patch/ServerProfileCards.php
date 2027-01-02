@@ -22,10 +22,11 @@ final class ServerProfileCards
                 $port = filter_var($billing['ports'][$slot] ?? null, FILTER_VALIDATE_INT,
                     ['options' => ['min_range' => 1, 'max_range' => 65535]]);
                 if (!$port) continue;
-                $name = ($names[$slot] ?? '') ?: $card['name'];
-                // The port keeps otherwise-identical names distinguishable in imports and search.
+                $name = ($names[$slot] ?? '') !== '' ? $names[$slot] : $card['name'];
+                // The port keeps otherwise-identical names distinguishable in panel search only.
+                $label = $name;
                 $name .= ' (' . $port . ')';
-                $link = self::link((string) $card['link'], (string) ($domains[$slot] ?? ''), $port, $name);
+                $link = self::link((string) $card['link'], (string) ($domains[$slot] ?? ''), $port, $label);
                 if ($link === null) continue;
                 $variants[$link] = array_replace($card, ['name' => $name, 'link' => $link]);
             }

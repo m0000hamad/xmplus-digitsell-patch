@@ -57,9 +57,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const heading = document.createElement('legend'); heading.className = 'fs-6';
         heading.textContent = 'لینک ' + slot + (profile ? ' — ' + profile.name + (profile.enabled ? '' : ' (غیرفعال)') : ' (تعریف نشده)');
         group.appendChild(heading);
-        const nameLabel = document.createElement('label'); nameLabel.className = 'd-block mb-2'; nameLabel.textContent = 'نام سرور در این لینک';
-        const name = document.createElement('input'); name.type = 'text'; name.className = 'form-control mt-1'; name.maxLength = 80; name.required = true;
-        name.value = data.names[slot] || ((nativeName ? nativeName.value : '') + (profile ? ' — ' + profile.name : ''));
+        const nameLabel = document.createElement('label'); nameLabel.className = 'd-block mb-2'; nameLabel.textContent = 'نام اختصاصی این لینک (خالی بماند تا از نام سرور در پنل پیروی کند)';
+        const name = document.createElement('input'); name.type = 'text'; name.className = 'form-control mt-1'; name.maxLength = 80;
+        name.value = data.names[slot] || '';
+        const showDefault = () => { name.placeholder = nativeName ? nativeName.value : ''; };
+        showDefault();
+        if (nativeName) nativeName.addEventListener('input', showDefault);
         names[slot] = name; nameLabel.appendChild(name); group.appendChild(nameLabel);
         const label = document.createElement('label'); label.className = 'd-block mb-2';
         label.textContent = 'دامنه اتصال این لینک';
@@ -82,7 +85,7 @@ document.addEventListener('DOMContentLoaded', function () {
       }); showPorts(); save.disabled = false;
     }).catch(e => {status.textContent = 'بارگذاری انجام نشد: ' + e.message;});
   save.addEventListener('click', async function () {
-    for (const input of [...Object.values(inputs), ...Object.values(names)]) {
+    for (const input of Object.values(inputs)) {
       if (!input.value.trim()) { input.value = ''; input.reportValidity(); return; }
     }
     if (enabled.checked) {

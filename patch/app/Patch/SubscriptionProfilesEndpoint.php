@@ -83,7 +83,7 @@ if (in_array($action, ['subprofiles.domains.get', 'subprofiles.domains.save'], t
     $domains = json_decode((string) setting($key, '{}'), true);
     $names = json_decode((string) setting('server_profile_names_' . $id, '{}'), true);
     done(['domains' => is_array($domains) ? $domains : new stdClass(),
-        'names' => is_array($names) ? $names : new stdClass(),
+        'names' => is_array($names) ? array_intersect_key($names, [1 => true, 2 => true]) : new stdClass(),
         'billing' => json_decode((string) setting('server_profile_billing_' . $id, '{}')) ?: new stdClass(),
         'agent' => json_decode((string) setting('profile_agent_' . $id, '{}')) ?: new stdClass(),
         'profiles' => SubscriptionProfiles::read((string) setting('sub_profiles', '[]')),

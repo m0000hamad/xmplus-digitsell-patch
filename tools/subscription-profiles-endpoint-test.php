@@ -54,6 +54,15 @@ function runDomains(string $verb, array $body): array {
     try { require ROOT . '/app/Patch/SubscriptionProfilesEndpoint.php'; } catch (EndpointResult $e) { return $e->data; }
     throw new RuntimeException('No response');
 }
+$current = json_decode(setting('sub_profiles'), true);
+$old = [1 => 'قدیمی — ' . $current[0]['name'], 2 => 'قدیمی — ' . $current[1]['name']];
+putSetting('server_profile_names_11', json_encode($old));
+putSetting('server_profile_names_12', json_encode([1 => 'سفارشی', 2 => 'tunnel — ' . $current[1]['name']]));
+$migrate = require dirname(__DIR__) . '/migrations/050_subscription_names.php';
+$migrate(db()); $migrate(db());
+check(runDomains('get', ['server_id'=>11])['names'] === [1=>'',2=>''], 'old paired suggestions follow the renamed server');
+check(json_decode(setting('server_profile_names_11'),true)['legacyDefaults'] === $old, 'previous suggestions recoverable');
+check(runDomains('get', ['server_id'=>12])['names'] === [1=>'سفارشی',2=>''], 'custom label preserved independently');
 $before = setting('sub_profiles');
 $body = ['server_id' => 11, 'token' => $initial['token'], 'domains' => '{"1":" First.Example.com. ","2":"second.example.com"}'];
 check(runDomains('get', ['server_id' => 11])['ok'], 'server editor loads existing profiles without changing configuration');

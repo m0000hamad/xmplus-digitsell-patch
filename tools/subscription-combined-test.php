@@ -39,7 +39,8 @@ check(!SubscriptionProfiles::resolve([$a,$b],'3',['server_group'=>2],['enabled'=
 $b['enabled'] = false;
 check(SubscriptionProfiles::resolve([$a,$b],'3',['server_group'=>2],$combined)['servers'] === [11,12], 'disabled source excluded');
 $a['servers']=[11,12];$b=$a;
-$settings=['sub_profiles'=>json_encode([$a,$b]),'sub_profiles_combined'=>json_encode($combined),'sub_profiles_secret'=>'fixture',
+$a['name']='Direct'; $b['name']='Tunnel';
+$settings=['server_profile_names_11'=>'{"1":"","2":"0"}','sub_profiles'=>json_encode([$a,$b]),'sub_profiles_combined'=>json_encode($combined),'sub_profiles_secret'=>'fixture',
  'server_profile_domains_11'=>'{"1":"first.example.invalid","2":"second.example.invalid"}',
  'server_profile_billing_11'=>'{"enabled":true,"ports":{"1":1443,"2":2443}}'];
 $_SERVER['REQUEST_URI']='/link/fixture_token';$until=time()+60;
@@ -48,6 +49,7 @@ SubscriptionProfiles::scope($settings);
 $node=new \App\Http\Models\Server(['id'=>11,'address'=>'native.example.invalid','name'=>'Same name','port'=>443]);
 $same=new \App\Http\Models\Server(['id'=>12,'address'=>'duplicate.example.invalid','name'=>'Duplicate','port'=>443]);
 $rows=$node->newCollection([$node,$same]);
+check($rows[0]->name === 'Same name' && $rows[1]->name === '0', 'empty inherits, literal zero overrides, titles excluded');
 check(count($rows)===3, 'distinct per-profile endpoints retained and exact duplicates removed');
 check($node->newCollection($rows)===$rows, 'ORM rebuilding a collection must not expand variants twice');
 check([$rows[0]->address,$rows[0]->port(),$rows[1]->address,$rows[1]->port()]===['first.example.invalid',1443,'second.example.invalid',2443], 'native clones retain each source hostname and billing port');
