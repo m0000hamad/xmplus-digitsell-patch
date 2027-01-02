@@ -71,6 +71,7 @@ check(!runDomains('save', array_replace($body, ['server_id' => 999]))['ok'], 'do
 check(runDomains('save', $body)['ok'], 'two domains saved for same native server');
 check(runDomains('get', ['server_id' => 11])['domains'] == [1 => 'first.example.com', 2 => 'second.example.com'], 'normalized per-link domains round trip');
 $saved = setting('server_profile_domains_11');
+check(json_decode(setting('server_profile_names_11'),true)['legacyDefaults'] === $old, 'domain-only form leaves historical aliases untouched');
 foreach (['https://bad.example.com', 'bad.example.com:443', 'bad.example.com/path', 'bad.example.com?x=1', 'bad_example.com', '<script>'] as $bad) {
     check(!runDomains('save', array_replace($body, ['domains' => json_encode([1 => 'good.example.com', 2 => $bad])]))['ok']
         && setting('server_profile_domains_11') === $saved, 'invalid domain rejected atomically: ' . $bad);

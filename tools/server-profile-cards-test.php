@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/../patch/app/Patch/ServerProfileCards.php';
 function check($ok, $message) { if (!$ok) throw new RuntimeException($message); echo "PASS $message\n"; }
-$cards = [['id'=>11,'name'=>'Native','server'=>'Vless','online'=>1,'info'=>'DE',
+$cards = [['id'=>11,'name'=>'Native <name>','server'=>'Vless','online'=>1,'info'=>'DE',
     'link'=>'vless://fixture@native.invalid:443?security=tls&sni=tls.invalid&type=ws&path=%2Fsocket#Native'],
     ['id'=>12,'name'=>'Unmapped','link'=>'trojan://fixture@other.invalid:443#Other']];
 $a = ['enabled'=>true,'groups'=>[2],'servers'=>[11,99]];
@@ -11,8 +11,8 @@ $settings = ['sub_profiles'=>json_encode([$a,$a]),
     'server_profile_names_11'=>'{"1":"First <name>","2":"Second"}'];
 $rows = ServerProfileCards::expand($cards, $settings, ['server_group'=>2]);
 check(count($rows) === 3, 'two distinct cards and untouched unmapped server; no extra node access');
-check($rows[0]['link'] === 'vless://fixture@first.invalid:2052?security=tls&sni=tls.invalid&type=ws&path=%2Fsocket#' . rawurlencode('First <name>'), 'first card preserves native credentials and transport');
-check($rows[1]['link'] === 'vless://fixture@second.invalid:2053?security=tls&sni=tls.invalid&type=ws&path=%2Fsocket#Second', 'second card has its own address, port and label');
+check($rows[0]['link'] === 'vless://fixture@first.invalid:2052?security=tls&sni=tls.invalid&type=ws&path=%2Fsocket#' . rawurlencode('Native <name>'), 'first card preserves native credentials and transport');
+check($rows[1]['link'] === 'vless://fixture@second.invalid:2053?security=tls&sni=tls.invalid&type=ws&path=%2Fsocket#Native%20%3Cname%3E', 'second card keeps the native label and its own endpoint');
 check($rows[2] === $cards[1] && $rows[1]['online'] === 1, 'native metadata and unmapped cards retained');
 check(ServerProfileCards::expand($cards,$settings,['server_group'=>4]) === $cards, 'other group gets no profile overrides');
 $settings['sub_profiles'] = json_encode([$a, ['enabled'=>false]+$a]);
@@ -54,7 +54,7 @@ if (isset($argv[1])) {
     $template = preg_replace('~\{include file=\x27user/layout/(header|footer)\.tpl\x27\}~', '', $template);
     $html = $smarty->fetch('string:' . $template);
     check(substr_count($html, 'srv-qr-open"') === 3, 'real Smarty page renders one QR action for each expanded card');
-    check(strpos($html, 'First &lt;name&gt; (2052)') !== false && strpos($html,'First <name>') === false, 'profile card names are escaped');
+    check(strpos($html, 'Native &lt;name&gt; (2052)') !== false && strpos($html,'Native <name>') === false, 'profile card names are escaped');
     foreach ([$rows[0]['link'],$rows[1]['link']] as $link) {
         check(substr_count($html, htmlspecialchars($link, ENT_QUOTES, 'UTF-8')) === 2, 'QR and copy buttons use the same independent config');
     }

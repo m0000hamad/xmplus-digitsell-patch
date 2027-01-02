@@ -5,9 +5,9 @@ document.addEventListener('DOMContentLoaded', function () {
   const address = document.getElementById('address');
   if (!match || !address) return;
   const box = document.createElement('div'); box.className = 'border rounded p-3 my-3';
-  const title = document.createElement('h5'); title.textContent = 'نام و دامنه هر لینک اشتراک'; box.appendChild(title);
+  const title = document.createElement('h5'); title.textContent = 'تنظیمات هر لینک اشتراک'; box.appendChild(title);
   const hint = document.createElement('p'); hint.className = 'small text-muted';
-  hint.textContent = 'هر لینک نام، دامنه، پورت و ضریب ترافیک خودش را دارد؛ UUID، SNI و سایر تنظیمات مشترک می‌مانند. مصرف هر دو از حجم همان حساب کم می‌شود. این بخش را با دکمه خودش ذخیره کنید.';
+  hint.textContent = 'نام کانفیگ همان نام سرور در فهرست انتخاب لینک است. تغییر نام را با دکمه ذخیره سرور ثبت کنید. هر لینک دامنه، پورت و ضریب ترافیک خودش را دارد؛ UUID، SNI و سایر تنظیمات مشترک می‌مانند. مصرف هر دو از حجم همان حساب کم می‌شود. این بخش را با دکمه خودش ذخیره کنید.';
   box.appendChild(hint);
   const fields = document.createElement('div'); box.appendChild(fields);
   const enabledLabel = document.createElement('label'); enabledLabel.className = 'd-block mb-3';
@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', function () {
   // Retain the native value for the encoded save handler, without a third UI field.
   address.closest('.row').hidden = true;
   const endpoint = '/xmplus-patch.php?do=subprofiles.domains.';
-  let token = ''; const inputs = {}, names = {}, ports = {}, rates = {}, speeds = {};
+  let token = ''; const inputs = {}, ports = {}, rates = {}, speeds = {};
   const shared = document.getElementById('speedlimit');
   const speedHint = document.createElement('p'); speedHint.className = 'small text-muted';
   billingHint.after(speedHint);
-  const nativeName = document.getElementById('name');
+
   const nativeNameLabel = document.querySelector('label[for="name"]');
-  if (nativeNameLabel) nativeNameLabel.textContent = 'نام سرور در پنل';
+  if (nativeNameLabel) nativeNameLabel.textContent = 'نام سرور در پنل و کانفیگ‌ها';
   function showPorts() {
     if (shared && shared.closest('.row')) shared.closest('.row').hidden = enabled.checked;
     speedHint.hidden = !enabled.checked;
@@ -57,13 +57,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const heading = document.createElement('legend'); heading.className = 'fs-6';
         heading.textContent = 'لینک ' + slot + (profile ? ' — ' + profile.name + (profile.enabled ? '' : ' (غیرفعال)') : ' (تعریف نشده)');
         group.appendChild(heading);
-        const nameLabel = document.createElement('label'); nameLabel.className = 'd-block mb-2'; nameLabel.textContent = 'نام اختصاصی این لینک (خالی بماند تا از نام سرور در پنل پیروی کند)';
-        const name = document.createElement('input'); name.type = 'text'; name.className = 'form-control mt-1'; name.maxLength = 80;
-        name.value = data.names[slot] || '';
-        const showDefault = () => { name.placeholder = nativeName ? nativeName.value : ''; };
-        showDefault();
-        if (nativeName) nativeName.addEventListener('input', showDefault);
-        names[slot] = name; nameLabel.appendChild(name); group.appendChild(nameLabel);
         const label = document.createElement('label'); label.className = 'd-block mb-2';
         label.textContent = 'دامنه اتصال این لینک';
         const input = document.createElement('input'); input.type = 'text'; input.className = 'form-control mt-1'; input.dir = 'ltr'; input.maxLength = 253;
@@ -98,7 +91,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const billing = {enabled: enabled.checked, ports: {1: ports[1].value, 2: ports[2].value}, rates: {1: rates[1].value, 2: rates[2].value}};
       if (enabled.checked && (speeds[1].defaultValue !== speeds[1].value || speeds[2].defaultValue !== speeds[2].value))
         billing.speeds = {1: speeds[1].value, 2: speeds[2].value};
-      const body = new URLSearchParams({token, server_id: match[1], domains: JSON.stringify({1: inputs[1].value, 2: inputs[2].value}), names: JSON.stringify({1: names[1].value, 2: names[2].value}), billing: JSON.stringify(billing)});
+      const body = new URLSearchParams({token, server_id: match[1], domains: JSON.stringify({1: inputs[1].value, 2: inputs[2].value}), billing: JSON.stringify(billing)});
       const data = await (await fetch(endpoint + 'save', {method: 'POST', credentials: 'same-origin', body})).json();
       if (!data.ok) throw new Error(data.error);
       if (billing.speeds) Object.values(speeds).forEach(field => field.defaultValue = field.value);

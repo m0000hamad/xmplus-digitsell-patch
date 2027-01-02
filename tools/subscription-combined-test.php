@@ -49,7 +49,7 @@ SubscriptionProfiles::scope($settings);
 $node=new \App\Http\Models\Server(['id'=>11,'address'=>'native.example.invalid','name'=>'Same name','port'=>443]);
 $same=new \App\Http\Models\Server(['id'=>12,'address'=>'duplicate.example.invalid','name'=>'Duplicate','port'=>443]);
 $rows=$node->newCollection([$node,$same]);
-check($rows[0]->name === 'Same name' && $rows[1]->name === '0', 'empty inherits, literal zero overrides, titles excluded');
+check($rows[0]->name === 'Same name' && $rows[1]->name === 'Same name (2)', 'combined uses native labels and disambiguates duplicate endpoints');
 check(count($rows)===3, 'distinct per-profile endpoints retained and exact duplicates removed');
 check($node->newCollection($rows)===$rows, 'ORM rebuilding a collection must not expand variants twice');
 check([$rows[0]->address,$rows[0]->port(),$rows[1]->address,$rows[1]->port()]===['first.example.invalid',1443,'second.example.invalid',2443], 'native clones retain each source hostname and billing port');

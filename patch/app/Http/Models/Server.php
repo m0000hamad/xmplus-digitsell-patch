@@ -25,8 +25,7 @@ final class Server extends Model
 
     public function getNameAttribute($value)
     {
-        require_once dirname(__DIR__, 2) . '/Patch/SubscriptionProfiles.php';
-        return \SubscriptionProfiles::name((int) $this->id, $value, $this->subscriptionProfileSlot) . $this->subscriptionProfileNameSuffix;
+        return $value . $this->subscriptionProfileNameSuffix;
     }
 
     protected $connection = 'default';
@@ -91,14 +90,8 @@ final class Server extends Model
 
     public function servername($emoji)
     {
-		/*
-		if($emoji == true){
-			$country = Country::where('iso',$this->country)->first();
-			return $country->emoji.' '.$this->name;
-		}else{
-			return $this->name;
-		}
-		*/
+        require_once dirname(__DIR__, 2) . '/Patch/SubscriptionProfiles.php';
+        if (\SubscriptionProfiles::active()) return $this->name;
 		if($emoji == true){
 			$emoji = (new Emoji)->getEmoji($this->country);
 			return $emoji.' '.$this->name;

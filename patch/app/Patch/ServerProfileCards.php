@@ -14,7 +14,6 @@ final class ServerProfileCards
             $id = (int) $card['id'];
             $billing = json_decode((string) ($settings['server_profile_billing_' . $id] ?? '{}'), true);
             $domains = json_decode((string) ($settings['server_profile_domains_' . $id] ?? '{}'), true);
-            $names = json_decode((string) ($settings['server_profile_names_' . $id] ?? '{}'), true);
             $variants = [];
             if (!empty($billing['enabled'])) foreach ($profiles as $index => $profile) {
                 $slot = $index + 1;
@@ -22,10 +21,8 @@ final class ServerProfileCards
                 $port = filter_var($billing['ports'][$slot] ?? null, FILTER_VALIDATE_INT,
                     ['options' => ['min_range' => 1, 'max_range' => 65535]]);
                 if (!$port) continue;
-                $name = ($names[$slot] ?? '') !== '' ? $names[$slot] : $card['name'];
-                // The port keeps otherwise-identical names distinguishable in panel search only.
-                $label = $name;
-                $name .= ' (' . $port . ')';
+                $label = $card['name'];
+                $name = $label . ' (' . $port . ')';
                 $link = self::link((string) $card['link'], (string) ($domains[$slot] ?? ''), $port, $label);
                 if ($link === null) continue;
                 $variants[$link] = array_replace($card, ['name' => $name, 'link' => $link]);

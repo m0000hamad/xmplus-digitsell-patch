@@ -48,7 +48,7 @@ $profile = ['enabled' => true, 'groups' => [2], 'servers' => [11]];
 $settings = ['sub_profiles_secret' => 'fixture-secret', 'sub_profiles' => json_encode([$profile, $profile]),
     'server_profile_domains_11' => '{"1":"first.example.com","2":"second.example.com"}',
     'server_profile_domains_12' => '{"1":"hidden.example.com","2":"hidden.example.com"}'];
-if (($argv[2] ?? '') === 'names') $settings['server_profile_names_11'] = json_encode([1 => 'آلمان مستقیم', 2 => 'آلمان تانل']);
+if (($argv[2] ?? '') === 'names') $settings['server_profile_names_11'] = json_encode([1 => 'Old — Former title', 2 => 'Old standalone']);
 if (($argv[2] ?? '') === 'empty') $settings['server_profile_domains_11'] = '{"1":"","2":""}';
 $_SERVER['REQUEST_URI'] = '/link/fixture_token';
 $_SERVER['HTTP_X_DIGITSELL_PROFILE'] = $slot . ':' . (time() + 60) . ':forged';
@@ -59,13 +59,13 @@ $_SERVER['HTTP_X_DIGITSELL_PROFILE'] = "$slot:$until:" . hash_hmac('sha256', "$s
 \SubscriptionProfiles::scope($settings);
 $expected = $slot === '1' ? 'first.example.com' : 'second.example.com';
 if (($argv[2] ?? '') === 'empty') $expected = 'original.example.com';
+$renamed = new \App\Http\Models\Server(array_replace($attributes, ['name' => 'جدید ۲']));
+check($renamed->servername(true) === 'جدید ۲', 'second rename is read from the selected node without title or emoji');
 foreach (array_keys($baseline) as $type) {
     $want = array_replace($baseline[$type], ['add' => $expected]);
-    if (($argv[2] ?? '') === 'names') $want['name'] = $want['remark'] = $slot === '1' ? 'آلمان مستقیم' : 'آلمان تانل';
-    check($node->getServerItem($user, $type, false) === $want, "$type profile $slot changes only connection address");
+    check($node->getServerItem($user, $type, true) === $want, "$type profile $slot changes only connection address");
     $want = array_replace($relayBaseline[$type], ['add' => $expected]);
-    if (($argv[2] ?? '') === 'names') $want['name'] = $want['remark'] = $slot === '1' ? 'آلمان مستقیم' : 'آلمان تانل';
-    check($relay->getServerItem($user, $type, false) === $want, "$type relay profile $slot preserves every transport and credential field");
+    check($relay->getServerItem($user, $type, true) === $want, "$type relay profile $slot preserves every transport and credential field");
 }
 check(\App\Http\Models\Model::$rows[12]->address === 'transport.example.com', 'private relay dependency does not inherit subscription address mapping');
 }

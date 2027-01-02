@@ -10,7 +10,7 @@ Its membership updates automatically from the two configured links. Subscribers
 receive only the enabled source links allowed for their own subscription group;
 a combined link cannot grant another group's servers or bypass native access.
 The same native node may appear twice when the source profiles use different
-names, hostnames or ports; each preserves its original connection and billing
+hostnames or ports; each preserves its original connection and billing
 variant. Identical entries appear once. No customer/node configuration changes
 are required. Turning the checkbox off hides the card and rejects its endpoint.
 
@@ -26,34 +26,15 @@ credential/configuration/quota shared and distinguishes usage at the two
 inbounds. Existing names/domains and legacy ports work unchanged until enabled.
 See [PROFILE_BILLING.md](PROFILE_BILLING.md).
 
-Installed and published follow-up **1.38.4**, 2026-10-30: every existing
-Admin → Server → Edit page adds a “نام و دامنه هر لینک اشتراک” block beneath the native
-address position, hiding the original address row at the owner's request.
-Only two profile groups remain visible, each with its own server name and
-hostname, labeled with the subscription titles. Each group maps directly to
-that profile, including when both profiles contain
-the same server. The block has its own explicit save button. Native server-save
-continues to save the shared connection configuration independently. Unconfigured
-hostnames start with the existing address. Suggested names append the profile
-title so direct/tunnel entries can be distinguished; names remain editable.
-All four visible fields are required. The native name is labeled “نام سرور در پنل”.
-The hidden original input remains for encoded native-handler compatibility.
+As of 1.41.43 the server name shown beside the selection checkbox is also the
+config label. Edit it on the native server form. Link titles label subscriptions
+only. Direct and relay configs use the selected server's current name. Combined
+links disambiguate repeated labels with numeric suffixes. Stored legacy aliases
+are ignored for subscriptions and left in place for historical reporting.
 
-Absent/legacy empty overrides use the server's original values. Only the display
-name and connection address change in an authenticated profile subscription: UUID/password, SNI, TLS,
-transport host/path, port, protocol and node identity stay native. This feature
-does not configure DNS or certificates; the supplied hostname must already route
-to the intended connection. Selecting a hostname does not add that server to a
-profile or expand its access. The original native subscription stays unchanged.
-
-Each server's two overrides are stored together in the existing settings table
-as `server_profile_domains_<id>` and `server_profile_names_<id>`. Saves validate
-the real server, admin session, CSRF, both hostnames and UTF-8 names before writing
-the two settings in one transaction; other servers and the profile definitions
-are untouched. No schema migration or node restart is required. The shipped
-native Server model adds address and name accessors; verified profile context
-supplies overrides, with stored values as fallbacks. A relay uses
-the selected entry's hostname and retains its underlying transport settings.
+The separate link form saves hostnames and optional port, rate and speed settings.
+The original address stays in the native form for compatibility. Domain changes
+do not modify membership, credentials or TLS settings.
 
 Additional local validation:
 

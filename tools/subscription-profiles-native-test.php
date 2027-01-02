@@ -90,7 +90,7 @@ if ($domainFixture) {
     $node = App\Http\Models\Server::find(900001);
     $item = $node->getServerItem(App\Http\Models\User::find(900001), $argv[5] ?? 'Trojan', false);
     $expectedAddress = $slot === '0' ? 'direct.example.invalid' : ($slot === '2' ? 'second.example.invalid' : 'first.example.invalid');
-    $expectedName = $slot === '0' ? 'PROFILE-DIRECT' : ($slot === '2' ? 'PROFILE-SECOND' : 'PROFILE-FIRST');
+    $expectedName = 'PROFILE-DIRECT';
     $expectedPort = $billingFixture && $slot !== '0' ? ($slot === '2' ? 2443 : 1443) : 443;
     if ($item['add'] !== $expectedAddress || $item['sni'] !== 'example.invalid' || $item['port'] !== $expectedPort
         || $item['name'] !== $expectedName || $item['remark'] !== $expectedName
@@ -108,8 +108,8 @@ $decoded = base64_decode($body, true);
 if ($decoded !== false) $body = $decoded;
 $want = $slot === '2' && !$domainFixture ? 'TUNNEL' : 'DIRECT';
 $other = $slot === '2' && !$domainFixture ? 'DIRECT' : 'TUNNEL';
-if ($domainFixture && $slot !== '0') $want = $slot === '2' ? 'SECOND' : 'FIRST';
-if ($domainFixture && strpos($body, $expectedAddress) === false) {
+if ($domainFixture && preg_match('/PROFILE-(FIRST|SECOND)/', $body)) throw new RuntimeException('Stale alias in serialized output');
+if ($domainFixture && (strpos($body, $expectedAddress) === false || $slot === '3')) {
     // Native VMess, Shadowrocket VLESS and SS URIs can encode the endpoint again.
     if (preg_match_all('~(?:vmess|vless|ss)://([A-Za-z0-9+/_=-]+)(?=[?#\s]|$)~', $body, $links)) {
         foreach ($links[1] as $link) $body .= "\n" . base64_decode(strtr($link, '-_', '+/'));
@@ -129,7 +129,7 @@ if ($response->getStatusCode() !== 200 || strpos($body, 'PROFILE-' . $want) === 
     echo substr($body, 0, 500) . "\n";
     exit(1);
 }
-if ($slot === '3' && (strpos($body, 'PROFILE-' . ($domainFixture ? 'SECOND' : 'TUNNEL')) === false
+if ($slot === '3' && (strpos($body, $domainFixture ? 'second.example.invalid' : 'PROFILE-TUNNEL') === false
     || ($billingFixture && (strpos($body, '1443') === false || strpos($body, '2443') === false)))) {
     throw new RuntimeException('Combined native format omitted one source profile');
 }

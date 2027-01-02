@@ -1,3 +1,7 @@
+## 1.41.43 - Use the checked server's current name for subscription configs
+
+1.41.42 published on main at 1611400be981fd663717662499920b64aa92f8b6. Its migration missed standalone aliases and suggestions left after a profile title change. The profile model now reads the native server label directly for both name and remark. Country prefixes are suppressed for authenticated profiles, while combined duplicate labels retain numeric disambiguation. Profile titles stay in the subscription header. The link editor no longer offers an independent name. Domain saves preserve historical alias settings. No billing or group access changes. Verified local direct and relay model cases, URI labels, cards, endpoint, combined scope, info rows and billing fixtures. Native installation and authenticated live checks pending at packaging.
+
 ## 1.41.42 - Independent subscription labels
 
 Blank per-link names inherit the current server name. Link titles no longer seed config names. Migration 050 recognizes matching native suggestions or two old suggestions sharing a base and matching both current link titles. Other custom labels remain. Ambiguous old labels can be cleared in the link editor. Previous suggestions remain in legacyDefaults until the next explicit names save. Panel cards display the port only in the UI. Combined duplicate names still receive numeric suffixes. Local endpoint, combined, card and scope suites passed. Publication and live checks pending at packaging.

@@ -5,7 +5,7 @@ declare(strict_types=1);
 final class SubscriptionProfiles
 {
     private static $addresses = [];
-    private static $names = [];
+    private static $installed = false;
     private static $ports = [];
     private static $variants = [];
 
@@ -75,10 +75,9 @@ final class SubscriptionProfiles
         return self::$ports[$serverId] ?? $fallback;
     }
 
-    public static function name(int $serverId, $fallback, ?int $slot = null)
+    public static function active(): bool
     {
-        if ($slot !== null) return self::$variants[$serverId][$slot]['name'] ?? $fallback;
-        return self::$names[$serverId] ?? $fallback;
+        return self::$installed;
     }
 
     public static function address(int $serverId, $fallback, ?int $slot = null)
@@ -125,8 +124,7 @@ final class SubscriptionProfiles
     /** Called from ConfigProvider only for authenticated internal /link requests. */
     public static function scope(array $settings): void
     {
-        static $installed = false;
-        if ($installed || empty($_SERVER['HTTP_X_DIGITSELL_PROFILE'])) return;
+        if (self::$installed || empty($_SERVER['HTTP_X_DIGITSELL_PROFILE'])) return;
         $parts = explode(':', (string) $_SERVER['HTTP_X_DIGITSELL_PROFILE']);
         if (count($parts) !== 3) return;
         [$slot, $until, $mac] = $parts;
@@ -148,11 +146,9 @@ final class SubscriptionProfiles
                 foreach ($source['servers'] as $id) {
                     $billing = json_decode((string) ($settings['server_profile_billing_' . $id] ?? '{}'), true);
                     $domains = json_decode((string) ($settings['server_profile_domains_' . $id] ?? '{}'), true);
-                    $names = json_decode((string) ($settings['server_profile_names_' . $id] ?? '{}'), true);
                     self::$variants[(int) $id][$sourceSlot] = [
                         'port' => !empty($billing['enabled']) ? ($billing['ports'][$sourceSlot] ?? null) : null,
-                        'address' => ($domains[$sourceSlot] ?? '') ?: null,
-                        'name' => isset($names[$sourceSlot]) && is_string($names[$sourceSlot]) && $names[$sourceSlot] !== '' ? $names[$sourceSlot] : null];
+                        'address' => ($domains[$sourceSlot] ?? '') ?: null];
                 }
             }
         }
@@ -163,13 +159,10 @@ final class SubscriptionProfiles
             $domains = json_decode((string) ($settings['server_profile_domains_' . $id] ?? '{}'), true);
             $domain = is_array($domains) ? ($domains[$slot] ?? '') : '';
             if (is_string($domain) && $domain !== '') self::$addresses[$id] = $domain;
-            $names = json_decode((string) ($settings['server_profile_names_' . $id] ?? '{}'), true);
-            $name = is_array($names) ? ($names[$slot] ?? '') : '';
-            if (is_string($name) && $name !== '') self::$names[$id] = $name;
         }
         $dependencies = array_map('intval', \Illuminate\Database\Capsule\Manager::table('servers')
             ->whereIn('id', $ids)->where('relay_type', 2)->pluck('relayid')->all());
-        $installed = true;
+        self::$installed = true;
         \App\Http\Models\Server::addGlobalScope('digitsell_subscription_profile', static function ($query) use ($ids, $dependencies, $slot) {
             $query->whereIn('servers.id', self::queryIds($ids, $dependencies, $query->getQuery()->wheres ?? []));
             header('X-Digitsell-Profile-Applied: ' . $slot);

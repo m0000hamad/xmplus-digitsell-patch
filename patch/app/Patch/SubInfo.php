@@ -198,7 +198,7 @@ function subinfoFetch(string $url): ?array
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_TIMEOUT => 15,
             CURLOPT_USERAGENT => (string) ($_SERVER['HTTP_USER_AGENT'] ?? 'xmplus-subinfo'),
-            CURLOPT_HTTPHEADER => array_merge(['X-Sub-Raw: 1', 'Accept: */*'], $GLOBALS['subProfileHeader'] ?? []),
+            CURLOPT_HTTPHEADER => array_merge(['X-Sub-Raw: 1', 'Accept: */*', 'Cache-Control: no-cache'], $GLOBALS['subProfileHeader'] ?? []),
             CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$headers): int {
                 $parts = explode(':', $line, 2);
                 if (count($parts) === 2) {
@@ -424,6 +424,7 @@ $withRows = $isList && $lines !== [];
 $controlsRows = $isList && $user !== null && ($managedRows || $lines !== []);
 
 header_remove('Content-Type');
+header('Cache-Control: private, no-store');
 header('Content-Type: text/plain; charset=utf-8');
 foreach ($upstream['headers'] as $name => $value) {
     // an HTML type would make some apps treat the list as a web page

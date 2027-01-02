@@ -71,7 +71,7 @@ if (in_array($action, ['subprofiles.domains.get', 'subprofiles.domains.save'], t
         db()->beginTransaction();
         try {
             putSetting($key, json_encode($domains, JSON_UNESCAPED_UNICODE));
-            putSetting('server_profile_names_' . $id, json_encode($names, JSON_UNESCAPED_UNICODE));
+            if (isset($_POST['names'])) putSetting('server_profile_names_' . $id, json_encode($names, JSON_UNESCAPED_UNICODE));
             if ($billing !== null) {
                 putSetting('server_profile_billing_' . $id, json_encode($billing));
                 if ($billing['enabled']) putSetting('server_profile_billing_history_' . $id . '_' . $billing['revision'], json_encode($billing));
