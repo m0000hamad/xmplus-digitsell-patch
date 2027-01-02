@@ -467,35 +467,21 @@ html[data-hs-theme="dark"] .srv-link-field {
 		});
 	}
 
+{/literal}{include file='common/configqr.tpl'}{literal}
 	function openQr(button) {
-		var id = button.getAttribute('data-id');
 		currentLink = button.getAttribute('data-link') || '';
-
 		if (linkField) { linkField.value = currentLink; }
 		document.getElementById('name').textContent = button.getAttribute('data-name') || '';
 		document.getElementById('type').textContent = '';
-		document.getElementById('qrcode').innerHTML = '';
-
-		layer.load(2);
-		$.ajax({
-			type: 'POST',
-			url: '/portal/server/' + id,
-			dataType: 'json',
-			data: { id: id },
-			success: function (data) {
-				layer.closeAll('loading');
-				if (data.ret) {
-					document.getElementById('type').textContent = data.type;
-					document.getElementById('name').textContent = data.name;
-					document.getElementById('qrcode').innerHTML = data.qrcode;
-					$('#server-info').modal('show');
-				}
-			},
-			error: function (jqXHR) {
-				layer.closeAll('loading');
-				layer.msg(jqXHR.responseText);
-			}
-		});
+		var box = document.getElementById('qrcode');
+		var canvas = document.createElement('canvas');
+		box.textContent = '';
+		if (drawLocalQr(canvas, currentLink)) {
+			box.appendChild(canvas);
+		} else {
+			box.textContent = 'کانفیگ برای کد QR طولانی است. از کپی کانفیگ استفاده کنید.';
+		}
+		$('#server-info').modal('show');
 	}
 
 	grid.addEventListener('click', function (event) {

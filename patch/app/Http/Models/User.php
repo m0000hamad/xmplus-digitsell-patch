@@ -26,7 +26,7 @@ final class User extends Model
     private static $reserveLinkedFor = 0;
     private $todayUsage;
 
-    private function profileAccount(): array
+    public function profileAccount(): array
     {
         require_once dirname(__DIR__, 2) . '/Patch/WalletProfiles.php';
         return \WalletProfiles::account(DB::connection('default')->getPdo(), (int) $this->id,

@@ -10,6 +10,26 @@ final class Server extends Model
     public $subscriptionProfileSlot = null;
     public $subscriptionProfileNameSuffix = '';
 
+    protected static function boot()
+    {
+        parent::boot();
+        $path = rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+        if ($path === '/portal/servers' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+            static::addGlobalScope('digitsell_portal_cards', static function ($query) {
+                $viewer = \App\Services\AuthService::getUser();
+                if (!$viewer || !(int) $viewer->id) {
+                    $query->whereIn('servers.id', []);
+                    return;
+                }
+                $account = $viewer->profileAccount();
+                if (empty($account['wallet'])) return;
+                require_once dirname(__DIR__, 2) . '/Patch/ServerProfileCards.php';
+                $config = new \App\Provider\ConfigProvider();
+                \ServerProfileCards::scopeWallet($query, (string) $config->get('sub_profiles'), $account);
+            });
+        }
+    }
+
     public function newCollection(array $models = [])
     {
         require_once dirname(__DIR__, 2) . '/Patch/SubscriptionProfiles.php';

@@ -1,3 +1,9 @@
+## 1.41.45 - Match the Servers page to enabled subscription selections
+
+Publication only at the owner's request. Previous 1.41.44 published on main as ccec25b64f21068e1892a80f229124c1d520f482. The GET /portal/servers query for a funded wallet now uses the same selected active IDs and group projection as profiled subscriptions. Private relay dependencies remain available for the model's internal lookups. Native package queries retain their group filter. Before rendering, both paths intersect the cards with enabled, authorized profile selections. Unselected cards and invalid split ports no longer fall back to native configs. Domain-only profiles keep the native port. Identical variants on the same node collapse. Sites without profile configuration keep native cards.
+
+The QR dialog uses the exact copy URI via the existing local invite QR encoder extracted into common/configqr.tpl. No extra request by server ID. Local scope and card fixtures, wallet transitions, billing, subscription suites and JS canvas/copy smoke checks passed. Native encoded controller and authenticated UI remain unverified. No server access, billing changes or installation during this release.
+
 ## 1.41.44 - Funded wallet subscription profiles
 
 Publish only. The owner will install via Settings. No customer records, live charges, account changes or live installation verified. Prior main 1.41.43 was published as d46ef21867e23ecd64cd47891f89ac3a7a3d39dd.

@@ -1,46 +1,72 @@
 <?php
 declare(strict_types=1);
 
-/** Expand only already-authorized native server cards, never query extra nodes. */
+require_once __DIR__ . '/WalletProfiles.php';
+
 final class ServerProfileCards
 {
+    /** Supply the native card serializer with the same selection as wallet subscriptions. */
+    public static function scopeWallet($query, string $json, array $account): void
+    {
+        if (empty($account['wallet']) || !empty($account['blocked']) || !SubscriptionProfiles::read($json)) return;
+        $ids = WalletProfiles::ids($json);
+        if (!$ids) {
+            $query->whereIn('servers.id', []);
+            return;
+        }
+        $dependencies = \Illuminate\Database\Capsule\Manager::table('servers')
+            ->whereIn('id', $ids)->where('status', 1)->where('relay_type', 2)
+            ->pluck('relayid')->all();
+        $selected = SubscriptionProfiles::queryIds($ids, array_map('intval', $dependencies), $query->getQuery()->wheres ?? []);
+        if ($selected === $ids) WalletProfiles::project($query, $ids, (int) $account['server_group']);
+        $query->whereIn('servers.id', $selected);
+    }
+
     public static function expand(iterable $cards, array $settings, array $user): array
     {
-        require_once __DIR__ . '/SubscriptionProfiles.php';
-        $profiles = SubscriptionProfiles::sources(
-            SubscriptionProfiles::read((string) ($settings['sub_profiles'] ?? '[]')), $user);
+        if (!empty($user['blocked'])) return [];
+        $configured = SubscriptionProfiles::read((string) ($settings['sub_profiles'] ?? '[]'));
+        if (!$configured) return is_array($cards) ? $cards : iterator_to_array($cards, false);
+        $slots = [];
+        foreach (SubscriptionProfiles::sources($configured, $user) as $index => $profile) {
+            foreach ($profile['servers'] ?? [] as $id) $slots[(int) $id][] = $index + 1;
+        }
         $result = [];
         foreach ($cards as $card) {
             $id = (int) $card['id'];
+            if (empty($slots[$id])) continue;
             $billing = json_decode((string) ($settings['server_profile_billing_' . $id] ?? '{}'), true);
             $domains = json_decode((string) ($settings['server_profile_domains_' . $id] ?? '{}'), true);
             $variants = [];
-            if (!empty($billing['enabled'])) foreach ($profiles as $index => $profile) {
-                $slot = $index + 1;
-                if (!in_array($id, array_map('intval', $profile['servers'] ?? []), true)) continue;
-                $port = filter_var($billing['ports'][$slot] ?? null, FILTER_VALIDATE_INT,
-                    ['options' => ['min_range' => 1, 'max_range' => 65535]]);
-                if (!$port) continue;
+            foreach ($slots[$id] as $slot) {
+                $port = null;
+                if (!empty($billing['enabled'])) {
+                    $port = filter_var($billing['ports'][$slot] ?? null, FILTER_VALIDATE_INT,
+                        ['options' => ['min_range' => 1, 'max_range' => 65535]]);
+                    if (!$port) continue;
+                }
                 $label = $card['name'];
-                $name = $label . ' (' . $port . ')';
-                $link = self::link((string) $card['link'], (string) ($domains[$slot] ?? ''), $port, $label);
-                if ($link === null) continue;
+                $host = (string) ($domains[$slot] ?? '');
+                $link = self::link((string) $card['link'], $host, $port, $label);
+                if ($link === null && $host === '' && $port === null) $link = (string) $card['link'];
+                if (!$link) continue;
+                $name = $port === null ? $label : $label . ' (' . $port . ')';
                 $variants[$link] = array_replace($card, ['name' => $name, 'link' => $link]);
             }
-            foreach ($variants ?: [$card] as $variant) $result[] = $variant;
+            foreach ($variants as $variant) $result[] = $variant;
         }
         return $result;
     }
 
     /** Preserve credentials, TLS/SNI, transport, plugin and all native query options. */
-    public static function link(string $link, string $host, int $port, string $name): ?string
+    public static function link(string $link, string $host, ?int $port, string $name): ?string
     {
         if (strpos($link, 'vmess://') === 0) {
             $payload = self::decode(substr($link, 8));
             $config = $payload === false ? null : json_decode($payload, true);
             if (!is_array($config) || !isset($config['add'], $config['port'])) return null;
             if ($host !== '') $config['add'] = $host;
-            $config['port'] = $port;
+            if ($port !== null) $config['port'] = $port;
             $config['ps'] = $name;
             return 'vmess://' . base64_encode(json_encode($config, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         }
@@ -55,10 +81,10 @@ final class ServerProfileCards
             $body = self::decode($queryAt === false ? $body : substr($body, 0, $queryAt));
             if ($body === false) return null;
         }
-        if (!preg_match('~^(.*@)(\[[^\]]+\]|[^:/?]+):[0-9]+(.*)$~s', $body, $endpoint)) return null;
+        if (!preg_match('~^(.*@)(\[[^\]]+\]|[^:/?]+):([0-9]+)(.*)$~s', $body, $endpoint)) return null;
         $address = $host === '' ? $endpoint[2] : $host;
         if (strpos($address, ':') !== false && $address[0] !== '[') $address = '[' . $address . ']';
-        $body = $endpoint[1] . $address . ':' . $port . $endpoint[3];
+        $body = $endpoint[1] . $address . ':' . ($port ?? $endpoint[3]) . $endpoint[4];
         if ($legacy) $body = base64_encode($body) . $query;
         return $scheme . '://' . $body . '#' . rawurlencode($name);
     }
