@@ -579,6 +579,7 @@ class PaygJob
 
 	private function transitions()
 	{
+        $this->walletNodes = null;
         $ids = DB::table('payg_wallet')->where('mode', '<>', 'plan')->orWhere('balance', '>', 0)->pluck('userid');
         foreach ($ids as $id) {
             try {
@@ -716,36 +717,28 @@ class PaygJob
 
 	private function prepareGroup($row)
 	{
-        // The selected profile IDs authorize wallet connections independently
-        // of group membership. Keep the old fallback for unprofiled installs.
-        $profiles = (string) $this->setting('sub_profiles', '[]');
-        if (\SubscriptionProfiles::read($profiles)) return (bool) \WalletProfiles::ids($profiles);
+        $hadPlan = (bool) $row->had_plan;
+        $groups = \WalletProfiles::groups($hadPlan, (string) $this->setting('payg_allowed_groups', '[]'),
+            (int) $this->setting('payg_group', 0));
+        if ($groups === []) return false;
+        $profiles = \SubscriptionProfiles::read((string) $this->setting('sub_profiles', '[]'));
+        if ($profiles) {
+            if ($this->walletNodes === null) {
+                $this->walletNodes = DB::table('servers')->where('status', 1)->pluck('server_group', 'id')->all();
+            }
+            return (bool) \WalletProfiles::selections($profiles, $groups, $this->walletNodes);
+        }
 
-		$allowed = json_decode((string) $this->setting('payg_allowed_groups', '[]'), true);
-		$allowed = is_array($allowed) ? array_values(array_unique(array_map('intval', $allowed))) : [];
-		$current = (int) $row->server_group;
+        // Legacy installations with no profile links have one native group.
+        if ($hadPlan) return $groups === null || in_array((int) $row->server_group, $groups, true);
+        if ((int) $row->server_group !== $groups[0]) {
+            DB::table('user')->where('id', $row->userid)->update(['server_group' => $groups[0]]);
+            $row->server_group = $groups[0];
+        }
+        return true;
+    }
 
-		if ((int) $row->had_plan === 1) {
-			// user had a subscription: allow their current group even if not in payg_allowed_groups
-			// (they were using it with their plan, so it should continue in balance mode)
-			if ($allowed !== [] && !in_array($current, $allowed, true)) {
-				echo date('Y-m-d H:i:s') . " user {$row->userid}: group $current not in payg_allowed_groups but had_plan=1, allowing anyway" . PHP_EOL;
-			}
-			return true;
-		}
-
-		$default = (int) $this->setting('payg_group', 0);
-		if ($default <= 0 || ($allowed !== [] && !in_array($default, $allowed, true))) {
-			return false;
-		}
-
-		if ($current !== $default) {
-			DB::table('user')->where('id', $row->userid)->update(['server_group' => $default]);
-			$row->server_group = $default;
-		}
-
-		return true;
-	}
+    private $walletNodes;
 
 	private function headroom($balance)
 	{

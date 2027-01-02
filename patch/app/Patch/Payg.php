@@ -866,10 +866,16 @@ function paygAdminSave(): void
     $allowedGroups = paygAdminSettings()['payg_allowed_groups'];
 
     if (isset($_POST['payg_allowed_groups'])) {
-        $raw = is_array($_POST['payg_allowed_groups']) ? $_POST['payg_allowed_groups'] : [];
-        $allowedGroups = array_values(array_unique(array_filter(array_map('intval', $raw), static function ($id) {
-            return $id > 0;
-        })));
+        $raw = $_POST['payg_allowed_groups'];
+        if ($raw === '') $raw = []; // Multi-select explicitly cleared.
+        if (!is_array($raw)) fail('invalid wallet groups');
+        $allowedGroups = [];
+        foreach ($raw as $id) {
+            $id = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (!$id) fail('invalid wallet group');
+            $allowedGroups[$id] = $id;
+        }
+        $allowedGroups = array_values($allowedGroups);
     }
 
     $toCheck = array_values(array_unique(array_merge($allowedGroups, $defaultGroup > 0 ? [$defaultGroup] : [])));
@@ -880,9 +886,6 @@ function paygAdminSave(): void
         if (count($check->fetchAll(PDO::FETCH_COLUMN)) !== count($toCheck)) {
             fail('an invalid server group was selected');
         }
-    }
-    if ($defaultGroup > 0 && $allowedGroups !== [] && !in_array($defaultGroup, $allowedGroups, true)) {
-        fail('the default group must be one of the allowed groups');
     }
     if (isset($_POST['payg_group'])) {
         putSetting('payg_group', (string) $defaultGroup);

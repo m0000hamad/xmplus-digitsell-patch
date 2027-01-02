@@ -1730,7 +1730,7 @@ $i18n['zh_CN'] = array(
 	'PaygAdmGroup'              => "无订阅账户的默认服务器组（0 = 禁用）",
 	'PaygAdmGroupHint'          => "只有从未有过订阅的账户充值后才会进入此组。",
 	'PaygAdmAllowedGroups'      => "套餐结束后允许的服务器组",
-	'PaygAdmAllowedGroupsHint'  => "仅当当前组在此列表中时才保留；留空表示允许所有组。",
+	'PaygAdmAllowedGroupsHint'  => "套餐结束后，余额用户可使用全部选中的组。留空表示所有组。",
 	'PaygAdmAllGroups'          => "服务器组",
 	'PaygAdmNoGroup'            => "无默认组（0）",
 	'PaygAdmIplimit'            => "钱包模式下的同时连接限制（0 = 不更改）",

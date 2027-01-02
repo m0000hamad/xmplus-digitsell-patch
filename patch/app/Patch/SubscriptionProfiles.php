@@ -20,14 +20,22 @@ final class SubscriptionProfiles
     /** Union only the enabled source profiles this subscriber may access. */
     public static function sources(array $profiles, array $user): array
     {
-        return array_filter($profiles, static function ($profile) use ($user) { return self::allowed($profile, $user); });
+        $sources = [];
+        foreach ($profiles as $index => $profile) {
+            if (!self::allowed($profile, $user, $index)) continue;
+            if (!empty($user['wallet'])) {
+                $profile['servers'] = array_values(array_intersect($profile['servers'] ?? [], $user['wallet_slots'][$index]));
+                if (!$profile['servers']) continue;
+            }
+            $sources[$index] = $profile;
+        }
+        return $sources;
     }
 
     public static function resolve(array $profiles, string $slot, array $user, array $combined): array
     {
         if (in_array($slot, ['1', '2'], true)) {
-            $profile = $profiles[(int) $slot - 1] ?? [];
-            return self::allowed($profile, $user) ? $profile : [];
+            return self::sources($profiles, $user)[(int) $slot - 1] ?? [];
         }
         if ($slot !== '3' || empty($combined['enabled'])) return [];
         $sources = self::sources($profiles, $user);
@@ -86,10 +94,10 @@ final class SubscriptionProfiles
         return self::$addresses[$serverId] ?? $fallback;
     }
 
-    public static function allowed(array $profile, array $user): bool
+    public static function allowed(array $profile, array $user, int $index = 0): bool
     {
         return empty($user['blocked']) && !empty($profile['enabled'])
-            && (!empty($user['wallet']) || in_array((int) ($user['server_group'] ?? 0), $profile['groups'] ?? [], true));
+            && (!empty($user['wallet']) ? !empty($user['wallet_slots'][$index]) : in_array((int) ($user['server_group'] ?? 0), $profile['groups'] ?? [], true));
     }
 
     public static function read(string $json): array

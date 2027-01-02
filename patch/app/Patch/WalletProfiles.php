@@ -24,53 +24,93 @@ final class WalletProfiles
 			  GROUP BY t.userid, billing_id";
     }
 
-    public static function ids(string $json): array
+    public const HAD_PLAN = 'EXISTS (SELECT 1 FROM orders paid WHERE paid.userid=w.userid AND paid.status=1 AND paid.packagetype=2)';
+
+    /** null means unrestricted for former subscribers. An empty array grants nothing. */
+    public static function groups(bool $hadPlan, string $allowed, int $default): ?array
     {
-        $ids = [];
-        foreach (SubscriptionProfiles::read($json) as $profile) {
+        if (!$hadPlan) return $default > 0 ? [$default] : [];
+        $list = json_decode($allowed, true);
+        if (!is_array($list)) return [];
+        if ($list === [] && trim($allowed) === '[]') return null;
+        return array_values(array_unique(array_filter(array_map('intval', $list), static function ($id) {
+            return $id > 0;
+        })));
+    }
+
+    /** A single authorized group must match BOTH the link and its active node. */
+    public static function selections(array $profiles, ?array $groups, array $nodes): array
+    {
+        $slots = [];
+        foreach ($profiles as $index => $profile) {
             if (empty($profile['enabled'])) continue;
-            foreach (($profile['servers'] ?? []) as $id) {
-                if ((int) $id > 0) $ids[(int) $id] = (int) $id;
+            $linkGroups = array_map('intval', $profile['groups'] ?? []);
+            if ($groups !== null) $linkGroups = array_intersect($linkGroups, $groups);
+            foreach ($profile['servers'] ?? [] as $id) {
+                $id = (int) $id;
+                if ($id <= 0 || !isset($nodes[$id])) continue;
+                $nodeGroups = array_map('intval', explode(',', (string) $nodes[$id]));
+                if (array_intersect($linkGroups, $nodeGroups)) $slots[$index][] = $id;
             }
         }
-        return array_values($ids);
+        return $slots;
     }
 
     public static function account(PDO $db, int $id, int $group, bool $enabled): array
     {
         $native = ['server_group' => $group];
         if (!$enabled || $id <= 0) return $native;
-        $q = $db->prepare("SELECT u.server_group, CASE WHEN " . self::PERIOD . "
+        $q = $db->prepare("SELECT u.server_group, " . self::HAD_PLAN . " AS had_plan, CASE WHEN " . self::PERIOD . "
             THEN CASE WHEN " . self::FUNDED . " AND u.status=1 AND u.expire_in>?
                 AND u.transfer_enable>u.u+u.d THEN 1 ELSE -1 END ELSE 0 END AS access_mode
             FROM user u LEFT JOIN payg_wallet w ON w.userid=u.id WHERE u.id=?");
         $q->execute([date('Y-m-d H:i:s'), $id]);
         $row = $q->fetch(PDO::FETCH_ASSOC);
         if (!$row || (int) $row['access_mode'] < 0) return ['blocked'=>true];
-        return ['server_group'=>(int) $row['server_group'], 'wallet'=>(int) $row['access_mode'] === 1];
+        $native = ['server_group'=>(int) $row['server_group']];
+        if (!(int) $row['access_mode']) return $native;
+        $settings = $db->query("SELECT name,value FROM settings WHERE name IN ('payg_allowed_groups','payg_group','sub_profiles')")
+            ->fetchAll(PDO::FETCH_KEY_PAIR);
+        $groups = self::groups((bool) $row['had_plan'], (string) ($settings['payg_allowed_groups'] ?? '[]'),
+            (int) ($settings['payg_group'] ?? 0));
+        if ($groups === []) return ['blocked'=>true];
+        $profiles = SubscriptionProfiles::read((string) ($settings['sub_profiles'] ?? '[]'));
+        if (!$profiles) return $native;
+        $nodes = $db->query('SELECT id,server_group FROM servers WHERE status=1')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $slots = self::selections($profiles, $groups, $nodes);
+        if (!$slots) return ['blocked'=>true];
+        return $native + ['wallet'=>true, 'wallet_slots'=>$slots];
     }
 
-    /** A selected relay may authenticate at its private transport node. */
-    public static function node($config, $server): ?bool
+    /** Evaluate both customer populations for the node and its public relays. */
+    public static function node($config, $server): ?array
     {
         if ($config->get('payg_enabled') != 1) return null;
-        $json = (string) $config->get('sub_profiles');
-        if (!SubscriptionProfiles::read($json)) return null;
-        $ids = self::ids($json);
-        if (!$ids || (int) $server->status !== 1) return false;
-        if (in_array((int) $server->id, $ids, true)) return true;
-        return \Illuminate\Database\Capsule\Manager::table('servers')->whereIn('id', $ids)
-            ->where('status', 1)->where('relay_type', 2)->where('relayid', $server->id)->exists();
+        $profiles = SubscriptionProfiles::read((string) $config->get('sub_profiles'));
+        if (!$profiles) return null;
+        if ((int) $server->status !== 1) return [false,false];
+        $nodes = \Illuminate\Database\Capsule\Manager::table('servers')
+            ->where('status', 1)->where('relay_type', 2)->where('relayid', $server->id)
+            ->pluck('server_group', 'id')->all();
+        $nodes[(int) $server->id] = $server->server_group;
+        $allowed = $config->get('payg_allowed_groups');
+        $allowed = $allowed === false || $allowed === null ? '[]' : (string) $allowed;
+        $default = (int) $config->get('payg_group');
+        return [(bool) self::selections($profiles, self::groups(false, $allowed, $default), $nodes),
+            (bool) self::selections($profiles, self::groups(true, $allowed, $default), $nodes)];
     }
 
     /** Called inside the existing AND group after status, quota and suspension checks. */
-    public static function feed($query, array $groups, bool $selected): void
+    public static function feed($query, array $groups, array $access): void
     {
         $period = 'SELECT 1 FROM payg_wallet w WHERE w.userid=user.id AND ' . self::PERIOD;
         $query->where(static function ($native) use ($groups, $period) {
             $native->whereIn('server_group', $groups)->whereRaw("NOT EXISTS ($period)");
         });
-        if ($selected) $query->orWhereRaw("EXISTS ($period AND " . self::FUNDED . ")");
+        [$first, $former] = $access;
+        if (!$first && !$former) return;
+        $history = $first === $former ? '' : ' AND ' . ($former ? '' : 'NOT ') . self::HAD_PLAN;
+        $query->orWhereRaw("EXISTS ($period AND " . self::FUNDED . $history . ")");
     }
 
     /** The native serializer filters by CSV group. Present only the authorized

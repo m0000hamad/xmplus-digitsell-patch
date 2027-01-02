@@ -48,10 +48,8 @@ final class User extends Model
         if (!$profiles) return [['id' => 0, 'name' => '', 'description' => '']];
         $result = [];
         $account = $this->profileAccount();
-        foreach ($profiles as $i => $profile) {
-            if (\SubscriptionProfiles::allowed($profile, $account)) {
-                $result[] = ['id' => $i + 1, 'name' => $profile['name'], 'description' => $profile['description'] ?? ''];
-            }
+        foreach (\SubscriptionProfiles::sources($profiles, $account) as $i => $profile) {
+            $result[] = ['id' => $i + 1, 'name' => $profile['name'], 'description' => $profile['description'] ?? ''];
         }
         $combined = \SubscriptionProfiles::combined((string) $config->get('sub_profiles_combined'));
         if (\SubscriptionProfiles::resolve($profiles, '3', $account, $combined)) {

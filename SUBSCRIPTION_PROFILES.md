@@ -1,11 +1,17 @@
-# Wallet access (1.41.44)
+# Wallet access (1.41.46)
 
-Group selection applies to paid plans. During funded automatic PAYG service,
-both enabled source profiles and their optional combined link are available
-without assigning a default group. Only selected active servers and their
-required relay transports receive this wallet access. A paid package returns
-the account to its package group. Expiry or exhaustion returns the account
-to funded automatic service via the scheduled job. Disabled links stay off.
+For configured subscription links a customer with a valid package keeps the
+package group. Once time or quota runs out, the PAYG job can activate a funded
+automatic wallet. Accounts with a settled package in their history then receive
+all groups selected in payg_allowed_groups, independent of the last package.
+An empty selection allows all groups. Accounts without a prior purchase have
+only payg_group, independent of that list. Zero disables first-time access.
+
+An active selected server and its enabled source link must share at least one
+authorized group. The combined link merges only these allowed entries. Changing
+settings requires no new top-up. Allow the scheduled wallet job and node refresh
+to run, then refresh subscriptions. This does not change subscription prices,
+the stored package group or membership in separate OpenVPN/WireGuard services.
 
 # Optional combined link (1.38.9)
 

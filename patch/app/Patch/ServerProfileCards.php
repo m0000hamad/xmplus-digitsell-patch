@@ -9,7 +9,11 @@ final class ServerProfileCards
     public static function scopeWallet($query, string $json, array $account): void
     {
         if (empty($account['wallet']) || !empty($account['blocked']) || !SubscriptionProfiles::read($json)) return;
-        $ids = WalletProfiles::ids($json);
+        $ids = [];
+        foreach (SubscriptionProfiles::sources(SubscriptionProfiles::read($json), $account) as $source) {
+            $ids = array_merge($ids, $source['servers']);
+        }
+        $ids = array_values(array_unique(array_map('intval', $ids)));
         if (!$ids) {
             $query->whereIn('servers.id', []);
             return;

@@ -58,7 +58,7 @@ namespace {
     $_SERVER['REQUEST_URI']='/portal/servers/?lang=fa';
     AuthService::$viewer=new class {
         public $id=7, $wallet=true;
-        public function profileAccount(){return ['wallet'=>$this->wallet,'server_group'=>1];}
+        public function profileAccount(){return ['wallet'=>$this->wallet,'wallet_slots'=>[0=>[11,12,13]],'server_group'=>1];}
     };
     Server::start();
     $scope=Server::$scope;

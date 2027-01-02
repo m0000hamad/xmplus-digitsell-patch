@@ -1,3 +1,9 @@
+## 1.41.46 - Restore wallet group routing in settings
+
+Owner requested publication only. Previous 1.41.45 published on main at 617d6e7ef0e1249a819fd9fe3481525352da047d. The group multi-select now controls all former subscribers in wallet mode, including those whose old package group was excluded. An empty selection allows all groups. The independent default group controls customers with no paid subscription history. Zero disables first-time use. No settings are overwritten during update. A group must match both an enabled source profile and the selected active node. Individual and combined links, card projection, scheduled grants, and both XMPlus feeds apply the same selection. Purchases still take priority. No customer data changes or migration.
+
+Local SQLite admin-save, wallet lifecycle and feed tests, model, cards, profile, combined, guard and billing fixtures passed. Installation and authenticated verification left to the owner. Check selected group membership on links and nodes, scheduler, and node refresh after installation.
+
 ## 1.41.45 - Match the Servers page to enabled subscription selections
 
 Publication only at the owner's request. Previous 1.41.44 published on main as ccec25b64f21068e1892a80f229124c1d520f482. The GET /portal/servers query for a funded wallet now uses the same selected active IDs and group projection as profiled subscriptions. Private relay dependencies remain available for the model's internal lookups. Native package queries retain their group filter. Before rendering, both paths intersect the cards with enabled, authorized profile selections. Unselected cards and invalid split ports no longer fall back to native configs. Domain-only profiles keep the native port. Identical variants on the same node collapse. Sites without profile configuration keep native cards.
